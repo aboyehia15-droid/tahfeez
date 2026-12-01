@@ -320,6 +320,17 @@ function route_(r) {
     return { ok: true, url: 'https://drive.google.com/file/d/' + file.getId() + '/view', id: file.getId() };
   }
 
+  if (a === 'receiptThumbs') { // صور مصغرة للإيصالات (للتقارير والتصدير) — للإدارة فقط
+    if (me.role !== 'admin' && me.role !== 'supervisor') return { ok: false, error: 'للإدارة فقط' };
+    var outT = {};
+    (r.ids || []).slice(0, 40).forEach(function (id) {
+      try { var fT = DriveApp.getFileById(id), t = null; try { t = fT.getThumbnail(); } catch (e) {}
+        if (!t || t.getBytes().length < 100) { var bT = fT.getBlob(); if (/^image\//.test(bT.getContentType()) && bT.getBytes().length < 700000) t = bT; }
+        if (t) outT[id] = 'data:' + (t.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(t.getBytes());
+      } catch (e) {}
+    });
+    return { ok: true, items: outT };
+  }
   if (a === 'receiptFile') { // عرض صورة الإيصال الخاصة للإدارة فقط
     if (me.role !== 'admin' && me.role !== 'supervisor') return { ok: false, error: 'للإدارة فقط' };
     try { var bf = DriveApp.getFileById(r.fileId).getBlob(); return { ok: true, mime: bf.getContentType(), data: Utilities.base64Encode(bf.getBytes()) }; }

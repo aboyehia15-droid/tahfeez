@@ -133,3 +133,29 @@ function pickStudentFor(cb) {
   $('#ps-q', m.el).oninput = draw; draw(); setTimeout(() => $('#ps-q', m.el).focus(), 50);
   $('#ps-l', m.el).onclick = e => { const b = e.target.closest('[data-s]'); if (b) { m.close(); cb(byId('students', b.dataset.s)); } };
 }
+
+/* ——— 🧾 صور الإيصالات أمام كل سداد (في الرسوم والتقارير والتصدير) ——— */
+const RTH = {};
+function payFileId(p) { if (p.receiptFileId) return p.receiptFileId; const m = String(p.receiptUrl || '').match(/\/d\/([\w-]{10,})/) || String(p.receiptUrl || '').match(/[?&]id=([\w-]{10,})/); return m ? m[1] : ''; }
+function showRcpt() { try { return localStorage.getItem('tz_rcpt') === '1'; } catch (e) { return false; } }
+function setShowRcpt(v) { try { localStorage.setItem('tz_rcpt', v ? '1' : '0'); } catch (e) {} }
+function rcpThumb(p) {
+  const f = payFileId(p);
+  if (!f) return p.receiptUrl ? `<a href="${esc(p.receiptUrl)}" target="_blank">📎</a>` : '<span class="rcp-none">—</span>';
+  return `<img class="rcp-th" data-f="${f}" data-u="${esc(p.receiptUrl || '')}" data-n="${esc((byId('students', p.studentId) || {}).name || '')}" alt="🧾" title="${num(p.amount)} — ${fmtDate(p.date, false)}" width="70" height="90"${RTH[f] ? ` src="${RTH[f]}"` : ''}>`;
+}
+async function fillRcpThumbs(root) {
+  if (!root) return;
+  const imgs = $$('img.rcp-th', root); const need = [...new Set(imgs.filter(i => !RTH[i.dataset.f]).map(i => i.dataset.f))];
+  if (need.length && !isLocal() && S.me && ['admin', 'supervisor'].includes(S.me.role)) {
+    for (let i = 0; i < need.length; i += 30) {
+      try { const r = await api('receiptThumbs', { ids: need.slice(i, i + 30) }); if (r.ok) Object.assign(RTH, r.items || {}); } catch (e) {}
+    }
+  }
+  imgs.forEach(im => { if (RTH[im.dataset.f]) im.src = RTH[im.dataset.f]; else im.classList.add('rcp-miss'); });
+}
+document.addEventListener('click', e => {
+  const im = e.target.closest('img.rcp-th'); if (!im) return;
+  if (im.dataset.u) return window.open(im.dataset.u, '_blank');
+  showReceiptImage({ fileId: im.dataset.f, studentName: im.dataset.n });
+});

@@ -12,6 +12,7 @@ function exportMenu(getRoot, name) {
   m.el.addEventListener('click', async e => {
     const b = e.target.closest('[data-x]'); if (!b) return; m.close();
     const root = getRoot(); if (!root || !root.textContent.trim()) return toast('لا يوجد ما يُصدَّر');
+    if ($('img.rcp-th', root)) { toast('⏳ تجهيز صور الإيصالات…', 2500); await fillRcpThumbs(root); }
     if (b.dataset.x === 'xlsx') exportReportExcel(root, name);
     if (b.dataset.x === 'doc') exportReportWord(root, name);
     if (b.dataset.x === 'pdf') exportReportPDF(root, name);
@@ -67,6 +68,13 @@ async function exportReportExcel(root, name) {
           const bd = { style: 'thin', color: { argb: head ? XL.teal : XL.line } };
           for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) { const cc = ws.getCell(r + y, c + x); cc.border = { top: bd, left: bd, bottom: bd, right: bd }; if (y || x) occ.add((r + y) + ':' + (c + x)); }
           if (rs > 1 || cs > 1) { try { ws.mergeCells(r, c, r + rs - 1, c + cs - 1); } catch (e) {} }
+          const th = td.querySelector('img.rcp-th');
+          if (th && /^data:image\/(png|jpe?g|gif)/.test(th.getAttribute('src') || '')) {
+            const src = th.getAttribute('src'); const ext = /png/.test(src.slice(0, 20)) ? 'png' : /gif/.test(src.slice(0, 20)) ? 'gif' : 'jpeg';
+            ws.addImage(wb.addImage({ base64: src, extension: ext }), { tl: { col: c - 1 + 0.15, row: r - 1 + 0.08 }, ext: { width: 72, height: 92 }, editAs: 'oneCell' });
+            cell.value = ''; widths[c] = Math.max(widths[c] || 8, 13); maxLines = Math.max(maxLines, 5);
+            if (th.dataset.u) cell.value = { text: ' ', hyperlink: th.dataset.u };
+          }
           const lines = v.split('\n'); const longest = Math.max(...lines.map(l => l.length));
           if (cs === 1) widths[c] = Math.max(widths[c] || 8, Math.min(longest + 2, head ? 22 : 42));
           maxLines = Math.max(maxLines, lines.length + (longest > 42 ? Math.floor(longest / 42) : 0));
@@ -115,7 +123,7 @@ table{border-collapse:collapse;width:100%;margin:4pt 0}th{background:#0f5c55;col
 td{border:1pt solid #b7c8c3;padding:3pt 4pt;vertical-align:top;font-size:10pt}tr:nth-child(even) td{background:#f7faf9}
 td.abs{background:#fde2e4;color:#b4232f;text-align:center;font-weight:bold}td.exc{background:#e6f0fb;text-align:center}
 .wk-sub,.wk-name,.wk-tot{background:#e8f4f1}.wk-rev,.wk-p,.wk-g{font-size:9pt}.chip{border:1pt solid #ccc;padding:0 4pt}
-.rep-foot{margin-top:14pt;display:flex;justify-content:space-between}.page-break{page-break-after:always}.no-print,button{display:none}`;
+.rcp-th{width:70pt;height:90pt;border:1pt solid #b7c8c3}.rep-foot{margin-top:14pt;display:flex;justify-content:space-between}.page-break{page-break-after:always}.no-print,button{display:none}`;
 function cleanClone(root) {
   const c = root.cloneNode(true);
   $$('.no-print,button,input,select,script', c).forEach(x => x.remove());
@@ -123,13 +131,26 @@ function cleanClone(root) {
   $$('table', c).forEach(t => { t.classList.remove('stackable'); t.setAttribute('border', '1'); t.setAttribute('cellpadding', '4'); });
   return c;
 }
-function exportReportWord(root, name) {
-  const html = cleanClone(root).innerHTML;
-  const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(name)}</title>
+async function exportReportWord(root, name) {
+  const c = cleanClone(root); const parts = []; let n = 0;
+  for (const im of $$('img', c)) {
+    let src = im.getAttribute('src') || ''; if (!src) { im.remove(); continue; }
+    if (!/^data:/.test(src)) src = await imgB64(src) || '';
+    const m = src.match(/^data:(image\/[\w.+-]+);base64,(.*)$/); if (!m) { im.remove(); continue; }
+    const fn = 'img' + (n++) + '.' + (m[1].split('/')[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg'));
+    parts.push({ fn, mime: m[1], b64: m[2] }); im.setAttribute('src', 'file:///C:/tz/' + fn);
+    if (im.classList.contains('rcp-th')) { im.setAttribute('width', '70'); im.setAttribute('height', '90'); } else if (im.closest('.rep-head')) { im.setAttribute('height', '70'); im.removeAttribute('width'); }
+  }
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(name)}</title>
   <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
   <style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:28pt 28pt 28pt 28pt}div.Section1{page:Section1}${REPORT_DOC_CSS}</style></head>
-  <body dir="rtl"><div class="Section1">${html}</div></body></html>`;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿', doc], { type: 'application/msword' })); a.download = name + '.doc'; a.click();
+  <body dir="rtl"><div class="Section1">${c.innerHTML}</div></body></html>`;
+  const B = '----=_NextPart_TZ_' + Date.now(); const wrap = x => x.replace(/.{76}/g, '$&\r\n');
+  const u8b64 = str => { const by = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < by.length; i += 8192) bin += String.fromCharCode.apply(null, by.subarray(i, i + 8192)); return btoa(bin); };
+  let mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n--${B}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/tz/doc.htm\r\n\r\n${wrap(u8b64(html))}\r\n`;
+  parts.forEach(p => { mht += `--${B}\r\nContent-Type: ${p.mime}\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/tz/${p.fn}\r\n\r\n${wrap(p.b64)}\r\n`; });
+  mht += `--${B}--\r\n`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([mht], { type: 'application/msword' })); a.download = name + '.doc'; a.click();
   toast('✔️ تم تصدير ملف Word');
 }
 /* ——— PDF ——— */

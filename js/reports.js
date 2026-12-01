@@ -30,6 +30,7 @@ function viewReports(v, sub, arg) {
       ${!['fees', 'exam', 'examclass', 'students'].includes(REP.type) ? `<div class="row" style="margin-top:4px"><div class="tabs" style="margin:0">${(REP.type === 'week' ? [['week', 'أسبوع']] : [['day', 'يومي'], ['week', 'أسبوعي'], ['month', 'شهري'], ['custom', 'من تاريخ إلى تاريخ'], ['all', 'منذ البداية']]).map(([k, t]) => `<button data-p="${k}" class="${REP.period === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         ${REP.period === 'custom' ? `<input type="date" class="inp" id="rf" value="${REP.from || REP.ref}" style="width:auto"> <span>إلى</span> <input type="date" class="inp" id="rto" value="${REP.to || REP.ref}" style="width:auto">` : REP.period !== 'all' ? `<input type="date" class="inp" id="rref" value="${REP.ref}" style="width:auto"><span class="small muted">${REP.period === 'week' ? 'اختر أي يوم من الأسبوع' : REP.period === 'month' ? 'اختر أي يوم من الشهر' : ''}</span>` : ''}</div>` : ''}
       ${REP.type === 'student' ? `<div class="row small" style="margin-top:8px">${[['quran', '📖 القرآن'], ['noor', '🔤 النورانية'], ['zad', '🌸 زاد الطفل'], ['att', '📅 الحضور'], ['notes', '📝 الملاحظات والأخطاء'], ['fees', '💰 الرسوم'], ['exams', '📝 الاختبارات']].filter(([k]) => k === 'att' || k === 'notes' || k === 'exams' || (features()[k] && (k === 'fees' || subjectsOf(REP.cls ? [REP.cls] : null).includes(k)))).map(([k, t]) => `<label class="chip"><input type="checkbox" class="rsub" value="${k}" ${REP.subs[k] ? 'checked' : ''}> ${t}</label>`).join('')}${curricula().filter(c => classSubjects(byId('classes', REP.cls) || classOf(byId('students', REP.stu))).includes(c.id)).map(c => `<label class="chip" style="background:${c.color}22;color:${c.color}"><input type="checkbox" class="rsub" value="c_${c.id}" ${REP.subs['c_' + c.id] !== 0 ? 'checked' : ''}> ${c.icon} ${esc(c.name)}</label>`).join('')}<label class="chip gold"><input type="checkbox" id="rall" ${REP.allStu ? 'checked' : ''}> تقارير جميع طلاب الفصل</label></div>` : ''}
+      ${REP.type === 'fees' ? `<label class="row small" style="margin-top:8px"><input type="checkbox" id="rrcp" ${showRcpt() ? 'checked' : ''}> 🧾 إظهار الإيصالات أمام كل سداد (في العرض والطباعة والتصدير)</label>` : ''}
       ${REP.type === 'students' ? `<div class="row small" style="margin-top:8px;flex-wrap:wrap;gap:4px"><b>الخانات:</b>${STU_COLS().map(([k, t]) => `<label class="chip" style="padding:4px 9px"><input type="checkbox" class="rsf" value="${k}" ${REP.sf.includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</div>` : ''}
       ${REP.type === 'week' ? `<label class="row small" style="margin-top:8px"><input type="checkbox" id="rblank" ${REP.blank ? 'checked' : ''}> نموذج فارغ للتعبئة الورقية</label>` : ''}
     </div>
@@ -47,6 +48,7 @@ function viewReports(v, sub, arg) {
   $$('.rsub', v).forEach(c => c.onchange = () => { REP.subs[c.value] = c.checked ? 1 : 0; re(); });
   const ra = $('#rall'); if (ra) ra.onchange = e => { REP.allStu = e.target.checked; re(); };
   const rb = $('#rblank'); if (rb) rb.onchange = e => { REP.blank = e.target.checked; re(); };
+  const rrcp = $('#rrcp'); if (rrcp) rrcp.onchange = e => { setShowRcpt(e.target.checked); re(); };
   $$('.rsf', v).forEach(c => c.onchange = () => { REP.sf = STU_COLS().map(x => x[0]).filter(k => k === c.value ? c.checked : REP.sf.includes(k)); re(); });
   const [from, to] = periodRange(REP.period, REP.ref, REP.from, REP.to);
   const out = $('#rout');
@@ -69,7 +71,7 @@ function viewReports(v, sub, arg) {
     students: () => `<div class="report">${studentsDataReport(ALLC ? classes.map(c => c.id) : [REP.cls], REP.sf)}</div>`
   };
   out.innerHTML = classes.length || REP.type === 'fees' || REP.type === 'all' ? R[REP.type]() : '<div class="card empty">لا توجد فصول بعد</div>';
-  mobileTables(out);
+  mobileTables(out); fillRcpThumbs(out);
   $('#rprint').onclick = () => printLandscape();
   const rrc = $('#rrecs'); if (rrc) rrc.onclick = () => { const list = REP.type === 'student' && REP.stu && !REP.allStu ? [byId('students', REP.stu)] : REP.type === 'all' ? T('students').filter(x => x.status === 'active') : studs; recordsManager(list, REP.period === 'all' ? '' : from, REP.period === 'all' ? '' : to, 'إدارة سجلات المتابعة'); };
   $('#rxls').onclick = () => exportMenu(() => out, (REP.type === 'cur' ? 'تقرير ' + ((curById(REP.cur) || {}).name || 'منهج') : REPORTS.find(r => r[0] === REP.type)[1].replace(/^\S+\s/, '')) + (ALLC ? ' — كل الفصول' : REP.cls && byId('classes', REP.cls) ? ' — ' + byId('classes', REP.cls).name : ''));
@@ -222,14 +224,21 @@ function errorsReport(cid, from, to, lbl) {
   h += rows.length ? `<table class="tbl"><tr><th>التاريخ</th><th>الطالب</th><th>الخطأ والتصويب</th></tr>${rows.map(x => `<tr><td>${fmtDate(x.r.date, false)}</td><td class="r">${esc(x.s.name)}</td><td class="r">${errText(x.e)}</td></tr>`).join('')}</table>` : '<div class="empty small">لا توجد أخطاء مسجلة ✨</div>';
   return h;
 }
-function feesReport(cid) {
-  const st = activeStudents().filter(s => !cid || s.classId === cid).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+function feesReport(cid, o = {}) {
+  const rc = o.rcpt != null ? o.rcpt : showRcpt();
+  const st = activeStudents().filter(s => (!cid || s.classId === cid) && (!o.ids || o.ids.includes(s.id))).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const rows = st.map(s => ({ s, d: discountsOf(s), f: feeOf(s), p: paidOf(s) }));
   const sum = k => rows.reduce((a, x) => a + (k === 'dsc' ? x.d.total : k === 'b' ? x.d.base : x[k]), 0);
   const tf = sum('f'), tp = sum('p');
   let h = repHeader('تقرير الرسوم والسداد', cid ? esc(byId('classes', cid).name) : 'جميع الفصول');
   h += kpis([[num(sum('b')), 'الرسوم الأساسية'], [num(sum('dsc')), 'الخصومات والإعفاءات'], [num(tf), 'صافي المستحق'], [num(tp), 'المسدد'], [num(Math.max(0, tf - tp)), 'المتبقي'], [tf ? Math.round(tp / tf * 100) + '%' : '—', 'نسبة التحصيل'], [rows.filter(x => x.s.feeExempt).length, '🎓 معفى'], [rows.filter(x => x.d.sib).length, '👨‍👦 خصم أخوة'], [rows.filter(x => x.d.spec).length, '⭐ خصم خاص']]);
-  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th><th>الرسوم</th><th>الخصم / الإعفاء</th><th>الصافي</th><th>المسدد</th><th>المتبقي</th><th>الدفعات</th></tr>${rows.map((x, i) => `<tr><td>${i + 1}</td><td class="r">${esc(x.s.name)}</td><td>${esc((classOf(x.s) || {}).name || '')}</td><td>${num(x.d.base)}</td><td class="small">${x.d.total ? '<b>' + num(x.d.total) + '</b> ' : ''}${x.s.feeExempt ? 'معفى' + (x.s.exemptNote ? ' (' + esc(x.s.exemptNote) + ')' : '') : [x.d.sib ? 'أخوة' : '', x.d.spec ? 'خاص' + (x.s.specDisc.note ? ' (' + esc(x.s.specDisc.note) + ')' : '') : ''].filter(Boolean).join('، ')}</td><td><b>${num(x.f)}</b></td><td>${num(x.p)}</td><td style="font-weight:700;color:${x.f - x.p > 0 ? 'var(--red)' : ''}">${num(Math.max(0, x.f - x.p))}</td><td class="small">${T('payments').filter(p => p.studentId === x.s.id).map(p => num(p.amount) + ' (' + fmtDate(p.date, false) + ')' + (p.receiptUrl ? ' <a href="' + esc(p.receiptUrl) + '" target="_blank">📎</a>' : '')).join('، ')}</td></tr>`).join('')}<tr style="font-weight:800"><td colspan="3">الإجمالي</td><td>${num(sum('b'))}</td><td>${num(sum('dsc'))}</td><td>${num(tf)}</td><td>${num(tp)}</td><td>${num(Math.max(0, tf - tp))}</td><td></td></tr></table>`;
+  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th><th>الرسوم</th><th>الخصم / الإعفاء</th><th>الصافي</th><th>المسدد</th><th>المتبقي</th><th>الدفعات</th></tr>${rows.map((x, i) => `<tr><td>${i + 1}</td><td class="r">${esc(x.s.name)}</td><td>${esc((classOf(x.s) || {}).name || '')}</td><td>${num(x.d.base)}</td><td class="small">${x.d.total ? '<b>' + num(x.d.total) + '</b> ' : ''}${x.s.feeExempt ? 'معفى' + (x.s.exemptNote ? ' (' + esc(x.s.exemptNote) + ')' : '') : [x.d.sib ? 'أخوة' : '', x.d.spec ? 'خاص' + (x.s.specDisc.note ? ' (' + esc(x.s.specDisc.note) + ')' : '') : ''].filter(Boolean).join('، ')}</td><td><b>${num(x.f)}</b></td><td>${num(x.p)}</td><td style="font-weight:700;color:${x.f - x.p > 0 ? 'var(--red)' : ''}">${num(Math.max(0, x.f - x.p))}</td><td class="small">${T('payments').filter(p => p.studentId === x.s.id).map(p => num(p.amount) + ' (' + fmtDate(p.date, false) + ')' + (!rc && p.receiptUrl ? ' <a href="' + esc(p.receiptUrl) + '" target="_blank">📎</a>' : '')).join('، ')}</td></tr>`).join('')}<tr style="font-weight:800"><td colspan="3">الإجمالي</td><td>${num(sum('b'))}</td><td>${num(sum('dsc'))}</td><td>${num(tf)}</td><td>${num(tp)}</td><td>${num(Math.max(0, tf - tp))}</td><td></td></tr></table>`;
+  if (rc) {
+    const ids = new Set(st.map(s => s.id));
+    const pays = T('payments').filter(p => ids.has(p.studentId)).map(p => ({ p, s: byId('students', p.studentId) })).sort((a, b) => a.s.name.localeCompare(b.s.name, 'ar') || (a.p.date < b.p.date ? -1 : 1));
+    h += `<div class="rep-sec">🧾 الدفعات والإيصالات (${pays.length} دفعة — ${pays.filter(x => payFileId(x.p) || x.p.receiptUrl).length} بإيصال)</div>
+    <table class="tbl rcp-tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th><th>المبلغ</th><th>التاريخ</th><th>طريقة السداد</th><th>ملاحظة / المحوِّل</th><th>الإيصال</th></tr>${pays.map((x, i) => `<tr><td>${i + 1}</td><td class="r">${esc(x.s.name)}</td><td>${esc((classOf(x.s) || {}).name || '')}</td><td><b>${num(x.p.amount)}</b></td><td>${fmtDate(x.p.date, false)}</td><td>${esc(x.p.method || '')}</td><td class="small r">${esc(x.p.note || '')}</td><td class="rcp-cell">${rcpThumb(x.p)}</td></tr>`).join('') || '<tr><td colspan="8">لا توجد دفعات</td></tr>'}</table>`;
+  }
   return h;
 }
 

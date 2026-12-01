@@ -377,3 +377,9 @@ details.pexam summary::-webkit-details-marker{display:none}
 .pdf-holder table.stackable td{display:table-cell!important}.pdf-holder table.stackable td::before{display:none!important}
 .pdf-holder .report{box-shadow:none;border:0}
 .stu-tbl td,.stu-tbl th{font-size:13px}
+/* 🧾 صور الإيصالات أمام كل سداد */
+img.rcp-th{width:70px;height:90px;object-fit:cover;border:1px solid var(--line,#cfdcd8);border-radius:6px;cursor:zoom-in;background:#f3f6f5;display:block;margin:auto}
+img.rcp-th.rcp-miss{object-fit:none;background:#fdf3d6}
+.rcp-list{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.rcp-item{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:2px}
+.rcp-cell{width:84px;text-align:center}.rcp-none{color:#aaa}
+@media print{img.rcp-th{width:62px;height:80px}.rcp-tbl tr{break-inside:avoid}}
