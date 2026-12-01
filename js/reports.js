@@ -4,7 +4,7 @@ const REPORTS = [
   ['all', '🧭 لوحة المشرف (كل الفصول والمعلمين)'], ['att', '📅 تقرير الحضور والغياب'], ['noor', '🔤 تقرير النورانية'], ['zad', '🌸 تقرير زاد الطفل'],
   ['cur', '📚 تقرير المناهج (الحروف والأرقام…)'], ['errors', '✏️ تقرير الأخطاء والتصويب'], ['fees', '💰 تقرير الرسوم'], ['students', '👥 كشف بيانات الطلاب']
 ];
-let REP = { sf: ['name', 'idNumber', 'nationality', 'birthDate', 'age', 'guardianName', 'guardianPhone'], type: 'student', period: 'month', ref: '', from: '', to: '', cls: '', stu: '', blank: false, allStu: false, subs: { quran: 1, noor: 1, zad: 1, att: 1, notes: 1, fees: 1 } };
+let REP = { one: false, sort: 'cls', sf: ['name', 'idNumber', 'nationality', 'birthDate', 'age', 'guardianName', 'guardianPhone'], type: 'student', period: 'month', ref: '', from: '', to: '', cls: '', stu: '', blank: false, allStu: false, subs: { quran: 1, noor: 1, zad: 1, att: 1, notes: 1, fees: 1 } };
 
 function viewReports(v, sub, arg) {
   if (sub && REPORTS.some(r => r[0] === sub)) { REP.type = sub; if (arg) { if (sub === 'student') { REP.stu = arg; const s = byId('students', arg); if (s) REP.cls = s.classId; } else REP.cls = arg; } history.replaceState(null, '', '#/reports'); }
@@ -16,7 +16,8 @@ function viewReports(v, sub, arg) {
   if (!REP.ref) REP.ref = todayISO();
   if (REP.type === 'week') REP.period = 'week';
   const types = REPORTS.filter(r => (r[0] !== 'fees' || (canAdmin() && features().fees)) && (r[0] !== 'all' || canAdmin()) && (r[0] !== 'noor' || features().noor) && (r[0] !== 'zad' || features().zad));
-  const studs = ALLC ? classes.flatMap(c => studentsOfClass(c.id)) : studentsOfClass(REP.cls);
+  REP._cids = classes.map(c => c.id);
+  const studs = ALLC ? sortStuds(classes.flatMap(c => studentsOfClass(c.id))) : repStuds(REP.cls);
   if ((REP.type === 'student' || REP.type === 'exam') && !studs.some(s => s.id === REP.stu)) REP.stu = (studs[0] || {}).id || '';
   const needCls = !['all', 'fees'].includes(REP.type) || REP.type === 'fees';
   v.innerHTML = `<div class="page-head"><h2>📊 التقارير</h2><span class="sp"></span><button class="btn" id="rprint">🖨️ طباعة / PDF</button><button class="btn light" id="rxls">📤 تصدير (Excel · Word · PDF)</button>${!['fees', 'exam', 'examclass', 'all'].includes(REP.type) ? '<button class="btn light" id="rrecs" title="حذف أيام أو بنود من السجلات">🗂️ إدارة السجلات</button>' : ''}${((REP.type === 'student' && REP.stu) || ((REP.type === 'exam' || REP.type === 'examclass') && REP.exam)) ? `<button class="btn wa" id="rwa">💬 ${REP.allStu || REP.type === 'examclass' ? 'إرسال لأولياء الأمور' : 'إرسال لولي الأمر'}</button>` : ''}</div>
@@ -30,6 +31,7 @@ function viewReports(v, sub, arg) {
       ${!['fees', 'exam', 'examclass', 'students'].includes(REP.type) ? `<div class="row" style="margin-top:4px"><div class="tabs" style="margin:0">${(REP.type === 'week' ? [['week', 'أسبوع']] : [['day', 'يومي'], ['week', 'أسبوعي'], ['month', 'شهري'], ['custom', 'من تاريخ إلى تاريخ'], ['all', 'منذ البداية']]).map(([k, t]) => `<button data-p="${k}" class="${REP.period === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         ${REP.period === 'custom' ? `<input type="date" class="inp" id="rf" value="${REP.from || REP.ref}" style="width:auto"> <span>إلى</span> <input type="date" class="inp" id="rto" value="${REP.to || REP.ref}" style="width:auto">` : REP.period !== 'all' ? `<input type="date" class="inp" id="rref" value="${REP.ref}" style="width:auto"><span class="small muted">${REP.period === 'week' ? 'اختر أي يوم من الأسبوع' : REP.period === 'month' ? 'اختر أي يوم من الشهر' : ''}</span>` : ''}</div>` : ''}
       ${REP.type === 'student' ? `<div class="row small" style="margin-top:8px">${[['quran', '📖 القرآن'], ['noor', '🔤 النورانية'], ['zad', '🌸 زاد الطفل'], ['att', '📅 الحضور'], ['notes', '📝 الملاحظات والأخطاء'], ['fees', '💰 الرسوم'], ['exams', '📝 الاختبارات']].filter(([k]) => k === 'att' || k === 'notes' || k === 'exams' || (features()[k] && (k === 'fees' || subjectsOf(REP.cls ? [REP.cls] : null).includes(k)))).map(([k, t]) => `<label class="chip"><input type="checkbox" class="rsub" value="${k}" ${REP.subs[k] ? 'checked' : ''}> ${t}</label>`).join('')}${curricula().filter(c => classSubjects(byId('classes', REP.cls) || classOf(byId('students', REP.stu))).includes(c.id)).map(c => `<label class="chip" style="background:${c.color}22;color:${c.color}"><input type="checkbox" class="rsub" value="c_${c.id}" ${REP.subs['c_' + c.id] !== 0 ? 'checked' : ''}> ${c.icon} ${esc(c.name)}</label>`).join('')}<label class="chip gold"><input type="checkbox" id="rall" ${REP.allStu ? 'checked' : ''}> تقارير جميع طلاب الفصل</label></div>` : ''}
+      ${!['all', 'exam', 'examclass'].includes(REP.type) ? `<div class="row small" style="margin-top:8px;flex-wrap:wrap;gap:10px;align-items:center">${ALLC && !['student', 'fees'].includes(REP.type) ? `<label class="chip" style="padding:5px 10px;cursor:pointer"><input type="checkbox" id="rone" ${REP.one ? 'checked' : ''}> 📋 جميع الطلاب في كشف واحد</label>` : ''}<label class="row" style="gap:6px">ترتيب الطلاب: <select class="inp" id="rsort" style="width:auto;padding:4px 8px">${REP_SORTS.map(([k, t]) => `<option value="${k}" ${REP.sort === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>` : ''}
       ${REP.type === 'fees' ? `<label class="row small" style="margin-top:8px"><input type="checkbox" id="rrcp" ${showRcpt() ? 'checked' : ''}> 🧾 إظهار الإيصالات أمام كل سداد (في العرض والطباعة والتصدير)</label>` : ''}
       ${REP.type === 'students' ? `<div class="row small" style="margin-top:8px;flex-wrap:wrap;gap:4px"><b>الخانات:</b>${STU_COLS().map(([k, t]) => `<label class="chip" style="padding:4px 9px"><input type="checkbox" class="rsf" value="${k}" ${REP.sf.includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</div>` : ''}
       ${REP.type === 'week' ? `<label class="row small" style="margin-top:8px"><input type="checkbox" id="rblank" ${REP.blank ? 'checked' : ''}> نموذج فارغ للتعبئة الورقية</label>` : ''}
@@ -48,13 +50,15 @@ function viewReports(v, sub, arg) {
   $$('.rsub', v).forEach(c => c.onchange = () => { REP.subs[c.value] = c.checked ? 1 : 0; re(); });
   const ra = $('#rall'); if (ra) ra.onchange = e => { REP.allStu = e.target.checked; re(); };
   const rb = $('#rblank'); if (rb) rb.onchange = e => { REP.blank = e.target.checked; re(); };
+  const rone = $('#rone'); if (rone) rone.onchange = e => { REP.one = e.target.checked; re(); };
+  const rsort = $('#rsort'); if (rsort) rsort.onchange = e => { REP.sort = e.target.value; re(); };
   const rrcp = $('#rrcp'); if (rrcp) rrcp.onchange = e => { setShowRcpt(e.target.checked); re(); };
   $$('.rsf', v).forEach(c => c.onchange = () => { REP.sf = STU_COLS().map(x => x[0]).filter(k => k === c.value ? c.checked : REP.sf.includes(k)); re(); });
   const [from, to] = periodRange(REP.period, REP.ref, REP.from, REP.to);
   const out = $('#rout');
   const periodLbl = REP.period === 'all' ? 'منذ البداية' : from === to ? fmtDate(from) + ' — ' + hijri(from) : 'من ' + fmtDate(from, false) + ' إلى ' + fmtDate(to, false) + (REP.period === 'month' ? ' (' + MONTHS[parseISO(from).getMonth()] + ')' : '');
   // كل الفصول: تقرير لكل فصل في صفحة مستقلة (الفصول التي تدرس المادة فقط)
-  const per = (fn, subj) => { const ids = ALLC ? classes.map(c => c.id).filter(id => !subj || classSubjects(byId('classes', id)).includes(subj)) : [REP.cls]; return ids.length ? ids.map((id, i) => `<div class="report ${i < ids.length - 1 ? 'page-break' : ''}" style="margin-bottom:14px">${fn(id)}</div>`).join('') : '<div class="card empty">لا توجد فصول تدرس هذه المادة</div>'; };
+  const per = (fn, subj) => { const ids = ALLC ? classes.map(c => c.id).filter(id => !subj || classSubjects(byId('classes', id)).includes(subj)) : [REP.cls]; if (ALLC && REP.one && ids.length) { REP._cids = ids; return `<div class="report">${fn(ALL_CID)}</div>`; } return ids.length ? ids.map((id, i) => `<div class="report ${i < ids.length - 1 ? 'page-break' : ''}" style="margin-bottom:14px">${fn(id)}</div>`).join('') : '<div class="card empty">لا توجد فصول تدرس هذه المادة</div>'; };
   const R = {
     exam: () => examReportOut(studs, true),
     examclass: () => examReportOut(studs, false),
@@ -68,7 +72,7 @@ function viewReports(v, sub, arg) {
     cur: () => per(c => curReport(c, REP.cur || (curricula()[0] || {}).id, from, to, periodLbl), REP.cur || (curricula()[0] || {}).id),
     errors: () => per(c => errorsReport(c, from, to, periodLbl)),
     fees: () => `<div class="report">${feesReport(REP.cls)}</div>`,
-    students: () => `<div class="report">${studentsDataReport(ALLC ? classes.map(c => c.id) : [REP.cls], REP.sf)}</div>`
+    students: () => `<div class="report">${studentsDataReport(ALLC ? classes.map(c => c.id) : [REP.cls], REP.sf, ALLC && REP.one)}</div>`
   };
   out.innerHTML = classes.length || REP.type === 'fees' || REP.type === 'all' ? R[REP.type]() : '<div class="card empty">لا توجد فصول بعد</div>';
   mobileTables(out); fillRcpThumbs(out);
@@ -127,10 +131,10 @@ function errText(e) { return errLine(e, true); }
 function qSurahs(x) { return segs(x).map(g => { const a = Q.names[g.s1 - 1], z = Q.names[(g.s2 || g.s1) - 1]; return a === z ? a : a + ' ← ' + z; }).join('، '); }
 function qPagesOf(x) { const p = x.pages != null && !(x.extra || []).length ? x.pages : segPages(x); return num(Math.round(p * 100) / 100); }
 function weekReport(cid, ws, blank) {
-  const c = byId('classes', cid); if (!c) return '<div class="empty">اختر فصلاً</div>';
+  const c = repClass(cid); if (!c) return '<div class="empty">اختر فصلاً</div>';
   const t = teacherOf(c); const subj = classSubjects(c);
   const days = []; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if ((S.settings.workDays || [0, 1, 2, 3, 4]).includes(parseISO(d).getDay())) days.push(d); }
-  const studs = studentsOfClass(cid);
+  const studs = repStuds(cid);
   const recs = {}; studs.forEach(st => days.forEach(d => { recs[st.id + d] = getRec(st.id, d); }));
   const anyRec = f => studs.some(st => days.some(d => { const r = recs[st.id + d]; return r && f(r); }));
   const g = v => v ? `<span class="wk-g">${gradeLabel(v)}</span>` : '';
@@ -138,25 +142,25 @@ function weekReport(cid, ws, blank) {
   // صفوف المواد حسب مواد الفصل
   const rows = [];
   if (subj.includes('quran')) {
-    rows.push(['📖 الحفظ', q('hifz')], ['🔁 المراجعة', q('review')]);
-    if (blank || anyRec(r => hasSeg(r.far))) rows.push(['🕰️ مراجعة بعيدة', q('far')]);
+    rows.push(['📖 الحفظ', q('hifz'), 'quran'], ['🔁 المراجعة', q('review'), 'quran']);
+    if (blank || anyRec(r => hasSeg(r.far))) rows.push(['🕰️ مراجعة بعيدة', q('far'), 'quran']);
   }
-  if (subj.includes('noor')) rows.push(['🔤 النورانية', r => [r.noor && r.noor.lesson ? `<b>${noorSegs(r.noor).map(x => 'د' + x.lesson).join(' + ')}</b>${r.noor.from ? `<span class="wk-p">${r.noor.from}–${r.noor.to || r.noor.from}</span>` : ''}${g(r.noor.grade)}` : '', r.noorRev ? `<span class="wk-rev">مراجعة: ${(r.noorRev.lessons || []).map(n => 'د' + n).join('، ')}</span>` : ''].join('')]);
-  subj.filter(isCur).forEach(k => { const cu = curById(k); if (!cu) return; rows.push([cu.icon + ' ' + cu.name, r => { const x = (r.cur || {})[k]; return [x && x.lesson ? `<b>${curSegs(x).map(z => esc(curShort((cu.lessons[z.lesson - 1] || {}).t || ''))).join(' + ')}</b>${g(x.grade)}` : '', (r.curRev || {})[k] ? `<span class="wk-rev">مراجعة: ${esc(curRevText(k, r.curRev[k]))}</span>` : ''].join(''); }]); });
-  if (subj.includes('zad')) rows.push(['🌸 زاد الطفل', r => [(r.zad || []).map(z => esc(z.item) + (z.grade ? ' ' + g(z.grade) : '')).join('<br>'), r.zadRev ? `<span class="wk-rev">مراجعة: ${esc(zadRevText(r.zadRev))}</span>` : ''].join('')]);
+  if (subj.includes('noor')) rows.push(['🔤 النورانية', r => [r.noor && r.noor.lesson ? `<b>${noorSegs(r.noor).map(x => 'د' + x.lesson).join(' + ')}</b>${r.noor.from ? `<span class="wk-p">${r.noor.from}–${r.noor.to || r.noor.from}</span>` : ''}${g(r.noor.grade)}` : '', r.noorRev ? `<span class="wk-rev">مراجعة: ${(r.noorRev.lessons || []).map(n => 'د' + n).join('، ')}</span>` : ''].join(''), 'noor']);
+  subj.filter(isCur).forEach(k => { const cu = curById(k); if (!cu) return; rows.push([cu.icon + ' ' + cu.name, r => { const x = (r.cur || {})[k]; return [x && x.lesson ? `<b>${curSegs(x).map(z => esc(curShort((cu.lessons[z.lesson - 1] || {}).t || ''))).join(' + ')}</b>${g(x.grade)}` : '', (r.curRev || {})[k] ? `<span class="wk-rev">مراجعة: ${esc(curRevText(k, r.curRev[k]))}</span>` : ''].join(''); }, k]); });
+  if (subj.includes('zad')) rows.push(['🌸 زاد الطفل', r => [(r.zad || []).map(z => esc(z.item) + (z.grade ? ' ' + g(z.grade) : '')).join('<br>'), r.zadRev ? `<span class="wk-rev">مراجعة: ${esc(zadRevText(r.zadRev))}</span>` : ''].join(''), 'zad']);
   if (!rows.length) rows.push(['المتابعة', () => '']);
   let h = repHeader('كشف متابعة الحلقة — جدول الأسبوع', 'الأسبوع من ' + fmtDate(days[0] || ws) + ' إلى ' + fmtDate(days[days.length - 1] || ws) + ' — ' + hijri(days[0] || ws));
-  h += `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span><span>المعلم: <b>${esc(t ? t.name : '')}</b></span>${S.settings.supervisor ? `<span>المشرف: <b>${esc(S.settings.supervisor)}</b></span>` : ''}<span>عدد الطلاب: <b>${studs.length}</b></span></div>`;
-  h += `<div class="tbl-wrap wk-wrap"><table class="tbl week-tbl no-stack"><thead><tr><th class="wk-n">م</th><th class="wk-name">اسم الطالب</th><th class="wk-sub">المادة</th>${days.map(d => `<th>${dayName(d)}<br><small>${fmtDate(d, false)}</small></th>`).join('')}${blank ? '' : '<th class="wk-tot">أوجه الحفظ</th><th class="wk-tot">أوجه المراجعة</th><th class="wk-tot">الغياب</th>'}</tr></thead><tbody>`;
+  h += `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span>${c.all ? '' : `<span>المعلم: <b>${esc(t ? t.name : '')}</b></span>`}${S.settings.supervisor ? `<span>المشرف: <b>${esc(S.settings.supervisor)}</b></span>` : ''}<span>عدد الطلاب: <b>${studs.length}</b></span></div>`;
+  h += `<div class="tbl-wrap wk-wrap"><table class="tbl week-tbl no-stack"><thead><tr><th class="wk-n">م</th><th class="wk-name">اسم الطالب</th>${xTh(cid)}<th class="wk-sub">المادة</th>${days.map(d => `<th>${dayName(d)}<br><small>${fmtDate(d, false)}</small></th>`).join('')}${blank ? '' : '<th class="wk-tot">أوجه الحفظ</th><th class="wk-tot">أوجه المراجعة</th><th class="wk-tot">الغياب</th>'}</tr></thead><tbody>`;
   studs.forEach((st, i) => {
     const o = blank ? null : statsOf(st.id, days[0], days[days.length - 1]);
     // في الكشف المعبّأ تظهر المواد التي درسها الطالب هذا الأسبوع فقط (الكشف الفارغ يظهر كل المواد)
-    let mine = blank ? rows : rows.filter(([, fn]) => days.some(d => { const r = recs[st.id + d]; return r && r.att !== 'a' && r.att !== 'e' && fn(r); }));
+    const myS = classSubjects(classOf(st)); let mine = (blank ? rows : rows.filter(([, fn]) => days.some(d => { const r = recs[st.id + d]; return r && r.att !== 'a' && r.att !== 'e' && fn(r); }))).filter(x => cid !== ALL_CID || !x[2] || myS.includes(x[2]));
     if (!mine.length) mine = [['—', () => '']];
     const n = mine.length;
     mine.forEach(([lbl, fn], j) => {
       h += `<tr class="${j === 0 ? 'wk-first' : ''} ${i % 2 ? 'wk-odd' : ''}">`;
-      if (j === 0) h += `<td rowspan="${n}" class="wk-n">${i + 1}</td><td rowspan="${n}" class="r wk-name"><b>${esc(st.name)}</b></td>`;
+      if (j === 0) h += `<td rowspan="${n}" class="wk-n">${i + 1}</td><td rowspan="${n}" class="r wk-name"><b>${esc(st.name)}</b></td>${xTd(cid, st, ` rowspan="${n}"`)}`;
       h += `<td class="r wk-sub">${lbl}</td>`;
       days.forEach(d => {
         const r = recs[st.id + d];
@@ -172,13 +176,13 @@ function weekReport(cid, ws, blank) {
   return h;
 }
 function classReport(cid, from, to, lbl) {
-  const c = byId('classes', cid); if (!c) return ''; const t = teacherOf(c);
-  const rk = rankClass(cid, from, to);
+  const c = repClass(cid); if (!c) return ''; const t = teacherOf(c);
+  const rk = rankList(cid, from, to);
   const tot = rk.reduce((a, x) => (a.h += x.o.hifz, a.r += x.o.reviewAll, a.a += x.o.a, a), { h: 0, r: 0, a: 0 });
   let h = repHeader('التقرير الإجمالي للفصل مع الترتيب', lbl);
-  h += `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span><span>المعلم: <b>${esc(t ? t.name : '')}</b></span><span>عدد الطلاب: <b>${rk.length}</b></span></div>`;
+  h += `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span>${c.all ? '' : `<span>المعلم: <b>${esc(t ? t.name : '')}</b></span>`}<span>عدد الطلاب: <b>${rk.length}</b></span></div>`;
   h += kpis([[num(tot.h), 'إجمالي أوجه الحفظ'], [num(tot.r), 'إجمالي أوجه المراجعة'], [num(tot.h + tot.r), 'الإجمالي العام'], [tot.a, 'إجمالي الغياب'], [rk.length ? num((tot.h + tot.r) / rk.length) : 0, 'متوسط الأوجه للطالب']]);
-  h += `<table class="tbl"><tr><th>الترتيب</th><th>اسم الطالب</th><th>أوجه الحفظ</th><th>أوجه المراجعة</th><th>الإجمالي</th><th>الحضور</th><th>الغياب</th><th>متوسط التقدير</th><th>النقاط</th><th>المستوى</th></tr>${rk.map(x => `<tr><td>${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</td><td class="r"><b>${esc(x.s.name)}</b></td><td>${num(x.o.hifz)}</td><td>${num(x.o.reviewAll)}</td><td><b>${num(x.o.total)}</b></td><td>${x.o.p + x.o.l}</td><td>${x.o.a}</td><td>${x.o.gcnt ? gradeLabel(Math.round(x.o.gavg)) : ''}</td><td>${x.o.points}</td><td>${levelOf(x.o)}</td></tr>`).join('')}</table>`;
+  h += `<table class="tbl"><tr><th>الترتيب</th><th>اسم الطالب</th>${xTh(cid)}<th>أوجه الحفظ</th><th>أوجه المراجعة</th><th>الإجمالي</th><th>الحضور</th><th>الغياب</th><th>متوسط التقدير</th><th>النقاط</th><th>المستوى</th></tr>${rk.map(x => `<tr><td>${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</td><td class="r"><b>${esc(x.s.name)}</b></td>${xTd(cid, x.s)}<td>${num(x.o.hifz)}</td><td>${num(x.o.reviewAll)}</td><td><b>${num(x.o.total)}</b></td><td>${x.o.p + x.o.l}</td><td>${x.o.a}</td><td>${x.o.gcnt ? gradeLabel(Math.round(x.o.gavg)) : ''}</td><td>${x.o.points}</td><td>${levelOf(x.o)}</td></tr>`).join('')}</table>`;
   return h + `<div class="rep-foot"><span>المعلم: ${esc(t ? t.name : '')}</span><span>المشرف: ${esc(S.settings.supervisor || '')}</span></div>`;
 }
 function allReport(from, to, lbl) {
@@ -190,52 +194,52 @@ function allReport(from, to, lbl) {
   return h;
 }
 function attReport(cid, from, to, lbl) {
-  const c = byId('classes', cid); if (!c) return ''; const st = studentsOfClass(cid);
-  let h = repHeader('تقرير الحضور والغياب', lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span><span>المعلم: <b>${esc((teacherOf(c) || {}).name || '')}</b></span></div>`;
-  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th><th>أيام مسجلة</th><th>حاضر</th><th>متأخر</th><th>مستأذن</th><th>غائب</th><th>نسبة الحضور</th><th>أيام الغياب</th></tr>${st.map((s, i) => { const o = statsOf(s.id, from, to); return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td><td>${o.days}</td><td>${o.p}</td><td>${o.l}</td><td>${o.e}</td><td style="color:${o.a ? 'var(--red)' : ''};font-weight:700">${o.a}</td><td>${o.attPct}%</td><td class="r small">${o.recs.filter(r => r.att === 'a').map(r => fmtDate(r.date, false)).join('، ')}</td></tr>`; }).join('')}</table>`;
+  const c = repClass(cid); if (!c) return ''; const st = repStuds(cid);
+  let h = repHeader('تقرير الحضور والغياب', lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span>${c.all ? '' : `<span>المعلم: <b>${esc((teacherOf(c) || {}).name || '')}</b></span>`}</div>`;
+  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th>${xTh(cid)}<th>أيام مسجلة</th><th>حاضر</th><th>متأخر</th><th>مستأذن</th><th>غائب</th><th>نسبة الحضور</th><th>أيام الغياب</th></tr>${st.map((s, i) => { const o = statsOf(s.id, from, to); return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td>${xTd(cid, s)}<td>${o.days}</td><td>${o.p}</td><td>${o.l}</td><td>${o.e}</td><td style="color:${o.a ? 'var(--red)' : ''};font-weight:700">${o.a}</td><td>${o.attPct}%</td><td class="r small">${o.recs.filter(r => r.att === 'a').map(r => fmtDate(r.date, false)).join('، ')}</td></tr>`; }).join('')}</table>`;
   return h;
 }
 function noorReport(cid, from, to, lbl) {
-  const c = byId('classes', cid); if (!c) return ''; const st = studentsOfClass(cid);
-  let h = repHeader('تقرير القاعدة النورانية', lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span><span>المعلم: <b>${esc((teacherOf(c) || {}).name || '')}</b></span></div>`;
-  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th><th>الدرس الحالي</th><th>آخر بند</th><th>دروس الفترة</th><th>بنود الفترة</th><th>متوسط التقدير</th><th>بنود يخطئ فيها</th><th>التقدم في القاعدة</th></tr>${st.map((s, i) => {
+  const c = repClass(cid); if (!c) return ''; const st = repStuds(cid);
+  let h = repHeader('تقرير القاعدة النورانية', lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span>${c.all ? '' : `<span>المعلم: <b>${esc((teacherOf(c) || {}).name || '')}</b></span>`}</div>`;
+  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th>${xTh(cid)}<th>الدرس الحالي</th><th>آخر بند</th><th>دروس الفترة</th><th>بنود الفترة</th><th>متوسط التقدير</th><th>بنود يخطئ فيها</th><th>التقدم في القاعدة</th></tr>${st.map((s, i) => {
     const all = recsOf(s.id).filter(r => r.noor && r.noor.lesson); const last = all[all.length - 1]; const per = all.filter(r => (!from || r.date >= from) && (!to || r.date <= to));
     const g = per.filter(r => r.noor.grade); const avg = g.length ? g.reduce((a, r) => a + r.noor.grade, 0) / g.length : 0;
     const errs = per.flatMap(r => (r.errors || []).filter(e => e.sub === 'noor' && !e.fixed).map(e => e.word)).filter(Boolean);
     const pct = last ? Math.round(((last.noor.lesson - 1) + (Math.max(last.noor.from || 0, last.noor.to || 0) / NOORANIA[last.noor.lesson - 1].items.length)) / NOORANIA.length * 100) : 0;
-    return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td><td class="r">${last ? esc(NOORANIA[last.noor.lesson - 1].title) : '—'}</td><td>${last && last.noor.to ? esc(NOORANIA[last.noor.lesson - 1].items[Math.max(last.noor.from, last.noor.to) - 1] || '') : ''}</td><td>${new Set(per.map(r => r.noor.lesson)).size}</td><td>${per.reduce((a, r) => a + Math.abs((r.noor.to || 0) - (r.noor.from || 0)) + (r.noor.from ? 1 : 0), 0)}</td><td>${avg ? gradeLabel(Math.round(avg)) : ''}</td><td class="small">${[...new Set(errs)].slice(0, 8).join('، ')}</td><td><div class="prog" style="min-width:80px"><i style="width:${pct}%"></i></div><small>${pct}%</small></td></tr>`; }).join('')}</table>`;
+    return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td>${xTd(cid, s)}<td class="r">${last ? esc(NOORANIA[last.noor.lesson - 1].title) : '—'}</td><td>${last && last.noor.to ? esc(NOORANIA[last.noor.lesson - 1].items[Math.max(last.noor.from, last.noor.to) - 1] || '') : ''}</td><td>${new Set(per.map(r => r.noor.lesson)).size}</td><td>${per.reduce((a, r) => a + Math.abs((r.noor.to || 0) - (r.noor.from || 0)) + (r.noor.from ? 1 : 0), 0)}</td><td>${avg ? gradeLabel(Math.round(avg)) : ''}</td><td class="small">${[...new Set(errs)].slice(0, 8).join('، ')}</td><td><div class="prog" style="min-width:80px"><i style="width:${pct}%"></i></div><small>${pct}%</small></td></tr>`; }).join('')}</table>`;
   return h;
 }
 function zadReport(cid, from, to, lbl) {
-  const c = byId('classes', cid); if (!c) return ''; const st = studentsOfClass(cid); const Z = zadCurriculum();
-  let h = repHeader('تقرير زاد الطفل المسلم', lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span><span>المعلم: <b>${esc((teacherOf(c) || {}).name || '')}</b></span></div>`;
-  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th>${Z.map(z => `<th>${z.icon} ${esc(z.name)}</th>`).join('')}<th>المجموع</th></tr>${st.map((s, i) => { const items = recsOf(s.id, from, to).flatMap(r => r.zad || []); return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td>${Z.map(z => { const it = items.filter(x => x.cat === z.id); const u = [...new Set(it.map(x => x.item))]; return `<td class="small" title="${esc(u.join('، '))}"><b>${u.length}</b>/${z.items.length}</td>`; }).join('')}<td><b>${new Set(items.map(x => x.cat + x.item)).size}</b></td></tr>`; }).join('')}</table>`;
-  Z.forEach(z => { h += `<div class="rep-sec">${z.icon} ${esc(z.name)}</div><table class="tbl"><tr><th>البند</th>${st.map(s => `<th style="font-size:11.5px;writing-mode:vertical-rl;max-height:110px">${esc(s.name.split(' ').slice(0, 2).join(' '))}</th>`).join('')}</tr>${z.items.map(it => `<tr><td class="r">${esc(it)}</td>${st.map(s => { const got = recsOf(s.id, from, to).flatMap(r => r.zad || []).filter(x => x.cat === z.id && x.item === it); const g = Math.max(0, ...got.map(x => x.grade || 3)); return `<td>${got.length ? (g >= 4 ? '✅' : g >= 3 ? '☑️' : '🔄') : ''}</td>`; }).join('')}</tr>`).join('')}</table>`; });
+  const c = repClass(cid); if (!c) return ''; const st = repStuds(cid); const Z = zadCurriculum();
+  let h = repHeader('تقرير زاد الطفل المسلم', lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span>${c.all ? '' : `<span>المعلم: <b>${esc((teacherOf(c) || {}).name || '')}</b></span>`}</div>`;
+  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th>${xTh(cid)}${Z.map(z => `<th>${z.icon} ${esc(z.name)}</th>`).join('')}<th>المجموع</th></tr>${st.map((s, i) => { const items = recsOf(s.id, from, to).flatMap(r => r.zad || []); return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td>${xTd(cid, s)}${Z.map(z => { const it = items.filter(x => x.cat === z.id); const u = [...new Set(it.map(x => x.item))]; return `<td class="small" title="${esc(u.join('، '))}"><b>${u.length}</b>/${z.items.length}</td>`; }).join('')}<td><b>${new Set(items.map(x => x.cat + x.item)).size}</b></td></tr>`; }).join('')}</table>`;
+  if (cid !== ALL_CID) Z.forEach(z => { h += `<div class="rep-sec">${z.icon} ${esc(z.name)}</div><table class="tbl"><tr><th>البند</th>${st.map(s => `<th style="font-size:11.5px;writing-mode:vertical-rl;max-height:110px">${esc(s.name.split(' ').slice(0, 2).join(' '))}</th>`).join('')}</tr>${z.items.map(it => `<tr><td class="r">${esc(it)}</td>${st.map(s => { const got = recsOf(s.id, from, to).flatMap(r => r.zad || []).filter(x => x.cat === z.id && x.item === it); const g = Math.max(0, ...got.map(x => x.grade || 3)); return `<td>${got.length ? (g >= 4 ? '✅' : g >= 3 ? '☑️' : '🔄') : ''}</td>`; }).join('')}</tr>`).join('')}</table>`; });
   return h + '<div class="small muted">✅ متقن — ☑️ جيد — 🔄 يحتاج متابعة</div>';
 }
 function errorsReport(cid, from, to, lbl) {
-  const c = byId('classes', cid); if (!c) return ''; const st = studentsOfClass(cid);
+  const c = repClass(cid); if (!c) return ''; const st = repStuds(cid);
   let h = repHeader('تقرير الأخطاء والتصويب', lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(c.name)}</b></span></div>`;
   const rows = []; st.forEach(s => recsOf(s.id, from, to).forEach(r => recErrs(r).forEach(e => rows.push({ s, r, e }))));
   const fixed = rows.filter(x => x.e.fixed).length;
   h += kpis([[rows.length, 'إجمالي الأخطاء'], [fixed, '✅ تم تصويبها'], [rows.length - fixed, '❌ تحتاج متابعة'], [rows.length ? Math.round(fixed / rows.length * 100) + '%' : '—', 'نسبة التصويب']]);
   const types = {}; rows.forEach(x => types[x.e.type] = (types[x.e.type] || 0) + 1);
   if (rows.length) h += `<div class="small" style="margin-bottom:8px">أكثر الأخطاء: ${Object.entries(types).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="chip red">${esc(t)}: ${n}</span>`).join(' ')}</div>`;
-  h += rows.length ? `<table class="tbl"><tr><th>التاريخ</th><th>الطالب</th><th>الخطأ والتصويب</th></tr>${rows.map(x => `<tr><td>${fmtDate(x.r.date, false)}</td><td class="r">${esc(x.s.name)}</td><td class="r">${errText(x.e)}</td></tr>`).join('')}</table>` : '<div class="empty small">لا توجد أخطاء مسجلة ✨</div>';
+  h += rows.length ? `<table class="tbl"><tr><th>التاريخ</th><th>الطالب</th>${xTh(cid)}<th>الخطأ والتصويب</th></tr>${rows.map(x => `<tr><td>${fmtDate(x.r.date, false)}</td><td class="r">${esc(x.s.name)}</td>${xTd(cid, x.s)}<td class="r">${errText(x.e)}</td></tr>`).join('')}</table>` : '<div class="empty small">لا توجد أخطاء مسجلة ✨</div>';
   return h;
 }
 function feesReport(cid, o = {}) {
   const rc = o.rcpt != null ? o.rcpt : showRcpt();
-  const st = activeStudents().filter(s => (!cid || s.classId === cid) && (!o.ids || o.ids.includes(s.id))).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const st = activeStudents().filter(s => (!cid || s.classId === cid) && (!o.ids || o.ids.includes(s.id))); const st0 = sortStuds(st); st.length = 0; st.push(...st0);
   const rows = st.map(s => ({ s, d: discountsOf(s), f: feeOf(s), p: paidOf(s) }));
   const sum = k => rows.reduce((a, x) => a + (k === 'dsc' ? x.d.total : k === 'b' ? x.d.base : x[k]), 0);
   const tf = sum('f'), tp = sum('p');
   let h = repHeader('تقرير الرسوم والسداد', cid ? esc(byId('classes', cid).name) : 'جميع الفصول');
   h += kpis([[num(sum('b')), 'الرسوم الأساسية'], [num(sum('dsc')), 'الخصومات والإعفاءات'], [num(tf), 'صافي المستحق'], [num(tp), 'المسدد'], [num(Math.max(0, tf - tp)), 'المتبقي'], [tf ? Math.round(tp / tf * 100) + '%' : '—', 'نسبة التحصيل'], [rows.filter(x => x.s.feeExempt).length, '🎓 معفى'], [rows.filter(x => x.d.sib).length, '👨‍👦 خصم أخوة'], [rows.filter(x => x.d.spec).length, '⭐ خصم خاص']]);
-  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th><th>الرسوم</th><th>الخصم / الإعفاء</th><th>الصافي</th><th>المسدد</th><th>المتبقي</th><th>الدفعات</th></tr>${rows.map((x, i) => `<tr><td>${i + 1}</td><td class="r">${esc(x.s.name)}</td><td>${esc((classOf(x.s) || {}).name || '')}</td><td>${num(x.d.base)}</td><td class="small">${x.d.total ? '<b>' + num(x.d.total) + '</b> ' : ''}${x.s.feeExempt ? 'معفى' + (x.s.exemptNote ? ' (' + esc(x.s.exemptNote) + ')' : '') : [x.d.sib ? 'أخوة' : '', x.d.spec ? 'خاص' + (x.s.specDisc.note ? ' (' + esc(x.s.specDisc.note) + ')' : '') : ''].filter(Boolean).join('، ')}</td><td><b>${num(x.f)}</b></td><td>${num(x.p)}</td><td style="font-weight:700;color:${x.f - x.p > 0 ? 'var(--red)' : ''}">${num(Math.max(0, x.f - x.p))}</td><td class="small">${T('payments').filter(p => p.studentId === x.s.id).map(p => num(p.amount) + ' (' + fmtDate(p.date, false) + ')' + (!rc && p.receiptUrl ? ' <a href="' + esc(p.receiptUrl) + '" target="_blank">📎</a>' : '')).join('، ')}</td></tr>`).join('')}<tr style="font-weight:800"><td colspan="3">الإجمالي</td><td>${num(sum('b'))}</td><td>${num(sum('dsc'))}</td><td>${num(tf)}</td><td>${num(tp)}</td><td>${num(Math.max(0, tf - tp))}</td><td></td></tr></table>`;
+  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th>${xTh('')}<th>الرسوم</th><th>الخصم / الإعفاء</th><th>الصافي</th><th>المسدد</th><th>المتبقي</th><th>الدفعات</th></tr>${rows.map((x, i) => `<tr><td>${i + 1}</td><td class="r">${esc(x.s.name)}</td><td>${esc((classOf(x.s) || {}).name || '')}</td>${xTd('', x.s)}<td>${num(x.d.base)}</td><td class="small">${x.d.total ? '<b>' + num(x.d.total) + '</b> ' : ''}${x.s.feeExempt ? 'معفى' + (x.s.exemptNote ? ' (' + esc(x.s.exemptNote) + ')' : '') : [x.d.sib ? 'أخوة' : '', x.d.spec ? 'خاص' + (x.s.specDisc.note ? ' (' + esc(x.s.specDisc.note) + ')' : '') : ''].filter(Boolean).join('، ')}</td><td><b>${num(x.f)}</b></td><td>${num(x.p)}</td><td style="font-weight:700;color:${x.f - x.p > 0 ? 'var(--red)' : ''}">${num(Math.max(0, x.f - x.p))}</td><td class="small">${T('payments').filter(p => p.studentId === x.s.id).map(p => num(p.amount) + ' (' + fmtDate(p.date, false) + ')' + (!rc && p.receiptUrl ? ' <a href="' + esc(p.receiptUrl) + '" target="_blank">📎</a>' : '')).join('، ')}</td></tr>`).join('')}<tr style="font-weight:800"><td colspan="${/^age/.test(REP.sort) ? 4 : 3}">الإجمالي</td><td>${num(sum('b'))}</td><td>${num(sum('dsc'))}</td><td>${num(tf)}</td><td>${num(tp)}</td><td>${num(Math.max(0, tf - tp))}</td><td></td></tr></table>`;
   if (rc) {
     const ids = new Set(st.map(s => s.id));
-    const pays = T('payments').filter(p => ids.has(p.studentId)).map(p => ({ p, s: byId('students', p.studentId) })).sort((a, b) => a.s.name.localeCompare(b.s.name, 'ar') || (a.p.date < b.p.date ? -1 : 1));
+    const pays = T('payments').filter(p => ids.has(p.studentId)).map(p => ({ p, s: byId('students', p.studentId) })).sort((a, b) => (st.indexOf(a.s) - st.indexOf(b.s)) || (a.p.date < b.p.date ? -1 : 1));
     h += `<div class="rep-sec">🧾 الدفعات والإيصالات (${pays.length} دفعة — ${pays.filter(x => payFileId(x.p) || x.p.receiptUrl).length} بإيصال)</div>
     <table class="tbl rcp-tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th><th>المبلغ</th><th>التاريخ</th><th>طريقة السداد</th><th>ملاحظة / المحوِّل</th><th>الإيصال</th></tr>${pays.map((x, i) => `<tr><td>${i + 1}</td><td class="r">${esc(x.s.name)}</td><td>${esc((classOf(x.s) || {}).name || '')}</td><td><b>${num(x.p.amount)}</b></td><td>${fmtDate(x.p.date, false)}</td><td>${esc(x.p.method || '')}</td><td class="small r">${esc(x.p.note || '')}</td><td class="rcp-cell">${rcpThumb(x.p)}</td></tr>`).join('') || '<tr><td colspan="8">لا توجد دفعات</td></tr>'}</table>`;
   }
@@ -281,17 +285,47 @@ function mobileTables(root) {
 
 /* ——— 👥 كشف بيانات الطلاب (منسق للطباعة والتصدير) ——— */
 const STU_COLS = () => STU_FIELDS.map(f => [f[0], f[0] === 'name' ? 'اسم الطالب' : f[0] === 'guardianPhone' ? 'جوال ولي الأمر' : f[0] === 'phone2' ? 'جوال آخر' : f[0] === 'background' ? 'الخلفية السابقة' : f[0] === 'health' ? 'الحالة الصحية' : f[0] === 'idNumber' ? 'السجل المدني' : f[0] === 'guardianId' ? 'هوية ولي الأمر' : f[1]]).concat([['age', 'العمر'], ['cls', 'الفصل'], ['teacher', 'المعلم'], ['fee', 'المتبقي من الرسوم'], ['regDate', 'تاريخ التسجيل']]);
-function studentsDataReport(cids, fields) {
+function studentsDataReport(cids, fields, one) {
   const cols = STU_COLS().filter(([k]) => fields.includes(k));
   const val = (s, k) => k === 'age' ? ageFrom(s.birthDate) : k === 'cls' ? (classOf(s) || {}).name || '' : k === 'teacher' ? (teacherOf(classOf(s)) || {}).name || '' : k === 'fee' ? num(Math.max(0, feeOf(s) - paidOf(s))) : k === 'regDate' ? (s.createdAt ? fmtDate(new Date(s.createdAt).toISOString().slice(0, 10), false) : '') : k === 'birthDate' && s.birthDate ? fmtDate(s.birthDate, false) : s[k] || '';
   const multi = cids.length > 1;
   let h = repHeader('كشف بيانات الطلاب', multi ? 'جميع الفصول' : esc((byId('classes', cids[0]) || {}).name || ''));
   const total = cids.reduce((n, id) => n + studentsOfClass(id).length, 0);
   h += `<div class="rep-meta"><span>عدد الطلاب: <b>${total}</b></span>${multi ? `<span>عدد الفصول: <b>${cids.length}</b></span>` : `<span>المعلم: <b>${esc((teacherOf(byId('classes', cids[0])) || {}).name || '')}</b></span>`}<span>التاريخ: <b>${fmtDate(todayISO(), false)}</b></span></div>`;
+  if (one) { REP._cids = cids; const st = repStuds(ALL_CID); const cols2 = cols.some(x => x[0] === 'cls') ? cols : [cols[0], ['cls', 'الفصل'], ...cols.slice(1)];
+    h += `<table class="tbl stu-tbl"><thead><tr><th>م</th>${cols2.map(([, t]) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${st.map((s, i) => `<tr><td>${i + 1}</td>${cols2.map(([k]) => `<td class="${['name', 'guardianName', 'background', 'health', 'work', 'cls', 'teacher'].includes(k) ? 'r' : ''}"${['guardianPhone', 'phone2', 'idNumber', 'guardianId'].includes(k) ? ' dir="ltr"' : ''}>${esc(String(val(s, k)))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    return h + '<div class="rep-foot"><span>مدير المجمع: ..................</span><span>الختم</span></div>'; }
   cids.forEach(id => {
-    const c = byId('classes', id); const st = studentsOfClass(id); if (!c) return;
+    const c = byId('classes', id); const st = repStuds(id); if (!c) return;
     if (multi) h += `<div class="rep-sec">🏫 ${esc(c.name)} — ${st.length} طالب${(teacherOf(c) || {}).name ? ' · المعلم: ' + esc(teacherOf(c).name) : ''}</div>`;
     h += `<table class="tbl stu-tbl"><thead><tr><th>م</th>${cols.map(([, t]) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${st.map((s, i) => `<tr><td>${i + 1}</td>${cols.map(([k]) => `<td class="${['name', 'guardianName', 'background', 'health', 'work', 'cls', 'teacher'].includes(k) ? 'r' : ''}"${['guardianPhone', 'phone2', 'idNumber', 'guardianId'].includes(k) ? ' dir="ltr"' : ''}>${esc(String(val(s, k)))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}">لا يوجد طلاب</td></tr>`}</tbody></table>`;
   });
   return h + '<div class="rep-foot"><span>مدير المجمع: ..................</span><span>الختم</span></div>';
 }
+
+/* ——— 📋 كشف واحد لجميع الطلاب + ترتيب (الفصول / الأسماء / العمر) ——— */
+const ALL_CID = '__ALL__';
+const REP_SORTS = [['cls', '🏫 حسب الفصول'], ['name', '🔤 حسب الأسماء (أ ← ي)'], ['age', '🎂 حسب العمر (الأصغر أولاً)'], ['ageD', '🎂 حسب العمر (الأكبر أولاً)']];
+function repClass(cid) {
+  if (cid !== ALL_CID) return byId('classes', cid);
+  const cs = (REP._cids || []).map(id => byId('classes', id)).filter(Boolean);
+  return { id: ALL_CID, name: 'جميع الفصول (' + cs.length + ')', all: true, subjects: [...new Set(cs.flatMap(c => classSubjects(c)))] };
+}
+function sortStuds(list) {
+  const k = REP.sort || 'cls', ids = REP._cids || T('classes').map(c => c.id);
+  const ci = id => { const i = ids.indexOf(id); return i < 0 ? 999 : i; }, nm = (a, b) => a.name.localeCompare(b.name, 'ar'), bd = s => s.birthDate && !isNaN(new Date(s.birthDate)) ? s.birthDate : '';
+  if (k === 'name') return list.slice().sort(nm);
+  if (k === 'age' || k === 'ageD') return list.slice().sort((a, b) => { const x = bd(a), y = bd(b); if (!x || !y) return x ? -1 : y ? 1 : nm(a, b); return (k === 'age' ? (x > y ? -1 : x < y ? 1 : 0) : (x < y ? -1 : x > y ? 1 : 0)) || nm(a, b); });
+  return list.slice().sort((a, b) => ci(a.classId) - ci(b.classId) || nm(a, b));
+}
+function repStuds(cid) {
+  if (cid === ALL_CID) return sortStuds((REP._cids || []).flatMap(id => studentsOfClass(id)));
+  const l = studentsOfClass(cid); return (REP.sort || 'cls') === 'cls' ? l : sortStuds(l);
+}
+function rankList(cid, from, to) {
+  const l = repStuds(cid).map(s => ({ s, o: statsOf(s.id, from, to) }));
+  l.slice().sort((a, b) => (b.o.total - a.o.total) || (b.o.points - a.o.points)).forEach((x, i) => x.rank = i + 1);
+  return cid !== ALL_CID && (REP.sort || 'cls') === 'cls' ? l.sort((a, b) => a.rank - b.rank) : l;
+}
+function xTh(cid) { return (cid === ALL_CID ? '<th>الفصل</th>' : '') + (/^age/.test(REP.sort || '') ? '<th>العمر</th>' : ''); }
+function xTd(cid, s, at = '') { return (cid === ALL_CID ? `<td${at}>${esc((classOf(s) || {}).name || '')}</td>` : '') + (/^age/.test(REP.sort || '') ? `<td${at}>${ageFrom(s.birthDate) || '—'}</td>` : ''); }

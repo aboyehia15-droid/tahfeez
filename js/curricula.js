@@ -62,13 +62,13 @@ function curSuggest(sid, date, cid) {
 
 /* ——— تقرير منهج لفصل ——— */
 function curReport(cid, curId, from, to, lbl) {
-  const cls = byId('classes', cid); const c = curById(curId); if (!cls || !c) return '<div class="empty">اختر الفصل والمنهج</div>';
-  const st = studentsOfClass(cid);
-  let h = repHeader('تقرير منهج: ' + c.name, lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(cls.name)}</b></span><span>المعلم: <b>${esc((teacherOf(cls) || {}).name || '')}</b></span><span>عدد الدروس: <b>${c.lessons.length}</b></span></div>`;
-  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th><th>الدرس الحالي</th><th>دروس مكتملة</th><th>تسجيلات الفترة</th><th>متوسط التقدير</th><th>يحتاج متابعة في</th><th>التقدم</th></tr>${st.map((s, i) => {
+  const cls = repClass(cid); const c = curById(curId); if (!cls || !c) return '<div class="empty">اختر الفصل والمنهج</div>';
+  const st = repStuds(cid);
+  let h = repHeader('تقرير منهج: ' + c.name, lbl) + `<div class="rep-meta"><span>الفصل: <b>${esc(cls.name)}</b></span>${cls.all ? '' : `<span>المعلم: <b>${esc((teacherOf(cls) || {}).name || '')}</b></span>`}<span>عدد الدروس: <b>${c.lessons.length}</b></span></div>`;
+  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th>${xTh(cid)}<th>الدرس الحالي</th><th>دروس مكتملة</th><th>تسجيلات الفترة</th><th>متوسط التقدير</th><th>يحتاج متابعة في</th><th>التقدم</th></tr>${st.map((s, i) => {
     const pr = curProgress(s.id, curId); const per = recsOf(s.id, from, to).filter(r => r.cur && r.cur[curId] && r.cur[curId].lesson);
     const g = per.filter(r => r.cur[curId].grade); const avg = g.length ? g.reduce((a, r) => a + r.cur[curId].grade, 0) / g.length : 0;
-    return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td><td class="r">${pr.last ? esc(c.lessons[pr.last.lesson - 1].t) : '—'}</td><td>${pr.done} / ${c.lessons.length}</td><td>${per.length}</td><td>${avg ? gradeLabel(Math.round(avg)) : ''}</td><td class="small r">${pr.errs.slice(0, 4).map(e => esc(curShort(c.lessons[e.lesson - 1].t)) + ': ' + esc(e.text)).join('<br>')}</td><td><div class="prog" style="min-width:80px"><i style="width:${Math.round(pr.pct * 100)}%"></i></div><small>${Math.round(pr.pct * 100)}%</small></td></tr>`; }).join('')}</table>`;
+    return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td>${xTd(cid, s)}<td class="r">${pr.last ? esc(c.lessons[pr.last.lesson - 1].t) : '—'}</td><td>${pr.done} / ${c.lessons.length}</td><td>${per.length}</td><td>${avg ? gradeLabel(Math.round(avg)) : ''}</td><td class="small r">${pr.errs.slice(0, 4).map(e => esc(curShort(c.lessons[e.lesson - 1].t)) + ': ' + esc(e.text)).join('<br>')}</td><td><div class="prog" style="min-width:80px"><i style="width:${Math.round(pr.pct * 100)}%"></i></div><small>${Math.round(pr.pct * 100)}%</small></td></tr>`; }).join('')}</table>`;
   h += `<div class="rep-sec">خريطة الدروس</div><div class="tbl-wrap"><table class="tbl"><tr><th>الطالب</th>${c.lessons.map((l, i) => `<th title="${esc(l.t)}" style="font-size:11.5px;padding:4px 2px">${i + 1}</th>`).join('')}</tr>${st.map(s => { const pr = curProgress(s.id, curId); return `<tr><td class="r" style="white-space:nowrap">${esc(s.name.split(' ').slice(0, 2).join(' '))}</td>${c.lessons.map((l, i) => { const k = pr.map[i + 1] ? pr.map[i + 1].size / l.items.length : 0; return `<td style="padding:2px">${k >= 1 ? '✅' : k > 0 ? '🟡' : ''}</td>`; }).join('')}</tr>`; }).join('')}</table></div><div class="small muted">✅ مكتمل — 🟡 بدأ فيه</div>`;
   return h;
 }
