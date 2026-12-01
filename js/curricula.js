@@ -1,5 +1,6 @@
 /* ===================== المناهج (الحروف، الأرقام، والمناهج المضافة) ===================== */
-function curricula() { return (window.CURRICULA_BUILTIN || []).concat(S.settings.curricula || []); }
+function allCurricula() { return (window.CURRICULA_BUILTIN || []).concat(S.settings.curricula || []); }
+function curricula() { const h = S.settings.curHidden || []; return allCurricula().filter(c => !h.includes(c.id)); }
 const curById = id => curricula().find(c => c.id === id);
 const isCur = id => !!curById(id);
 const curShort = t => String(t || '').replace(/\s*—.*$/, '');
@@ -94,12 +95,17 @@ function curParentCard(s, cid) {
 function curriculaSettings(box) {
   const custom = S.settings.curricula || [];
   box.innerHTML = `<div class="card"><h3>📚 المناهج</h3><p class="small muted">كل منهج مقسم إلى دروس، ولكل درس بنود (مهارات) يسجل المعلم ما أتقنه الطالب منها يومياً. يمكن رفع المنهج من ملف (Excel أو Word أو PDF أو صورة). ويختار كل معلم مناهج فصله من «📚 مناهج فصلي» في المتابعة اليومية.</p>
-    ${curricula().map(c => { const b = !(S.settings.curricula || []).some(x => x.id === c.id); return `<div class="list-item"><span style="font-size:30px">${c.icon}</span><div style="flex:1"><b>${esc(c.name)}</b><div class="small muted">${c.lessons.length} درساً${c.book ? ' · 📘 ' + esc(c.book.replace('.pdf', '')) : ''}${b ? ' · منهج أساسي' : ' · منهج مضاف' + (c.byName ? ' (أضافه ' + esc(c.byName) + ')' : '')} · مفعّل في ${T('classes').filter(x => (x.subjects || []).includes(c.id)).length} فصل</div></div><button class="btn sm light" data-cv="${c.id}">👁️ الدروس</button>${b ? '' : `<button class="btn sm light" data-ce="${c.id}">✏️</button>`}</div>`; }).join('')}
+    ${curricula().map(c => { const b = !(S.settings.curricula || []).some(x => x.id === c.id); return `<div class="list-item"><span style="font-size:30px">${c.icon}</span><div style="flex:1"><b>${esc(c.name)}</b><div class="small muted">${c.lessons.length} درساً${c.book ? ' · 📘 ' + esc(c.book.replace('.pdf', '')) : ''}${b ? ' · منهج أساسي' : ' · منهج مضاف' + (c.byName ? ' (أضافه ' + esc(c.byName) + ')' : '')} · مفعّل في ${T('classes').filter(x => (x.subjects || []).includes(c.id)).length} فصل</div></div><button class="btn sm light" data-cv="${c.id}">👁️ الدروس</button>${b ? '' : `<button class="btn sm light" data-ce="${c.id}">✏️</button>`}${canAdmin() ? `<button class="btn sm red" data-cdel="${c.id}" title="حذف المنهج">🗑️ حذف</button>` : ''}</div>`; }).join('')}
+    ${canAdmin() && (S.settings.curHidden || []).length ? `<div class="rep-sec" style="margin-top:14px">🗂️ المناهج المحذوفة <span class="small muted">(تسجيلات الطلاب فيها محفوظة، وتعود كما كانت عند الاسترجاع)</span></div>${allCurricula().filter(c => (S.settings.curHidden || []).includes(c.id)).map(c => `<div class="list-item" style="opacity:.75"><span style="font-size:26px">${c.icon}</span><div style="flex:1"><b>${esc(c.name)}</b><div class="small muted">${c.lessons.length} درساً</div></div><button class="btn sm light" data-cres="${c.id}">♻️ استرجاع</button>${(S.settings.curricula || []).some(x => x.id === c.id) ? `<button class="btn sm ghost" data-cperm="${c.id}" title="حذف نهائي">✖️ حذف نهائي</button>` : ''}</div>`).join('')}` : ''}
     <div class="row" style="margin-top:12px"><button class="btn" id="cadd">➕ إضافة منهج جديد</button><button class="btn gold" id="callon">✅ تفعيل جميع المناهج في جميع الفصول</button></div></div>`;
   box.onclick = e => {
     const v = e.target.closest('[data-cv]'); if (v) { const c = curById(v.dataset.cv); modal({ title: c.icon + ' ' + esc(c.name), body: `<table class="tbl"><tr><th>م</th><th>الدرس</th><th>الصفحة</th><th>البنود</th></tr>${c.lessons.map((l, i) => `<tr><td>${i + 1}</td><td class="r"><b>${esc(l.t)}</b></td><td>${esc(l.p || '')}</td><td class="r small">${l.items.map(esc).join('، ')}</td></tr>`).join('')}</table>`, foot: false, wide: true }); }
     const ed = e.target.closest('[data-ce]'); if (ed) curForm(custom.find(x => x.id === ed.dataset.ce));
     if (e.target.id === 'cadd') curForm();
+    const dl = e.target.closest('[data-cdel]'); if (dl) { const c = curById(dl.dataset.cdel); const n = T('classes').filter(x => (x.subjects || []).includes(c.id)).length;
+      confirmBox(`حذف منهج «${esc(c.name)}»؟<br><span class="small">يختفي من المتابعة اليومية وصفحة ولي الأمر والاختبارات والتقارير${n ? ' في ' + n + ' فصل' : ''}.<br>تسجيلات الطلاب السابقة فيه تبقى محفوظة، ويمكنك استرجاعه في أي وقت من «المناهج المحذوفة» أسفل هذه الصفحة.</span>`, '🗑️ حذف المنهج').then(ok => { if (!ok) return; saveSettings({ curHidden: [...new Set((S.settings.curHidden || []).concat(c.id))] }); toast('🗑️ حُذف منهج «' + c.name + '»'); render(); }); }
+    const rs = e.target.closest('[data-cres]'); if (rs) { saveSettings({ curHidden: (S.settings.curHidden || []).filter(x => x !== rs.dataset.cres) }); toast('♻️ تم استرجاع المنهج'); render(); }
+    const pm = e.target.closest('[data-cperm]'); if (pm) { const c = allCurricula().find(x => x.id === pm.dataset.cperm); confirmBox(`حذف منهج «${esc(c.name)}» نهائياً؟ لا يمكن استرجاعه بعد ذلك.`, '✖️ حذف نهائي').then(async ok => { if (!ok) return; try { await saveCurriculum(c, true); saveSettings({ curHidden: (S.settings.curHidden || []).filter(x => x !== c.id) }); toast('حُذف نهائياً'); render(); } catch (er) { toast('⚠️ ' + er.message); } }); }
     if (e.target.id === 'callon') { enableAllCurricula(); render(); }
   };
 }
