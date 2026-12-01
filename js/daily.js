@@ -105,7 +105,7 @@ function recordEditor(s, date) {
   const RECSUBS = ['hifz', 'review', 'far', 'noor', 'zad'];
   const sec = (id, title, inner, mic) => `<div class="sec" id="sec-${id}"><div class="sec-h">${title}<span class="sp"></span>${RECSUBS.includes(id) ? recButtons(id) : ''}${mic && f.voice && speechSupported() ? `<button type="button" class="mic" data-mic="${id}" title="إدخال صوتي">🎤</button>` : ''}</div>${inner}${RECSUBS.includes(id) ? `<div class="sub-errbox" data-eb="${id}"></div>` : ''}${RECSUBS.includes(id) ? `<div data-mlist="${id}">${mediaListHTML(r.media, true, id)}</div>` : ''}</div>`;
   body.innerHTML = `
-    <div class="sec"><div class="sec-h">الحضور</div><div class="att" id="eatt" style="flex-wrap:wrap">${Object.entries(ATT).map(([k, [t, cl]]) => `<button class="${cl} ${r.att === k ? 'on' : ''}" data-att="${k}" style="padding:8px 16px;font-size:16px">${t}</button>`).join('')}</div></div>
+    <div class="sec"><div class="sec-h">الحضور<span class="sp"></span>${f.voice && speechSupported() ? `<button type="button" class="btn sm gold" data-mic="all" title="قل متابعة الطالب كاملة: الحضور والحفظ والمراجعة وكل المواد والتقدير والملاحظة">🎤 إدخال صوتي لكل المواد</button>` : ''}</div><div class="voice-text" id="vline" hidden></div><div class="att" id="eatt" style="flex-wrap:wrap">${Object.entries(ATT).map(([k, [t, cl]]) => `<button class="${cl} ${r.att === k ? 'on' : ''}" data-att="${k}" style="padding:8px 16px;font-size:16px">${t}</button>`).join('')}</div></div>
     <div id="eb"></div>`;
   const eb = $('#eb', body);
   const drawBody = () => {
@@ -127,17 +127,17 @@ function recordEditor(s, date) {
         <select class="inp" id="nles"><option value="">— اختر الدرس —</option>${NOORANIA.map((l, i) => `<option value="${i + 1}" ${r.noor.lesson == i + 1 ? 'selected' : ''}>${i + 1}. ${esc(l.title.replace(/^الدرس\s*\S+\s*-?\s*/, ''))}</option>`).join('')}</select>
         <div class="voice-text" data-vt="noor" hidden></div><div id="nitems" style="margin-top:8px"></div>${noorExtrasHTML(r.noor)}<div style="margin-top:8px">${gradeButtons(r.noor.grade, 'noor')}</div>`, true);
       r.noorRev = r.noorRev || { lessons: [] };
-      h += sec('noorRev', '🔁 مراجعة دروس النورانية', `<div class="small muted" style="margin-bottom:6px">اختر الدروس التي راجعها الطالب اليوم</div><div data-mrev="noor"></div><div style="margin-top:8px">${gradeButtons(r.noorRev.grade, 'noorRev')}</div>`);
+      h += sec('noorRev', '🔁 مراجعة دروس النورانية', `<div class="small muted" style="margin-bottom:6px">اختر الدروس التي راجعها الطالب اليوم</div><div data-mrev="noor"></div><div style="margin-top:8px">${gradeButtons(r.noorRev.grade, 'noorRev')}</div>`, true);
     }
     if (subj.includes('zad')) {
-      h += sec('zad', '🌸 زاد الطفل المسلم', zadCurriculum().map(cat => { const cur = r.zad.filter(z => z.cat === cat.id); return `<div class="zad-cat"><div class="t"><span>${cat.icon}</span>${esc(cat.name)}<span style="flex:1"></span><select class="inp" data-zadd="${cat.id}" style="width:auto;max-width:60%;font-size:15px"><option value="">➕ إضافة بند…</option>${cat.items.map(it => `<option>${esc(it)}</option>`).join('')}</select></div>${cur.map(z => `<div class="row" style="margin:4px 0"><span style="flex:1;min-width:120px">• ${esc(z.item)}</span>${gradeButtons(z.grade, 'zad|' + cat.id + '|' + z.item).replace('class="grades"', 'class="grades" style="flex:2"')}<button class="btn sm ghost" data-zdel="${cat.id}|${esc(z.item)}">✕</button></div>`).join('')}</div>`; }).join(''));
+      h += sec('zad', '🌸 زاد الطفل المسلم', zadCurriculum().map(cat => { const cur = r.zad.filter(z => z.cat === cat.id); return `<div class="zad-cat"><div class="t"><span>${cat.icon}</span>${esc(cat.name)}<span style="flex:1"></span><select class="inp" data-zadd="${cat.id}" style="width:auto;max-width:60%;font-size:15px"><option value="">➕ إضافة بند…</option>${cat.items.map(it => `<option>${esc(it)}</option>`).join('')}</select></div>${cur.map(z => `<div class="row" style="margin:4px 0"><span style="flex:1;min-width:120px">• ${esc(z.item)}</span>${gradeButtons(z.grade, 'zad|' + cat.id + '|' + z.item).replace('class="grades"', 'class="grades" style="flex:2"')}<button class="btn sm ghost" data-zdel="${cat.id}|${esc(z.item)}">✕</button></div>`).join('')}</div>`; }).join(''), true);
       r.zadRev = r.zadRev || { items: [] };
-      h += sec('zadRev', '🔁 مراجعة زاد الطفل', `<div class="small muted" style="margin-bottom:6px">اختر ما راجعه الطالب من الآداب والأذكار والأحاديث…</div><div data-mrev="zad"></div><div style="margin-top:8px">${gradeButtons(r.zadRev.grade, 'zadRev')}</div>`);
+      h += sec('zadRev', '🔁 مراجعة زاد الطفل', `<div class="small muted" style="margin-bottom:6px">اختر ما راجعه الطالب من الآداب والأذكار والأحاديث…</div><div data-mrev="zad"></div><div style="margin-top:8px">${gradeButtons(r.zadRev.grade, 'zadRev')}</div>`, true);
     }
     window.DAILY_MEDIA = r.media; window.DAILY_REV = r.curRev; subj.filter(isCur).forEach(cid => { h += curEditorHTML(cid, r.cur[cid], s.id, date); });
     h += `<div class="sec"><div class="sec-h">🎙️ تسجيل عام<span class="sp"></span>${recButtons('')}</div><div id="emedia">${mediaListHTML(r.media, true, '') || '<div class="small muted">لكل مادة زرّا 🎙️ و🎥 في رأسها لتسجيل تسميعها، وهنا تسجيل عام لليوم. اختر «إرسال لولي الأمر» ليظهر في صفحة ابنه تحت المادة.</div>'}</div></div>`;
     h += sec('note', '📝 ملاحظات المعلم', `${f.behavior ? `<div class="row" style="margin-bottom:8px"><span>السلوك والانضباط:</span><span id="beh">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-b="${n}" style="border:0;background:none;font-size:30px;cursor:pointer;color:${(r.behavior || 0) >= n ? '#e2b93b' : '#ddd'}">★</button>`).join('')}</span></div>` : ''}<textarea class="inp" id="enote" placeholder="ملاحظة تظهر لولي الأمر في صفحة الطالب">${esc(r.note || '')}</textarea>
-      <div class="row small" style="margin-top:6px">${['أحسنت، ممتاز 👏', 'يحتاج مراجعة في البيت', 'تحسن ملحوظ', 'يحتاج تركيزاً أكثر', 'نرجو الحرص على الحضور مبكراً'].map(t => `<button type="button" class="chip" data-qn="${t}" style="border:0;cursor:pointer">${t}</button>`).join('')}</div>`);
+      <div class="row small" style="margin-top:6px">${['أحسنت، ممتاز 👏', 'يحتاج مراجعة في البيت', 'تحسن ملحوظ', 'يحتاج تركيزاً أكثر', 'نرجو الحرص على الحضور مبكراً'].map(t => `<button type="button" class="chip" data-qn="${t}" style="border:0;cursor:pointer">${t}</button>`).join('')}</div>`, true);
     eb.innerHTML = h;
     // مكونات اختيار المقطع
     ['hifz', 'review', 'far'].forEach(k => {
@@ -162,6 +162,53 @@ function recordEditor(s, date) {
       else if (name.startsWith('zad|')) { const [, cat, item] = name.split('|'); const z = r.zad.find(z => z.cat === cat && z.item === item); if (z) z.grade = g; }
     });
   };
+  /* ——— 🎤 تطبيق الكلام على المواد ——— */
+  function syncAtt() { $$('#eatt button', body).forEach(x => x.classList.toggle('on', x.dataset.att === r.att)); }
+  function voiceApply(k, txt) {
+    const g = parseGradeSpeech(txt); const nums = lessonNums(txt); const n = VN(txt); const out = [];
+    if (k === 'hifz' || k === 'review' || k === 'far') {
+      const p = parseQuranSpeech(txt);
+      if (p) { const tk = p.kind && p.kind !== k && k !== 'auto' ? p.kind : k; delete p.kind; r[tk] = Object.assign(r[tk] || {}, p, g ? { grade: g } : {}); out.push(Q.rangeText(p)); }
+      else if (g && hasSeg(r[k])) r[k].grade = g; else if (!g) return { ok: false, msg: 'لم أتعرف على اسم السورة' };
+      if (g) out.push(gradeLabel(g)); return { ok: true, msg: out.join(' — ') };
+    }
+    if (k === 'noor') { const p = parseNoorSpeech(txt); r.noor = r.noor || {}; if (p) { Object.assign(r.noor, p); if (p.lesson && !p.from) { r.noor.from = 1; r.noor.to = NOORANIA[p.lesson - 1].items.length; } out.push('الدرس ' + r.noor.lesson); } if (g) { r.noor.grade = g; out.push(gradeLabel(g)); } return p || g ? { ok: true, msg: out.join(' — ') } : { ok: false, msg: 'قل مثلاً: الدرس الرابع من ١ إلى ٢٠ ممتاز' }; }
+    if (k === 'noorRev') { r.noorRev = r.noorRev || { lessons: [] }; const ls = nums.filter(x => x >= 1 && x <= NOORANIA.length); if (ls.length) r.noorRev.lessons = [...new Set((r.noorRev.lessons || []).concat(ls))]; if (g) r.noorRev.grade = g; return ls.length || g ? { ok: true, msg: (ls.length ? 'الدروس: ' + ls.join('، ') : '') + (g ? ' — ' + gradeLabel(g) : '') } : { ok: false, msg: 'قل أرقام الدروس' }; }
+    if (k === 'zad' || k === 'zadRev') {
+      const all = zadCurriculum().flatMap(c => c.items.map(it => ({ cat: c.id, item: it })));
+      const found = all.filter(x => { const w = VN(x.item); return w.length > 2 && (n.includes(w) || vScore(n, x.item) >= 0.75); });
+      if (k === 'zad') found.forEach(x => { const z = r.zad.find(z => z.cat === x.cat && z.item === x.item); if (z) { if (g) z.grade = g; } else r.zad.push({ cat: x.cat, item: x.item, grade: g || 0 }); });
+      else { r.zadRev = r.zadRev || { items: [] }; r.zadRev.items = [...new Set((r.zadRev.items || []).concat(found.map(x => x.cat + '|' + x.item)))]; if (g) r.zadRev.grade = g; }
+      if (!found.length && g && k === 'zad' && r.zad.length) r.zad[r.zad.length - 1].grade = g;
+      return found.length || g ? { ok: true, msg: found.map(x => x.item).join('، ') + (g ? ' — ' + gradeLabel(g) : '') } : { ok: false, msg: 'لم أجد البند — قل اسمه كما في القائمة' };
+    }
+    if (k.startsWith('cur:') || k.startsWith('crev:')) {
+      const cid = k.split(':')[1]; const c = curById(cid); if (!c) return { ok: false };
+      if (k.startsWith('crev:')) { r.curRev[cid] = r.curRev[cid] || { lessons: [] }; const ls = nums.filter(x => x >= 1 && x <= c.lessons.length); r.curRev[cid].lessons = [...new Set((r.curRev[cid].lessons || []).concat(ls))]; if (g) r.curRev[cid].grade = g; return { ok: !!(ls.length || g), msg: 'مراجعة ' + c.name + (ls.length ? ': ' + ls.join('، ') : '') }; }
+      let les = 0; const mm = AR_NUM.convert(txt).match(/(درس|الدرس|رقم)\s*(\d+)/); if (mm) les = +mm[2];
+      if (!les) { const b = vBest(txt.replace(/^.*?(درس|الدرس)/, ''), c.lessons.map((l, i) => ({ l, i })), x => x.l.t); if (b) les = b.i + 1; }
+      if (!les && nums.length === 1 && nums[0] <= c.lessons.length) les = nums[0];
+      const x = r.cur[cid] = r.cur[cid] || {};
+      if (les && les <= c.lessons.length) { if (x.lesson !== les) { x.lesson = les; x.items = []; x.errs = []; } }
+      if (x.lesson && /الكل|كله|جميع|كامل|اتقن/.test(n)) { x.items = c.lessons[x.lesson - 1].items.map((_, i) => i); x.errs = []; }
+      if (g) x.grade = g;
+      return les || g ? { ok: true, msg: (x.lesson ? (c.lessons[x.lesson - 1] || {}).t : '') + (g ? ' — ' + gradeLabel(g) : '') } : { ok: false, msg: 'قل رقم الدرس أو اسمه' };
+    }
+    if (k === 'note') { const tx = txt.trim(); r.note = (r.note ? r.note.trim() + ' ' : '') + tx; return { ok: true, msg: 'أضيفت للملاحظات' }; }
+    return { ok: false };
+  }
+  function voiceAll(txt) {
+    const parts = splitDailySpeech(txt, subj); const msgs = []; let ok = false;
+    parts.forEach(p => {
+      if (p.k === 'head') { const a = parseAttSpeech(p.text); if (a) { r.att = a; ok = true; msgs.push(ATT[a][0]); } if (subj.includes('quran') && parseQuranSpeech(p.text)) { const x = voiceApply('hifz', p.text); if (x.ok) { ok = true; msgs.push('حفظ: ' + x.msg); } } return; }
+      if (p.k === 'note') { voiceApply('note', p.raw || p.text); ok = true; msgs.push('ملاحظة'); return; }
+      if (['hifz', 'review', 'far'].includes(p.k) && !subj.includes('quran')) return;
+      const x = voiceApply(p.k, p.text); if (x.ok) { ok = true; msgs.push({ hifz: 'حفظ', review: 'مراجعة', far: 'بعيدة', noor: 'نورانية', noorRev: 'مراجعة النورانية', zad: 'زاد', zadRev: 'مراجعة الزاد' }[p.k] ? ({ hifz: 'حفظ', review: 'مراجعة', far: 'بعيدة', noor: 'نورانية', noorRev: 'مراجعة النورانية', zad: 'زاد', zadRev: 'مراجعة الزاد' }[p.k] + ': ' + x.msg) : x.msg); }
+    });
+    if (!ok) return { ok: false, msg: 'لم أفهم — مثال: «حاضر، حفظ سورة النبأ من ١ إلى ١٠ ممتاز، مراجعة سورة عبس جيد جداً، ملاحظة أحسنت»' };
+    return { ok: true, msg: msgs.join(' • ') };
+  }
+  m.el._voiceApply = raw => { const res = voiceAll(raw); drawBody(); syncAtt(); const v = $('#vline', body); v.hidden = false; v.innerHTML = (res.ok ? '✔️ ' : '⚠️ ') + esc(raw) + ' <span class="muted">← ' + esc(res.msg || '') + '</span>'; if (res.ok) return; };
   function updTotal(k) { const el = $(`[data-segtot="${k}"]`, eb); if (el) { const n = segs(r[k]).length; el.innerHTML = n > 1 ? `<span class="pages-badge">المجموع: ${num(segPages(r[k]))} وجه</span> <span class="small muted">${esc(segText(r[k]))}</span>` : ''; } }
   function drawExtras(k) {
     const host = $(`[data-extra="${k}"]`, eb); if (!host) return; host.innerHTML = '';
@@ -244,6 +291,7 @@ function recordEditor(s, date) {
   }
   drawBody();
   // أحداث
+  const allMic = $('[data-mic="all"]', body); if (allMic) allMic.onclick = () => { const vt = $('#vline', body); listen(allMic, (txt, fin) => { vt.hidden = false; vt.textContent = '🎤 ' + txt; if (fin) m.el._voiceApply(txt); }); };
   $('#eatt', body).onclick = e => { const b = e.target.closest('[data-att]'); if (!b) return; r.att = b.dataset.att; $$('#eatt button', body).forEach(x => x.classList.toggle('on', x === b)); drawBody(); };
   eb.addEventListener('change', e => {
     const t = e.target;
@@ -270,16 +318,12 @@ function recordEditor(s, date) {
     }
     const mic = t.closest('[data-mic]');
     if (mic) {
-      const k = mic.dataset.mic; const vt = $(`[data-vt="${k}"]`, eb);
+      const k = mic.dataset.mic; const vt = $(`[data-vt="${k}"]`, eb) || $('#vline', body);
       listen(mic, (txt, fin) => {
         vt.hidden = false; vt.textContent = '🎤 ' + txt;
         if (!fin) return;
-        if (k === 'noor') { const p = parseNoorSpeech(txt); if (!p) { vt.textContent += ' — لم أفهم الدرس، قل مثلاً: «الدرس الرابع من ١ إلى ٢٠»'; return; } r.noor = Object.assign(r.noor || {}, p); if (p.lesson && !p.from) { r.noor.from = 1; r.noor.to = NOORANIA[p.lesson - 1].items.length; } drawBody(); const v2 = $(`[data-vt="noor"]`, eb); v2.hidden = false; v2.textContent = '✔️ ' + txt; return; }
-        const p = parseQuranSpeech(txt);
-        if (!p) { vt.textContent += ' — لم أتعرف على اسم السورة، أعد المحاولة'; return; }
-        const target = p.kind && p.kind !== k ? p.kind : k;
-        $(`[data-rp="${target}"]`, eb)._rp.set(p);
-        vt.textContent = '✔️ ' + txt + ' ← ' + Q.rangeText(p);
+        const res = k === 'all' ? voiceAll(txt) : voiceApply(k, txt);
+        drawBody(); syncAtt(); const v2 = $(`[data-vt="${k}"]`, eb) || $('#vline', body); v2.hidden = false; v2.innerHTML = (res.ok ? '✔️ ' : '⚠️ ') + esc(txt) + (res.msg ? ' <span class="muted">← ' + esc(res.msg) + '</span>' : ''); voiceBubble((res.ok ? '✔️ ' : '⚠️ ') + esc(res.msg || txt), 4500);
       });
       return;
     }

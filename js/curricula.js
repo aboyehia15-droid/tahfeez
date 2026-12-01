@@ -38,7 +38,7 @@ function curEditorHTML(cid, x, sid, date) {
   const c = curById(cid); x = x || {};
   const prev = allRecsOf(sid).filter(r => r.date < date && r.cur && r.cur[cid] && r.cur[cid].lesson).pop();
   const L = x.lesson ? c.lessons[x.lesson - 1] : null;
-  return `<div class="sec" data-cur="${cid}"><div class="sec-h"><span>${c.icon}</span>${esc(c.name)}<span class="sp"></span>${recButtons(cid)}${c.book ? `<span class="small muted">📘 ${esc(c.book.replace('.pdf', ''))}</span>` : ''}</div>
+  return `<div class="sec" data-cur="${cid}"><div class="sec-h"><span>${c.icon}</span>${esc(c.name)}<span class="sp"></span>${recButtons(cid)}${voiceOn() ? `<button type="button" class="mic" data-mic="cur:${cid}" title="إدخال صوتي: قل رقم الدرس أو اسمه والتقدير">🎤</button>` : ''}${c.book ? `<span class="small muted">📘 ${esc(c.book.replace('.pdf', ''))}</span>` : ''}</div>
     ${prev ? `<div class="small muted" style="margin-bottom:6px">آخر تسجيل (${fmtDate(prev.date, false)}): <b>${esc((c.lessons[prev.cur[cid].lesson - 1] || {}).t || '')}</b> ${gradeChip(prev.cur[cid].grade)}${!x.lesson ? ` <button type="button" class="btn sm gold" data-csug="${cid}">↩️ متابعة</button>` : ''}</div>` : ''}
     <select class="inp" data-cles="${cid}"><option value="">— اختر الدرس —</option>${c.lessons.map((l, i) => `<option value="${i + 1}" ${x.lesson == i + 1 ? 'selected' : ''}>${i + 1}. ${esc(l.t)}${l.p ? ' (ص ' + l.p + ')' : ''}</option>`).join('')}</select>
     ${L ? `<div class="small muted" style="margin:8px 0 4px">اضغط على ما أتقنه الطالب ✔️ — وضاعف الضغط (أو فعّل وضع الأخطاء) على ما أخطأ فيه ✖️</div>
@@ -50,7 +50,7 @@ function curEditorHTML(cid, x, sid, date) {
     <div style="margin-top:6px"><button type="button" class="btn sm light" data-cxadd="${cid}">➕ إضافة درس آخر</button></div>
     <div style="margin-top:8px">${gradeButtons(x.grade, 'cur|' + cid)}</div>
     <div class="sub-errbox" data-eb="${cid}"></div>
-    <div class="seg-box" style="background:#f6f9ff;border-color:#c9d6f0"><div class="small"><b>🔁 مراجعة دروس ${esc(c.name)}</b> <span class="muted">— اختر الدروس التي راجعها</span></div><div data-mrev="${cid}" style="margin-top:4px"></div><div style="margin-top:6px">${gradeButtons(((typeof DAILY_REV !== 'undefined' && DAILY_REV && DAILY_REV[cid]) || {}).grade, 'crev|' + cid)}</div></div>${typeof DAILY_MEDIA !== 'undefined' && DAILY_MEDIA ? `<div data-mlist="${cid}">${mediaListHTML(DAILY_MEDIA, true, cid)}</div>` : ''}</div>`;
+    <div class="seg-box" style="background:#f6f9ff;border-color:#c9d6f0"><div class="small">${voiceOn() ? `<button type="button" class="mic" data-mic="crev:${cid}" style="float:left" title="قل أرقام الدروس التي راجعها">🎤</button>` : ''}<b>🔁 مراجعة دروس ${esc(c.name)}</b> <span class="muted">— اختر الدروس التي راجعها</span></div><div data-mrev="${cid}" style="margin-top:4px"></div><div style="margin-top:6px">${gradeButtons(((typeof DAILY_REV !== 'undefined' && DAILY_REV && DAILY_REV[cid]) || {}).grade, 'crev|' + cid)}</div></div>${typeof DAILY_MEDIA !== 'undefined' && DAILY_MEDIA ? `<div data-mlist="${cid}">${mediaListHTML(DAILY_MEDIA, true, cid)}</div>` : ''}</div>`;
 }
 function curSuggest(sid, date, cid) {
   const c = curById(cid); const pr = curProgress(sid, cid, allRecsOf(sid).filter(r => r.date < date));

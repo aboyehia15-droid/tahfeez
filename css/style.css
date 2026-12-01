@@ -383,3 +383,10 @@ img.rcp-th.rcp-miss{object-fit:none;background:#fdf3d6}
 .rcp-list{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.rcp-item{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:2px}
 .rcp-cell{width:84px;text-align:center}.rcp-none{color:#aaa}
 @media print{img.rcp-th{width:62px;height:80px}.rcp-tbl tr{break-inside:avoid}}
+/* 🎤 الإدخال الصوتي */
+.dict-mic{position:absolute;z-index:3000;width:34px;height:34px;border-radius:50%;border:0;background:#0f5c55;color:#fff;font-size:17px;box-shadow:0 2px 8px #0003;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.dict-mic.rec,#vfab.rec,.mic.rec,[data-mic].rec{background:#c0392b!important;color:#fff;animation:vpulse 1s infinite}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 0 #c0392b88}50%{box-shadow:0 0 0 10px #c0392b00}}
+#vfab{position:fixed;left:16px;bottom:84px;z-index:2500;width:56px;height:56px;border-radius:50%;border:0;background:linear-gradient(135deg,#0f5c55,#167a70);color:#fff;font-size:26px;box-shadow:0 4px 14px #0004;cursor:pointer;touch-action:none}
+#vbubble{position:fixed;left:50%;transform:translateX(-50%);bottom:150px;z-index:4000;background:#1f2a2a;color:#fff;padding:10px 16px;border-radius:14px;font-size:16px;max-width:90vw;text-align:center;box-shadow:0 4px 16px #0005}
+@media print{#vfab,#vbubble,.dict-mic{display:none!important}}
