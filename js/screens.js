@@ -706,13 +706,7 @@ function viewSettings(v, sub) {
       <div class="toggle-row"><span>تفعيل الإرسال الآلي</span><label class="switch"><input type="checkbox" id="waa" ${st.waAuto ? 'checked' : ''}><span></span></label></div></div>`;
     box.onchange = () => { const fe = {}; $$('[data-f]', box).forEach(i => fe[i.dataset.f] = i.checked); saveSettings({ features: fe, parentShowFees: $('#psf').checked, parentShowRank: $('#psr').checked, shortLinks: $('#pshort').checked, parentShowDisc: $('#psd').checked, waInstance: $('#wai').value.trim(), waToken: $('#wat').value.trim(), waAuto: $('#waa').checked, waMode: ($('[name=wam]:checked', box) || {}).value || 'own' }); toast('✔️ حُفظ'); render(); };
   }
-  if (sub === 'zad') {
-    const z = zadCurriculum();
-    box.innerHTML = `<div class="card"><h3>🌸 منهج زاد الطفل المسلم</h3><p class="small muted">بند في كل سطر. ما تكتبه هنا يظهر للمعلم عند التسجيل اليومي ولولي الأمر في صفحة الطالب.</p><div class="grid g2">${z.map((c, i) => `<div class="field"><label>${c.icon} ${esc(c.name)}</label><textarea class="inp zt" data-i="${i}" rows="8">${esc(c.items.join('\n'))}</textarea></div>`).join('')}</div>
-      <div class="row"><button class="btn" id="savez">💾 حفظ المنهج</button><button class="btn ghost" id="resetz">↩️ استعادة الافتراضي</button></div></div>`;
-    $('#savez').onclick = () => { const nz = z.map((c, i) => Object.assign({}, c, { items: $(`.zt[data-i="${i}"]`, box).value.split('\n').map(x => x.trim()).filter(Boolean) })); saveSettings({ zad: nz }); toast('✔️ حُفظ المنهج'); };
-    $('#resetz').onclick = () => { saveSettings({ zad: null }); render(); };
-  }
+  if (sub === 'zad') zadSettings(box);
   if (sub === 'wa') {
     box.innerHTML = `<div class="card"><h3>💬 قوالب الرسائل</h3><p class="small muted">المتغيرات: {student} الطالب، {link} الرابط، {date} التاريخ، {summary} ملخص اليوم، {remaining} المتبقي، {complex} المجمع، {program} البرنامج</p>
       ${[['waInvite', 'دعوة التسجيل'], ['waParent', 'إرسال رابط صفحة الطالب'], ['waDaily', 'تقرير اليوم'], ['waAbsent', 'إشعار الغياب'], ['waFee', 'تذكير الرسوم']].map(([k, l]) => `<div class="field"><label>${l}</label><textarea class="inp" data-k="${k}" rows="4">${esc(st[k])}</textarea></div>`).join('')}<button class="btn" id="savew">💾 حفظ</button></div>`;
@@ -921,4 +915,61 @@ function reconnectServer() {
   localStorage.removeItem('tz_local'); localStorage.setItem(LS.server, window.DEFAULT_SERVER);
   S.server = window.DEFAULT_SERVER; S.me = null; S.token = null; saveSession();
   toast('✔️ تم الربط بخادم المجمع — سجّل الدخول باسم المستخدم وكلمة المرور'); location.hash = '#/home'; render();
+}
+
+/* ===================== 🌸 تحرير منهج زاد الطفل: أقسام وبنود (إضافة، تعديل، ترتيب، حذف) ===================== */
+function zadSettings(box) {
+  const Z = () => JSON.parse(JSON.stringify(zadCurriculum()));
+  const put = (nz, msg) => { saveSettings({ zad: nz }); if (msg) toast(msg); draw(); };
+  const ICONS = ['🌸', '🤲', '📜', '🕌', '💚', '⭐', '📖', '🧕', '🌙', '🍎', '🧼', '🤝', '🏠', '🎯', '🌿', '💡'];
+  const draw = () => {
+    const z = zadCurriculum();
+    box.innerHTML = `<div class="card"><h3>🌸 منهج زاد الطفل المسلم</h3>
+      <p class="small muted">المنهج مقسم إلى أقسام (مثل الآداب والأذكار والأحاديث)، وفي كل قسم بنود (دروس). ما تضيفه هنا يظهر مباشرة للمعلم في المتابعة اليومية ولولي الأمر وفي التقارير. حذف بند أو قسم لا يمسح تسجيلات الطلاب السابقة.</p>
+      ${z.map((c, i) => `<div class="card zad-ed" style="margin:10px 0;padding:12px;border:1px solid var(--line)">
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <span style="font-size:26px">${c.icon}</span><b style="font-size:19px;flex:1">${esc(c.name)}</b><span class="chip">${c.items.length} بند</span>
+          <button class="btn sm light" data-zup="${i}" ${i ? '' : 'disabled'} title="تقديم القسم">⬆️</button><button class="btn sm light" data-zdn="${i}" ${i < z.length - 1 ? '' : 'disabled'} title="تأخير القسم">⬇️</button>
+          <button class="btn sm light" data-zren="${i}">✏️ تعديل الاسم</button><button class="btn sm red" data-zcdel="${i}">🗑️ حذف القسم</button>
+        </div>
+        <div style="margin-top:8px">${c.items.map((it, j) => `<div class="row zad-it" style="gap:6px;padding:5px 4px;border-bottom:1px dashed #e3ebe9"><span class="muted" style="min-width:26px">${j + 1}.</span><span style="flex:1">${esc(it)}</span>
+          <button class="btn sm ghost" data-iup="${i}|${j}" ${j ? '' : 'disabled'} title="أعلى">▲</button><button class="btn sm ghost" data-idn="${i}|${j}" ${j < c.items.length - 1 ? '' : 'disabled'} title="أسفل">▼</button>
+          <button class="btn sm ghost" data-ied="${i}|${j}" title="تعديل">✏️</button><button class="btn sm ghost" data-idel="${i}|${j}" title="حذف" style="color:var(--red)">🗑️</button></div>`).join('') || '<div class="small muted">لا توجد بنود بعد</div>'}</div>
+        <div class="row" style="margin-top:8px;gap:6px"><input class="inp" data-inew="${i}" placeholder="➕ اكتب بنداً جديداً ثم اضغط إضافة (أو الصق عدة بنود كل بند في سطر)" style="flex:1"><button class="btn sm" data-iadd="${i}">➕ إضافة</button><button class="btn sm light" data-ibulk="${i}" title="إضافة عدة بنود دفعة واحدة">📋 عدة بنود</button></div>
+      </div>`).join('')}
+      <div class="row" style="margin-top:12px"><button class="btn gold" id="zcadd">➕ إضافة قسم (منهج) جديد</button><span class="sp"></span><button class="btn ghost" id="resetz">↩️ استعادة المنهج الافتراضي</button></div></div>`;
+  };
+  const catDialog = (c, onOk) => {
+    let icon = (c && c.icon) || '🌸';
+    const m = modal({ title: c ? '✏️ تعديل القسم' : '➕ قسم جديد في زاد الطفل', body: `<div class="field"><label>اسم القسم</label><input class="inp" id="zcn" value="${esc(c ? c.name : '')}" placeholder="مثال: السيرة النبوية"></div>
+      <div class="field"><label>الأيقونة</label><div class="row" id="zci" style="flex-wrap:wrap;gap:4px">${ICONS.map(x => `<button type="button" class="chip" data-ic="${x}" style="font-size:22px;cursor:pointer;border:2px solid ${x === icon ? 'var(--teal,#0f5c55)' : 'transparent'}">${x}</button>`).join('')}</div></div>
+      ${c ? '' : `<div class="field"><label>البنود (اختياري) — كل بند في سطر</label><textarea class="inp" id="zcitems" rows="6" placeholder="مولد النبي ﷺ\nالهجرة إلى المدينة"></textarea></div>`}`, foot: '<button class="btn" data-ok>💾 حفظ</button>' });
+    $('#zci', m.el).onclick = e => { const b = e.target.closest('[data-ic]'); if (!b) return; icon = b.dataset.ic; $$('[data-ic]', m.el).forEach(x => x.style.borderColor = x === b ? 'var(--teal,#0f5c55)' : 'transparent'); };
+    $('[data-ok]', m.el).onclick = () => { const name = $('#zcn', m.el).value.trim(); if (!name) return toast('اكتب اسم القسم'); const items = c ? null : ($('#zcitems', m.el).value || '').split('\n').map(x => x.trim()).filter(Boolean); m.close(); onOk(name, icon, items); };
+    setTimeout(() => $('#zcn', m.el).focus(), 50);
+  };
+  draw();
+  box.onclick = async e => {
+    const t = e.target.closest('button'); if (!t) return; const d = t.dataset; const z = Z();
+    const ij = v => v.split('|').map(Number);
+    if (t.id === 'zcadd') return catDialog(null, (name, icon, items) => { z.push({ id: 'z_' + uid(), name, icon, items: [...new Set(items)] }); put(z, '✔️ أُضيف قسم «' + name + '»'); });
+    if (t.id === 'resetz') { if (await confirmBox('استعادة منهج زاد الطفل الافتراضي؟ ستُحذف الأقسام والبنود التي أضفتها.', '↩️ استعادة')) { saveSettings({ zad: null }); toast('تمت الاستعادة'); draw(); } return; }
+    if (d.zren != null) return catDialog(z[+d.zren], (name, icon) => { Object.assign(z[+d.zren], { name, icon }); put(z, '✔️ حُفظ'); });
+    if (d.zcdel != null) { const c = z[+d.zcdel]; if (await confirmBox(`حذف قسم «${esc(c.name)}» وبنوده (${c.items.length})؟<br><span class="small">تسجيلات الطلاب السابقة تبقى محفوظة.</span>`, '🗑️ حذف القسم')) { z.splice(+d.zcdel, 1); put(z, '🗑️ حُذف القسم'); } return; }
+    if (d.zup != null || d.zdn != null) { const i = +(d.zup != null ? d.zup : d.zdn), k = d.zup != null ? i - 1 : i + 1; [z[i], z[k]] = [z[k], z[i]]; return put(z); }
+    if (d.iup != null || d.idn != null) { const [i, j] = ij(d.iup != null ? d.iup : d.idn), k = d.iup != null ? j - 1 : j + 1; const it = z[i].items; [it[j], it[k]] = [it[k], it[j]]; return put(z); }
+    if (d.idel != null) { const [i, j] = ij(d.idel); const nm = z[i].items[j]; if (await confirmBox(`حذف البند «${esc(nm)}»؟`, '🗑️ حذف')) { z[i].items.splice(j, 1); put(z, '🗑️ حُذف البند'); } return; }
+    if (d.ied != null) { const [i, j] = ij(d.ied); const old = z[i].items[j]; const v = await promptBox('✏️ تعديل البند', old); if (v && v.trim() && v.trim() !== old) { z[i].items[j] = v.trim(); // تحديث اسم البند في تسجيلات الطلاب حتى لا تضيع
+        T('records').forEach(r => { let ch = false; (r.zad || []).forEach(x => { if (x.cat === z[i].id && x.item === old) { x.item = v.trim(); ch = true; } }); if (r.zadRev && r.zadRev.items) r.zadRev.items = r.zadRev.items.map(k2 => k2 === z[i].id + '|' + old ? (ch = true, z[i].id + '|' + v.trim()) : k2); if (ch) save('records', r); });
+        put(z, '✔️ عُدّل البند'); } return; }
+    if (d.iadd != null || d.ibulk != null) {
+      const i = +(d.iadd != null ? d.iadd : d.ibulk); let lines;
+      if (d.ibulk != null) { const v = await promptBox('📋 إضافة عدة بنود إلى «' + z[i].name + '» — كل بند في سطر', '', true); if (!v) return; lines = v.split('\n'); }
+      else { const inp = $(`[data-inew="${i}"]`, box); lines = inp.value.split(/\n/); if (!inp.value.trim()) return toast('اكتب البند أولاً'); }
+      const add = lines.map(x => x.trim()).filter(x => x && !z[i].items.includes(x)); if (!add.length) return toast('البند موجود مسبقاً');
+      z[i].items.push(...add); put(z, '✔️ أُضيف ' + (add.length > 1 ? add.length + ' بنود' : 'البند')); const ni = $(`[data-inew="${i}"]`, box); if (ni) ni.focus(); return;
+    }
+  };
+  box.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.inew != null) { e.preventDefault(); $(`[data-iadd="${e.target.dataset.inew}"]`, box).click(); } };
+  box.onpaste = e => { const t = e.target; if (!t.dataset || t.dataset.inew == null) return; const tx = (e.clipboardData || window.clipboardData).getData('text'); if (/\n/.test(tx.trim())) { e.preventDefault(); t.value = tx; $(`[data-iadd="${t.dataset.inew}"]`, box).click(); } };
 }

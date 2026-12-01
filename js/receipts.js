@@ -113,12 +113,12 @@ function bankSettingsDialog() {
 }
 
 /* نافذة إدخال نص بسيطة */
-function promptBox(msg, def) {
+function promptBox(msg, def, multi) {
   return new Promise(res => {
     let done = false;
-    const m = modal({ title: '✍️', body: `<div style="margin-bottom:8px">${esc(msg)}</div><input class="inp" id="pb-v" value="${esc(def || '')}">`, foot: '<button class="btn" data-ok>موافق</button>', onClose: () => { if (!done) res(null); } });
+    const m = modal({ title: '✍️', body: `<div style="margin-bottom:8px">${esc(msg)}</div>${multi ? `<textarea class="inp" id="pb-v" rows="8">${esc(def || '')}</textarea>` : `<input class="inp" id="pb-v" value="${esc(def || '')}">`}`, foot: '<button class="btn" data-ok>موافق</button>', onClose: () => { if (!done) res(null); } });
     const go = () => { done = true; const v = $('#pb-v', m.el).value.trim(); m.close(); res(v); };
-    $('[data-ok]', m.el).onclick = go; $('#pb-v', m.el).onkeydown = e => e.key === 'Enter' && go(); setTimeout(() => $('#pb-v', m.el).focus(), 50);
+    $('[data-ok]', m.el).onclick = go; if (!multi) $('#pb-v', m.el).onkeydown = e => e.key === 'Enter' && go(); setTimeout(() => $('#pb-v', m.el).focus(), 50);
   });
 }
 
