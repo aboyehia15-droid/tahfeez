@@ -2,31 +2,35 @@
 const REPORTS = [
   ['student', '👦 تقرير طالب شامل'], ['exam', '📝 تقرير درجات اختبار (لكل طالب)'], ['examclass', '📋 كشف درجات الاختبار للفصل'], ['week', '🗓️ جدول الأسبوع (كشف المتابعة)'], ['class', '🏫 التقرير الإجمالي للفصل والترتيب'],
   ['all', '🧭 لوحة المشرف (كل الفصول والمعلمين)'], ['att', '📅 تقرير الحضور والغياب'], ['noor', '🔤 تقرير النورانية'], ['zad', '🌸 تقرير زاد الطفل'],
-  ['cur', '📚 تقرير المناهج (الحروف والأرقام…)'], ['errors', '✏️ تقرير الأخطاء والتصويب'], ['fees', '💰 تقرير الرسوم']
+  ['cur', '📚 تقرير المناهج (الحروف والأرقام…)'], ['errors', '✏️ تقرير الأخطاء والتصويب'], ['fees', '💰 تقرير الرسوم'], ['students', '👥 كشف بيانات الطلاب']
 ];
-let REP = { type: 'student', period: 'month', ref: '', from: '', to: '', cls: '', stu: '', blank: false, allStu: false, subs: { quran: 1, noor: 1, zad: 1, att: 1, notes: 1, fees: 1 } };
+let REP = { sf: ['name', 'idNumber', 'nationality', 'birthDate', 'age', 'guardianName', 'guardianPhone'], type: 'student', period: 'month', ref: '', from: '', to: '', cls: '', stu: '', blank: false, allStu: false, subs: { quran: 1, noor: 1, zad: 1, att: 1, notes: 1, fees: 1 } };
 
 function viewReports(v, sub, arg) {
   if (sub && REPORTS.some(r => r[0] === sub)) { REP.type = sub; if (arg) { if (sub === 'student') { REP.stu = arg; const s = byId('students', arg); if (s) REP.cls = s.classId; } else REP.cls = arg; } history.replaceState(null, '', '#/reports'); }
   const classes = myClasses();
-  if (!REP.cls || !classes.some(c => c.id === REP.cls)) REP.cls = (classes[0] || {}).id || '';
+  const ALLC = REP.cls === '*' && !['all', 'fees', 'exam', 'examclass'].includes(REP.type);
+  if (REP.cls === '*' && !ALLC) REP.cls = '';
+  if (!ALLC && (!REP.cls || !classes.some(c => c.id === REP.cls))) REP.cls = REP.type === 'fees' && REP.cls === '' ? '' : (classes[0] || {}).id || '';
+  if (ALLC && REP.type === 'student') REP.allStu = true;
   if (!REP.ref) REP.ref = todayISO();
   if (REP.type === 'week') REP.period = 'week';
   const types = REPORTS.filter(r => (r[0] !== 'fees' || (canAdmin() && features().fees)) && (r[0] !== 'all' || canAdmin()) && (r[0] !== 'noor' || features().noor) && (r[0] !== 'zad' || features().zad));
-  const studs = studentsOfClass(REP.cls);
+  const studs = ALLC ? classes.flatMap(c => studentsOfClass(c.id)) : studentsOfClass(REP.cls);
   if ((REP.type === 'student' || REP.type === 'exam') && !studs.some(s => s.id === REP.stu)) REP.stu = (studs[0] || {}).id || '';
   const needCls = !['all', 'fees'].includes(REP.type) || REP.type === 'fees';
-  v.innerHTML = `<div class="page-head"><h2>📊 التقارير</h2><span class="sp"></span><button class="btn" id="rprint">🖨️ طباعة / PDF</button><button class="btn light" id="rxls">📤 Excel</button>${!['fees', 'exam', 'examclass', 'all'].includes(REP.type) ? '<button class="btn light" id="rrecs" title="حذف أيام أو بنود من السجلات">🗂️ إدارة السجلات</button>' : ''}${((REP.type === 'student' && REP.stu) || ((REP.type === 'exam' || REP.type === 'examclass') && REP.exam)) ? `<button class="btn wa" id="rwa">💬 ${REP.allStu || REP.type === 'examclass' ? 'إرسال لأولياء الأمور' : 'إرسال لولي الأمر'}</button>` : ''}</div>
+  v.innerHTML = `<div class="page-head"><h2>📊 التقارير</h2><span class="sp"></span><button class="btn" id="rprint">🖨️ طباعة / PDF</button><button class="btn light" id="rxls">📤 تصدير (Excel · Word · PDF)</button>${!['fees', 'exam', 'examclass', 'all'].includes(REP.type) ? '<button class="btn light" id="rrecs" title="حذف أيام أو بنود من السجلات">🗂️ إدارة السجلات</button>' : ''}${((REP.type === 'student' && REP.stu) || ((REP.type === 'exam' || REP.type === 'examclass') && REP.exam)) ? `<button class="btn wa" id="rwa">💬 ${REP.allStu || REP.type === 'examclass' ? 'إرسال لأولياء الأمور' : 'إرسال لولي الأمر'}</button>` : ''}</div>
     <div class="card rep-controls no-print" style="padding:12px">
       <div class="grid g3">
         <div class="field"><label>نوع التقرير</label><select class="inp" id="rt">${types.filter(t => t[0] !== 'cur').map(([k, t]) => `<option value="${k}" ${REP.type === k ? 'selected' : ''}>${t}</option>`).join('')}<optgroup label="📚 المناهج">${curricula().filter(c => subjectsOf(REP.cls ? [REP.cls] : null).includes(c.id)).map(c => `<option value="cur:${c.id}" ${REP.type === 'cur' && REP.cur === c.id ? 'selected' : ''}>${c.icon} تقرير ${esc(c.name)}</option>`).join('')}</optgroup></select></div>
-        ${needCls ? `<div class="field"><label>الفصل</label><select class="inp" id="rc">${REP.type === 'fees' ? '<option value="">كل الفصول</option>' : ''}${classes.map(c => `<option value="${c.id}" ${REP.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
-        ${REP.type === 'student' || REP.type === 'exam' ? `<div class="field"><label>الطالب</label><select class="inp" id="rs" ${REP.allStu ? 'disabled' : ''}>${studs.map(s => `<option value="${s.id}" ${REP.stu === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
+        ${needCls ? `<div class="field"><label>الفصل</label><select class="inp" id="rc">${REP.type === 'fees' ? '<option value="">كل الفصول</option>' : !['all', 'exam', 'examclass'].includes(REP.type) ? `<option value="*" ${ALLC ? 'selected' : ''}>🏫 كل الفصول — جميع الطلاب (${classes.length})</option>` : ''}${classes.map(c => `<option value="${c.id}" ${REP.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
+        ${REP.type === 'student' || REP.type === 'exam' ? `<div class="field"><label>الطالب</label><select class="inp" id="rs" ${REP.allStu || ALLC ? 'disabled' : ''}>${studs.map(s => `<option value="${s.id}" ${REP.stu === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
       </div>
       ${REP.type === 'exam' || REP.type === 'examclass' ? examReportControls() : ''}
-      ${!['fees', 'exam', 'examclass'].includes(REP.type) ? `<div class="row" style="margin-top:4px"><div class="tabs" style="margin:0">${(REP.type === 'week' ? [['week', 'أسبوع']] : [['day', 'يومي'], ['week', 'أسبوعي'], ['month', 'شهري'], ['custom', 'من تاريخ إلى تاريخ'], ['all', 'منذ البداية']]).map(([k, t]) => `<button data-p="${k}" class="${REP.period === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${!['fees', 'exam', 'examclass', 'students'].includes(REP.type) ? `<div class="row" style="margin-top:4px"><div class="tabs" style="margin:0">${(REP.type === 'week' ? [['week', 'أسبوع']] : [['day', 'يومي'], ['week', 'أسبوعي'], ['month', 'شهري'], ['custom', 'من تاريخ إلى تاريخ'], ['all', 'منذ البداية']]).map(([k, t]) => `<button data-p="${k}" class="${REP.period === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         ${REP.period === 'custom' ? `<input type="date" class="inp" id="rf" value="${REP.from || REP.ref}" style="width:auto"> <span>إلى</span> <input type="date" class="inp" id="rto" value="${REP.to || REP.ref}" style="width:auto">` : REP.period !== 'all' ? `<input type="date" class="inp" id="rref" value="${REP.ref}" style="width:auto"><span class="small muted">${REP.period === 'week' ? 'اختر أي يوم من الأسبوع' : REP.period === 'month' ? 'اختر أي يوم من الشهر' : ''}</span>` : ''}</div>` : ''}
       ${REP.type === 'student' ? `<div class="row small" style="margin-top:8px">${[['quran', '📖 القرآن'], ['noor', '🔤 النورانية'], ['zad', '🌸 زاد الطفل'], ['att', '📅 الحضور'], ['notes', '📝 الملاحظات والأخطاء'], ['fees', '💰 الرسوم'], ['exams', '📝 الاختبارات']].filter(([k]) => k === 'att' || k === 'notes' || k === 'exams' || (features()[k] && (k === 'fees' || subjectsOf(REP.cls ? [REP.cls] : null).includes(k)))).map(([k, t]) => `<label class="chip"><input type="checkbox" class="rsub" value="${k}" ${REP.subs[k] ? 'checked' : ''}> ${t}</label>`).join('')}${curricula().filter(c => classSubjects(byId('classes', REP.cls) || classOf(byId('students', REP.stu))).includes(c.id)).map(c => `<label class="chip" style="background:${c.color}22;color:${c.color}"><input type="checkbox" class="rsub" value="c_${c.id}" ${REP.subs['c_' + c.id] !== 0 ? 'checked' : ''}> ${c.icon} ${esc(c.name)}</label>`).join('')}<label class="chip gold"><input type="checkbox" id="rall" ${REP.allStu ? 'checked' : ''}> تقارير جميع طلاب الفصل</label></div>` : ''}
+      ${REP.type === 'students' ? `<div class="row small" style="margin-top:8px;flex-wrap:wrap;gap:4px"><b>الخانات:</b>${STU_COLS().map(([k, t]) => `<label class="chip" style="padding:4px 9px"><input type="checkbox" class="rsf" value="${k}" ${REP.sf.includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</div>` : ''}
       ${REP.type === 'week' ? `<label class="row small" style="margin-top:8px"><input type="checkbox" id="rblank" ${REP.blank ? 'checked' : ''}> نموذج فارغ للتعبئة الورقية</label>` : ''}
     </div>
     <div id="rout"></div>`;
@@ -43,28 +47,32 @@ function viewReports(v, sub, arg) {
   $$('.rsub', v).forEach(c => c.onchange = () => { REP.subs[c.value] = c.checked ? 1 : 0; re(); });
   const ra = $('#rall'); if (ra) ra.onchange = e => { REP.allStu = e.target.checked; re(); };
   const rb = $('#rblank'); if (rb) rb.onchange = e => { REP.blank = e.target.checked; re(); };
+  $$('.rsf', v).forEach(c => c.onchange = () => { REP.sf = STU_COLS().map(x => x[0]).filter(k => k === c.value ? c.checked : REP.sf.includes(k)); re(); });
   const [from, to] = periodRange(REP.period, REP.ref, REP.from, REP.to);
   const out = $('#rout');
   const periodLbl = REP.period === 'all' ? 'منذ البداية' : from === to ? fmtDate(from) + ' — ' + hijri(from) : 'من ' + fmtDate(from, false) + ' إلى ' + fmtDate(to, false) + (REP.period === 'month' ? ' (' + MONTHS[parseISO(from).getMonth()] + ')' : '');
+  // كل الفصول: تقرير لكل فصل في صفحة مستقلة (الفصول التي تدرس المادة فقط)
+  const per = (fn, subj) => { const ids = ALLC ? classes.map(c => c.id).filter(id => !subj || classSubjects(byId('classes', id)).includes(subj)) : [REP.cls]; return ids.length ? ids.map((id, i) => `<div class="report ${i < ids.length - 1 ? 'page-break' : ''}" style="margin-bottom:14px">${fn(id)}</div>`).join('') : '<div class="card empty">لا توجد فصول تدرس هذه المادة</div>'; };
   const R = {
     exam: () => examReportOut(studs, true),
     examclass: () => examReportOut(studs, false),
     student: () => REP.allStu ? studs.map((s, i) => `<div class="report ${i < studs.length - 1 ? 'page-break' : ''}" style="margin-bottom:14px">${studentReport(s, from, to, periodLbl, REP.subs)}</div>`).join('') : REP.stu ? `<div class="report">${studentReport(byId('students', REP.stu), from, to, periodLbl, REP.subs)}</div>` : '<div class="card empty">لا يوجد طلاب</div>',
-    week: () => `<div class="report">${weekReport(REP.cls, from, REP.blank)}</div>`,
-    class: () => `<div class="report">${classReport(REP.cls, from, to, periodLbl)}</div>`,
+    week: () => per(c => weekReport(c, from, REP.blank)),
+    class: () => per(c => classReport(c, from, to, periodLbl)),
     all: () => `<div class="report">${allReport(from, to, periodLbl)}</div>`,
-    att: () => `<div class="report">${attReport(REP.cls, from, to, periodLbl)}</div>`,
-    noor: () => `<div class="report">${noorReport(REP.cls, from, to, periodLbl)}</div>`,
-    zad: () => `<div class="report">${zadReport(REP.cls, from, to, periodLbl)}</div>`,
-    cur: () => `<div class="report">${curReport(REP.cls, REP.cur || (curricula()[0] || {}).id, from, to, periodLbl)}</div>`,
-    errors: () => `<div class="report">${errorsReport(REP.cls, from, to, periodLbl)}</div>`,
-    fees: () => `<div class="report">${feesReport(REP.cls)}</div>`
+    att: () => per(c => attReport(c, from, to, periodLbl)),
+    noor: () => per(c => noorReport(c, from, to, periodLbl), 'noor'),
+    zad: () => per(c => zadReport(c, from, to, periodLbl), 'zad'),
+    cur: () => per(c => curReport(c, REP.cur || (curricula()[0] || {}).id, from, to, periodLbl), REP.cur || (curricula()[0] || {}).id),
+    errors: () => per(c => errorsReport(c, from, to, periodLbl)),
+    fees: () => `<div class="report">${feesReport(REP.cls)}</div>`,
+    students: () => `<div class="report">${studentsDataReport(ALLC ? classes.map(c => c.id) : [REP.cls], REP.sf)}</div>`
   };
   out.innerHTML = classes.length || REP.type === 'fees' || REP.type === 'all' ? R[REP.type]() : '<div class="card empty">لا توجد فصول بعد</div>';
   mobileTables(out);
   $('#rprint').onclick = () => printLandscape();
-  const rrc = $('#rrecs'); if (rrc) rrc.onclick = () => { const list = REP.type === 'student' && REP.stu && !REP.allStu ? [byId('students', REP.stu)] : REP.type === 'all' ? T('students').filter(x => x.status === 'active') : studentsOfClass(REP.cls); recordsManager(list, REP.period === 'all' ? '' : from, REP.period === 'all' ? '' : to, 'إدارة سجلات المتابعة'); };
-  $('#rxls').onclick = () => exportTables(out, REP.type === 'cur' ? 'تقرير ' + ((curById(REP.cur) || {}).name || 'منهج') : REPORTS.find(r => r[0] === REP.type)[1].replace(/^\S+\s/, ''));
+  const rrc = $('#rrecs'); if (rrc) rrc.onclick = () => { const list = REP.type === 'student' && REP.stu && !REP.allStu ? [byId('students', REP.stu)] : REP.type === 'all' ? T('students').filter(x => x.status === 'active') : studs; recordsManager(list, REP.period === 'all' ? '' : from, REP.period === 'all' ? '' : to, 'إدارة سجلات المتابعة'); };
+  $('#rxls').onclick = () => exportMenu(() => out, (REP.type === 'cur' ? 'تقرير ' + ((curById(REP.cur) || {}).name || 'منهج') : REPORTS.find(r => r[0] === REP.type)[1].replace(/^\S+\s/, '')) + (ALLC ? ' — كل الفصول' : REP.cls && byId('classes', REP.cls) ? ' — ' + byId('classes', REP.cls).name : ''));
   const rw = $('#rwa'); if (rw) rw.onclick = () => { if (REP.type === 'exam' || REP.type === 'examclass') { const ex = byId('exams', REP.exam); if (!ex) return; const list = (REP.type === 'examclass' || REP.allStu ? studs : studs.filter(s => s.id === REP.stu)).filter(s => getRes(ex.id, s.id)); return waCompose('exam', list, { ex }); } const list = REP.allStu ? studs : [byId('students', REP.stu)]; waCompose('period', list, { from, to, label: periodLbl }); };
 }
 async function exportTables(root, name) {
@@ -260,4 +268,21 @@ function mobileTables(root) {
     head.classList.add('stack-head'); t.classList.add('stackable');
     $$('tr', t).forEach(tr => { if (tr === head) return; let i = 0; $$('td', tr).forEach(td => { td.setAttribute('data-l', +(td.getAttribute('colspan') || 1) > 1 ? '' : (labels[i] || '')); i += +(td.getAttribute('colspan') || 1); }); });
   });
+}
+
+/* ——— 👥 كشف بيانات الطلاب (منسق للطباعة والتصدير) ——— */
+const STU_COLS = () => STU_FIELDS.map(f => [f[0], f[0] === 'name' ? 'اسم الطالب' : f[0] === 'guardianPhone' ? 'جوال ولي الأمر' : f[0] === 'phone2' ? 'جوال آخر' : f[0] === 'background' ? 'الخلفية السابقة' : f[0] === 'health' ? 'الحالة الصحية' : f[0] === 'idNumber' ? 'السجل المدني' : f[0] === 'guardianId' ? 'هوية ولي الأمر' : f[1]]).concat([['age', 'العمر'], ['cls', 'الفصل'], ['teacher', 'المعلم'], ['fee', 'المتبقي من الرسوم'], ['regDate', 'تاريخ التسجيل']]);
+function studentsDataReport(cids, fields) {
+  const cols = STU_COLS().filter(([k]) => fields.includes(k));
+  const val = (s, k) => k === 'age' ? ageFrom(s.birthDate) : k === 'cls' ? (classOf(s) || {}).name || '' : k === 'teacher' ? (teacherOf(classOf(s)) || {}).name || '' : k === 'fee' ? num(Math.max(0, feeOf(s) - paidOf(s))) : k === 'regDate' ? (s.createdAt ? fmtDate(new Date(s.createdAt).toISOString().slice(0, 10), false) : '') : k === 'birthDate' && s.birthDate ? fmtDate(s.birthDate, false) : s[k] || '';
+  const multi = cids.length > 1;
+  let h = repHeader('كشف بيانات الطلاب', multi ? 'جميع الفصول' : esc((byId('classes', cids[0]) || {}).name || ''));
+  const total = cids.reduce((n, id) => n + studentsOfClass(id).length, 0);
+  h += `<div class="rep-meta"><span>عدد الطلاب: <b>${total}</b></span>${multi ? `<span>عدد الفصول: <b>${cids.length}</b></span>` : `<span>المعلم: <b>${esc((teacherOf(byId('classes', cids[0])) || {}).name || '')}</b></span>`}<span>التاريخ: <b>${fmtDate(todayISO(), false)}</b></span></div>`;
+  cids.forEach(id => {
+    const c = byId('classes', id); const st = studentsOfClass(id); if (!c) return;
+    if (multi) h += `<div class="rep-sec">🏫 ${esc(c.name)} — ${st.length} طالب${(teacherOf(c) || {}).name ? ' · المعلم: ' + esc(teacherOf(c).name) : ''}</div>`;
+    h += `<table class="tbl stu-tbl"><thead><tr><th>م</th>${cols.map(([, t]) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${st.map((s, i) => `<tr><td>${i + 1}</td>${cols.map(([k]) => `<td class="${['name', 'guardianName', 'background', 'health', 'work', 'cls', 'teacher'].includes(k) ? 'r' : ''}"${['guardianPhone', 'phone2', 'idNumber', 'guardianId'].includes(k) ? ' dir="ltr"' : ''}>${esc(String(val(s, k)))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}">لا يوجد طلاب</td></tr>`}</tbody></table>`;
+  });
+  return h + '<div class="rep-foot"><span>مدير المجمع: ..................</span><span>الختم</span></div>';
 }

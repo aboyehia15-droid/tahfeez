@@ -371,3 +371,9 @@ details.pexam summary::-webkit-details-marker{display:none}
 }
 .x-del{border:0;background:#fde8ea;color:#b4232f;border-radius:50%;width:22px;height:22px;line-height:20px;font-size:12px;cursor:pointer;margin-inline-start:4px;padding:0;font-family:inherit}
 .x-del:hover{background:#b4232f;color:#fff}
+/* PDF من الجوال: الجداول تبقى جداول كاملة */
+.pdf-holder table.stackable,.pdf-holder table.stackable tbody{display:table!important}
+.pdf-holder table.stackable tr{display:table-row!important}.pdf-holder table.stackable tr.stack-head{display:table-row!important}
+.pdf-holder table.stackable td{display:table-cell!important}.pdf-holder table.stackable td::before{display:none!important}
+.pdf-holder .report{box-shadow:none;border:0}
+.stu-tbl td,.stu-tbl th{font-size:13px}

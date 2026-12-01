@@ -254,7 +254,7 @@ function viewStudents(v, sub) {
   const my = myClasses().map(c => c.id);
   v.innerHTML = `
     <div class="page-head"><h2>👦 الطلاب</h2><span class="sp"></span>
-      ${canAdmin() ? `<button class="btn" id="add-stu">➕ طالب</button><button class="btn light" id="imp-stu">📥 استيراد Excel</button><button class="btn light" id="exp-stu">📤 تصدير</button>` : ''}</div>
+      ${canAdmin() ? `<button class="btn" id="add-stu">➕ طالب</button><button class="btn light" id="imp-stu">📥 استيراد Excel</button><button class="btn light" id="exp-stu">🖨️ كشف الطلاب (طباعة / تصدير)</button>` : ''}</div>
     <div class="tabs"><button data-t="active" class="${tab === 'active' ? 'on' : ''}">نشط (${counts.active})</button>${canAdmin() ? `<button data-t="pending" class="${tab === 'pending' ? 'on' : ''}">بانتظار التفعيل (${counts.pending})</button><button data-t="archived" class="${tab === 'archived' ? 'on' : ''}">مؤرشف (${counts.archived})</button>` : ''}</div>
     <div class="card" style="padding:10px"><div class="row"><div class="search grow"><input class="inp" id="q" placeholder="بحث بالاسم أو الجوال أو السجل"></div>
       <select class="inp" id="fcls" style="width:auto">${classOptions('', 'كل الفصول')}<option value="none">بدون فصل</option></select></div>
@@ -282,7 +282,7 @@ function viewStudents(v, sub) {
   $('#bulk-msg').onclick = () => { let s = selected(); if (!s.length) s = T('students').filter(x => x.status === tab && (!S.me || S.me.role !== 'teacher' || my.includes(x.classId))); waCompose('custom', s); };
   const ad = $('#add-stu'); if (ad) ad.onclick = () => studentForm();
   const im = $('#imp-stu'); if (im) im.onclick = importStudentsDialog;
-  const ex = $('#exp-stu'); if (ex) ex.onclick = async () => { await loadXLSX(); const rows = T('students').map(s => { const o = {}; STU_FIELDS.forEach(f => o[f[1]] = s[f[0]] || ''); o['العمر'] = ageFrom(s.birthDate); o['الفصل'] = (classOf(s) || {}).name || ''; o['الحالة'] = { active: 'نشط', pending: 'بانتظار التفعيل', archived: 'مؤرشف' }[s.status] || ''; o['رابط ولي الأمر'] = s.parentToken ? parentLink(s) : ''; return o; }); const ws = XLSX.utils.json_to_sheet(rows); ws['!views'] = [{ RTL: true }]; const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] }; XLSX.utils.book_append_sheet(wb, ws, 'بيانات الطلاب'); XLSX.writeFile(wb, 'بيانات الطلاب.xlsx'); };
+  const ex = $('#exp-stu'); if (ex) ex.onclick = () => { REP.type = 'students'; REP.cls = '*'; location.hash = '#/reports'; }; // كشف منسق للطباعة والتصدير
 }
 function importStudentsDialog() {
   const m = modal({ title: '📥 استيراد الطلاب من Excel', body: `
