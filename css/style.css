@@ -447,3 +447,4 @@ body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
 .exp-h{font-weight:700;margin:10px 0 4px;color:#0f5c55}.exp-chips{flex-wrap:wrap;gap:5px}.exp-chips .chip{padding:5px 9px;cursor:pointer;font-size:14px}
 .exp-rows{max-height:220px;overflow:auto;columns:2;column-gap:14px;font-size:14px;background:#fff;border:1px solid #e3ebe9;border-radius:8px;padding:6px 8px}.exp-rows label{display:block;break-inside:avoid;padding:2px 0}
 @media(max-width:600px){.exp-rows{columns:1}}
+.xo{display:none!important}

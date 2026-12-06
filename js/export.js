@@ -14,7 +14,9 @@ function tblGrid(t) { // خريطة الخلايا: لكل خلية عمود ب�
     out.push({ td, tr, ri, c, cs }); for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) if (y || x) occ.add((ri + y) + ':' + (c + x)); c += cs; }); });
   return out;
 }
-function tblHeads(t) { const head = $$('tr', t).find(tr => tr.querySelector('th')); if (!head) return []; const hs = []; tblGrid(t).filter(x => x.tr === head).forEach(x => { for (let k = 0; k < x.cs; k++) hs.push(cellText(x.td).replace(/\s+/g, ' ').slice(0, 40) || ('عمود ' + (x.c + k + 1))); }); return hs; }
+function tblHeads(t) { const head = $$('tr', t).find(tr => tr.querySelector('th')); if (!head) return []; const hs = []; tblGrid(t).filter(x => x.tr === head).forEach(x => { for (let k = 0; k < x.cs; k++) hs.push((x.td.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) || ('عمود ' + (x.c + k + 1))); }); return hs; }
+/* أعمدة إضافية مخفية في الشاشة وتظهر في الملف عند اختيارها (مثل جوال ولي الأمر) */
+function tblXo(t) { const head = $$('tr', t).find(tr => tr.querySelector('th')); const o = []; if (head) tblGrid(t).filter(x => x.tr === head).forEach(x => { for (let k = 0; k < x.cs; k++) o.push(x.td.classList.contains('xo')); }); return o; }
 function tblGroups(root) { const g = new Map(); $$('table', root).forEach(t => { const hs = tblHeads(t); if (!hs.length) return; const sig = hs.join('|'); if (!g.has(sig)) { let p = t.closest('.tbl-wrap') || t, sec = ''; while (p && (p = p.previousElementSibling)) { if (p.classList.contains('rep-sec')) { sec = cellText(p); break; } } g.set(sig, { sig, hs, tables: [], sec }); } g.get(sig).tables.push(t); }); return [...g.values()]; }
 const rowLabel = tr => { const cells = $$('td', tr).map(cellText).filter(x => x && !/^[\d٠-٩.,%\s-]+$/.test(x)); return (cells[0] || cellText(tr)).slice(0, 60); };
 function exportChooserHTML(root, name) {
@@ -27,7 +29,7 @@ function exportChooserHTML(root, name) {
     ${parts.length ? `<div class="exp-h">الأجزاء</div><div class="row exp-chips">${parts.map(([k, t]) => `<label class="chip"><input type="checkbox" data-part="${k}" ${(saved.parts || {})[k] === false ? '' : 'checked'}> ${t}</label>`).join('')}</div>` : ''}
     ${groups.map((g, gi) => { const off = (saved.cols || {})[g.sig] || []; const rows = g.tables.flatMap(t => $$('tr', t).filter(tr => !tr.querySelector('th') && !tr.dataset.cont && $$('td', tr).length > 1));
       return `<div class="exp-h">📋 ${esc(g.sec || 'الجدول' + (groups.length > 1 ? ' ' + (gi + 1) : ''))}${g.tables.length > 1 ? ` <span class="small muted">(${g.tables.length} جداول متشابهة)</span>` : ''} <label class="small" style="margin-inline-start:8px"><input type="checkbox" data-gall="${gi}" ${(saved.tbl || {})[g.sig] === false ? '' : 'checked'}> تصدير هذا الجدول</label></div>
-      <div class="small muted">الأعمدة:</div><div class="row exp-chips">${g.hs.map((h, ci) => `<label class="chip"><input type="checkbox" data-g="${gi}" data-col="${ci}" ${off.includes(h) ? '' : 'checked'}> ${esc(h)}</label>`).join('')}</div>
+      <div class="small muted">الأعمدة:</div><div class="row exp-chips">${(() => { const xo = tblXo(g.tables[0]); const sv = (saved.cols || {})[g.sig]; return g.hs.map((h, ci) => `<label class="chip"${xo[ci] ? ' style="border:1px dashed #d4a017"' : ''}><input type="checkbox" data-g="${gi}" data-col="${ci}" ${(sv ? !off.includes(h) : !xo[ci]) ? 'checked' : ''}> ${xo[ci] ? '➕ ' : ''}${esc(h)}</label>`).join(''); })()}</div>
       ${rows.length > 1 ? `<details style="margin:4px 0"><summary class="small">الصفوف (${rows.length}) — اختر ما يظهر</summary><div class="row small" style="gap:8px;margin:4px 0"><a href="javascript:void 0" data-rall="${gi}" data-v="1">تحديد الكل</a><a href="javascript:void 0" data-rall="${gi}" data-v="0">إلغاء الكل</a></div>
         <div class="exp-rows">${rows.slice(0, 600).map((tr, ri) => `<label><input type="checkbox" data-g="${gi}" data-row="${ri}" checked> ${esc(rowLabel(tr))}</label>`).join('')}</div></details>` : ''}`; }).join('')}
   </details>`;
@@ -43,6 +45,7 @@ function readExportSel(box, root, name) {
 function applyExportSel(root, sel) {
   const holder = document.createElement('div'); holder.className = 'exp-holder'; holder.style.cssText = 'position:fixed;left:-30000px;top:0;width:1100px;background:#fff';
   const c = root.cloneNode(true); c.removeAttribute('id'); holder.appendChild(c); document.body.appendChild(holder); setTimeout(() => holder.remove(), 180000);
+  $$('.xo', c).forEach(x => x.classList.remove('xo'));
   const P = sel.parts || {};
   EXP_PARTS.forEach(([k, , q]) => { if (q && P[k] === false) $$(q, c).forEach(x => x.remove()); });
   if (P.rimg === false) $$('img.rcp-th', c).forEach(im => { const a = document.createElement('a'); a.className = 'rcp-link'; a.href = im.dataset.link || im.dataset.u || '#'; a.textContent = '🧾 فتح الإيصال'; im.replaceWith(a); });
