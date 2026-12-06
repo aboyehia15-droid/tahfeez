@@ -91,17 +91,17 @@ function viewDaily(v, sub) {
 function newRec(s, date) { return { id: recId(s.id, date || DAY.date), studentId: s.id, classId: s.classId, date: date || DAY.date }; }
 
 /* ——— محرر سجل الطالب اليومي ——— */
-function recordEditor(s, date) {
-  if (date !== todayISO() && !can('dailyPast')) { toast('🔒 صلاحيتك التسجيل لليوم فقط'); date = todayISO(); }
-  const c = classOf(s); const subj = classSubjects(c); const f = features();
-  const orig = getRec(s.id, date);
+function recordEditor(s, date, opt) {
+  if (!opt && date !== todayISO() && !can('dailyPast')) { toast('🔒 صلاحيتك التسجيل لليوم فقط'); date = todayISO(); }
+  const c = classOf(s); const subj = opt && opt.subj && opt.subj.length ? opt.subj : classSubjects(c); const f = features();
+  const orig = opt ? opt.rec : getRec(s.id, date);
   const r = JSON.parse(JSON.stringify(orig || newRec(s, date)));
   r.classId = s.classId; r.errors = r.errors || []; r.zad = r.zad || []; r.cur = r.cur || {}; r.media = r.media || []; r.curRev = r.curRev || {};
   if (!r.att) r.att = 'p';
   const body = document.createElement('div');
-  const list = studentsOfClass(s.classId); const idx = list.findIndex(x => x.id === s.id); const next = list[idx + 1];
-  const m = modal({ title: `${esc(s.name)} <span class="small muted">— ${fmtDate(date)}</span>`, body, wide: true,
-    foot: `<button class="btn" data-save>💾 حفظ</button>${next ? `<button class="btn gold" data-next>💾 حفظ والتالي ◀</button>` : ''}<button class="btn wa" data-wa title="إرسال تقرير اليوم">💬</button><span style="flex:1"></span>${orig ? '<button class="btn ghost" data-del>🗑️</button>' : ''}` });
+  const list = opt && opt.list ? opt.list : studentsOfClass(s.classId); const idx = list.findIndex(x => x.id === s.id); const next = list[idx + 1];
+  const m = modal({ title: `${opt ? '🔍 متابعة داخلية — ' : ''}${esc(s.name)} <span class="small muted">— ${fmtDate(date)}${opt && opt.by ? ' · المتابِع: ' + esc(opt.by) : ''}</span>`, body, wide: true,
+    foot: `<button class="btn" data-save>💾 حفظ</button>${next ? `<button class="btn gold" data-next>💾 حفظ والتالي ◀</button>` : ''}${opt ? '' : '<button class="btn wa" data-wa title="إرسال تقرير اليوم">💬</button>'}<span style="flex:1"></span>${orig ? '<button class="btn ghost" data-del>🗑️</button>' : ''}` });
 
   const RECSUBS = ['hifz', 'review', 'far', 'noor', 'zad'];
   const sec = (id, title, inner, mic) => `<div class="sec" id="sec-${id}"><div class="sec-h">${title}<span class="sp"></span>${RECSUBS.includes(id) ? recButtons(id) : ''}${mic && f.voice && speechSupported() ? `<button type="button" class="mic" data-mic="${id}" title="إدخال صوتي">🎤</button>` : ''}</div>${inner}${RECSUBS.includes(id) ? `<div class="sub-errbox" data-eb="${id}"></div>` : ''}${RECSUBS.includes(id) ? `<div data-mlist="${id}">${mediaListHTML(r.media, true, id)}</div>` : ''}</div>`;
@@ -359,8 +359,15 @@ function recordEditor(s, date) {
     Object.values(r.cur || {}).forEach(x => { if (x && x.extra) { x.extra = x.extra.filter(e => e.lesson); if (!x.lesson && x.extra.length) Object.assign(x, x.extra.shift()); if (!x.extra.length) delete x.extra; } });
     if (r.att === 'a' || r.att === 'e') { delete r.hifz; delete r.review; delete r.far; delete r.noor; delete r.noorRev; delete r.zadRev; delete r.curRev; r.zad = []; r.cur = {}; }
     Object.keys(r.cur || {}).forEach(k => { if (!r.cur[k] || !r.cur[k].lesson) delete r.cur[k]; });
+    if (opt) { opt.onSave(r); return; }
     save('records', r); toast('✔️ تم الحفظ');
   };
+  if (opt) { // وضع المتابعة الداخلية: يُحفظ في المتابعة الداخلية لا في سجل الطالب
+    $('[data-save]', m.el).onclick = () => { doSave(); m.close(); };
+    const nx2 = $('[data-next]', m.el); if (nx2) nx2.onclick = () => { doSave(); m.close(); opt.openNext && opt.openNext(next); };
+    const dl2 = $('[data-del]', m.el); if (dl2) dl2.onclick = () => { opt.onDelete && opt.onDelete(); m.close(); };
+    return;
+  }
   $('[data-save]', m.el).onclick = () => { doSave(); m.close(); render(); };
   const nx = $('[data-next]', m.el); if (nx) nx.onclick = () => { doSave(); m.close(); render(); recordEditor(next, date); };
   $('[data-wa]', m.el).onclick = () => { doSave(); waCompose(r.att === 'a' ? 'absent' : 'daily', [s], { date }); };

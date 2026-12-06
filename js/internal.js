@@ -65,8 +65,8 @@ function viewInternal(v) {
 }
 function intSessionHTML(s) {
   return `<div class="rep-meta"><span>التاريخ: <b>${fmtDate(s.date)}</b></span><span>المتابِع: <b>${esc(s.fname || '')}</b></span><span>المواد: <b>${s.subs.map(intSubName).join('، ')}</b></span></div>
-  <table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th>${s.subs.map(k => `<th>${esc(intSubName(k))}${s.topics[k] ? `<div class="small" style="font-weight:400">${esc(s.topics[k])}</div>` : ''}</th>`).join('')}<th>ملاحظات المتابِع</th></tr>
-  ${s.rows.map(x => ({ x, st: byId('students', x.studentId) })).filter(o => o.st).sort((a, b) => a.st.name.localeCompare(b.st.name, 'ar')).map((o, i) => `<tr><td>${i + 1}</td><td class="r"><b>${esc(o.st.name)}</b></td><td>${esc((byId('classes', o.x.classId) || {}).name || '')}</td>${s.subs.map(k => { const g = ((o.x.subjects || {})[k] || {}).g; return `<td>${g ? `<span class="chip g${g}">${gradeLabel(g)}</span>` : '—'}</td>`; }).join('')}<td class="r small">${esc(o.x.note || '')}</td></tr>`).join('')}</table>`;
+  <table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th>${s.subs.map(k => `<th>${esc(intSubName(k))}${s.topics[k] ? `<div class="small" style="font-weight:400">${esc(s.topics[k])}</div>` : ''}</th>`).join('')}<th>ملاحظات المتابِع</th>${s.rows.some(x => x.rec) ? '<th>تفاصيل المتابعة</th>' : ''}</tr>
+  ${s.rows.map(x => ({ x, st: byId('students', x.studentId) })).filter(o => o.st).sort((a, b) => a.st.name.localeCompare(b.st.name, 'ar')).map((o, i) => `<tr><td>${i + 1}</td><td class="r"><b>${esc(o.st.name)}</b></td><td>${esc((byId('classes', o.x.classId) || {}).name || '')}</td>${s.subs.map(k => { const g = ((o.x.subjects || {})[k] || {}).g; return `<td>${g ? `<span class="chip g${g}">${gradeLabel(g)}</span>` : '—'}</td>`; }).join('')}<td class="r small">${esc(o.x.note || '')}</td>${s.rows.some(x => x.rec) ? `<td class="r small" style="white-space:pre-line">${o.x.rec ? esc(dailySummaryText(o.x.rec)) : ''}</td>` : ''}</tr>`).join('')}</table>`;
 }
 function intShow(s) {
   const m = modal({ title: '🔍 متابعة داخلية — ' + fmtDate(s.date, false), body: `<div class="report" id="intsh">${repHeader('متابعة داخلية', '🔒 للاستخدام الداخلي')}${intSessionHTML(s)}</div>`, foot: '<button class="btn" data-p>🖨️ طباعة</button><button class="btn light" data-x>📤 تصدير</button>', wide: true });
@@ -78,7 +78,7 @@ function intShow(s) {
 function internalForm(edit, after) {
   const cls = myClasses(); const fol = intFollowers();
   const st = { date: edit ? edit.date : todayISO(), fid: edit ? edit.fid : (S.me || {}).id, cls: edit ? (edit.classes.length === 1 ? edit.classes[0] : '*') : (cls.length === 1 ? cls[0].id : ''), subs: edit ? edit.subs.slice() : [], topics: edit ? Object.assign({}, edit.topics) : {}, data: {} };
-  if (edit) edit.rows.forEach(x => st.data[x.studentId] = { on: true, subjects: JSON.parse(JSON.stringify(x.subjects || {})), note: x.note || '', id: x.id });
+  if (edit) edit.rows.forEach(x => st.data[x.studentId] = { on: true, subjects: JSON.parse(JSON.stringify(x.subjects || {})), note: x.note || '', id: x.id, rec: x.rec ? JSON.parse(JSON.stringify(x.rec)) : null });
   const m = modal({ title: edit ? '✏️ تعديل متابعة داخلية' : '➕ متابعة داخلية جديدة', wide: true, body: `
     <div class="grid g3">
       <div class="field"><label>التاريخ</label><input type="date" class="inp" id="in-d" value="${st.date}"></div>
@@ -86,6 +86,7 @@ function internalForm(edit, after) {
       <div class="field"><label>الطلاب</label><select class="inp" id="in-c"><option value="">— اختر الفصل —</option><option value="*" ${st.cls === '*' ? 'selected' : ''}>🏫 جميع الطلاب (${cls.length} فصل)</option>${cls.map(c => `<option value="${c.id}" ${st.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
     </div>
     <div class="field"><label>المواد التي تتم متابعتها <span class="small muted">(اختر مادة أو أكثر)</span></label><div class="row" id="in-s" style="flex-wrap:wrap;gap:6px">${intSubjects().map(([k, t]) => `<label class="chip" style="padding:6px 10px;cursor:pointer"><input type="checkbox" value="${k}" ${st.subs.includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</div></div>
+    <div class="small muted" style="margin:4px 0">💡 لكل طالب: قيّمه سريعاً من القوائم، أو اضغط <b>📖 تفصيلي</b> لمتابعته كالمتابعة اليومية تماماً (عدة سور، عدة دروس، الأخطاء، التسجيل الصوتي) — والتقدير يُحسب تلقائياً.</div>
     <div id="in-top"></div><div id="in-body"></div>`, foot: '<button class="btn" data-save>💾 حفظ المتابعة</button><span class="small muted" id="in-cnt"></span>' });
   const el = m.el;
   const studs = () => st.cls === '*' ? sortStuds(cls.flatMap(c => studentsOfClass(c.id))) : st.cls ? studentsOfClass(st.cls) : [];
@@ -96,8 +97,8 @@ function internalForm(edit, after) {
     if (!st.cls) { $('#in-body', el).innerHTML = '<div class="card empty">اختر الفصل أو «جميع الطلاب»</div>'; return cnt(); }
     if (!st.subs.length) { $('#in-body', el).innerHTML = '<div class="card empty">اختر مادة واحدة على الأقل</div>'; return cnt(); }
     $('#in-body', el).innerHTML = `<div class="row small" style="margin:6px 0;gap:6px;flex-wrap:wrap"><b>تعبئة سريعة للجميع:</b>${st.subs.map(k => `<select class="inp" data-all="${k}" style="width:auto;padding:4px"><option value="">${esc(intSubName(k))}…</option>${[5, 4, 3, 2, 1].map(x => `<option value="${x}">${gradeLabel(x)}</option>`).join('')}</select>`).join('')}<span class="sp"></span><label><input type="checkbox" id="in-alln" checked> تحديد الكل</label></div>
-      <div style="overflow-x:auto"><table class="tbl int-tbl"><tr><th>✔</th><th>الطالب</th>${st.cls === '*' ? '<th>الفصل</th>' : ''}${st.subs.map(k => `<th>${esc(intSubName(k))}</th>`).join('')}<th style="min-width:200px">ملاحظة المتابِع</th></tr>
-      ${L.map(s => { const d = st.data[s.id] || {}; const on = d.on !== false && (edit ? !!d.on : true); return `<tr class="${on ? '' : 'off'}" data-row="${s.id}"><td><input type="checkbox" class="in-on" data-s="${s.id}" ${on ? 'checked' : ''}></td><td class="r"><b>${esc(s.name)}</b></td>${st.cls === '*' ? `<td>${esc((classOf(s) || {}).name || '')}</td>` : ''}${st.subs.map(k => `<td>${opt(k, s.id)}</td>`).join('')}<td><input class="inp in-n" data-s="${s.id}" value="${esc(d.note || '')}" placeholder="ملاحظة…"></td></tr>`; }).join('') || `<tr><td colspan="9">لا يوجد طلاب</td></tr>`}</table></div>`;
+      <div style="overflow-x:auto"><table class="tbl int-tbl"><tr><th>✔</th><th>الطالب</th><th title="متابعة تفصيلية كالمتابعة اليومية: عدة سور، عدة دروس، الأخطاء، التسجيل">📖 تفصيلي</th>${st.cls === '*' ? '<th>الفصل</th>' : ''}${st.subs.map(k => `<th>${esc(intSubName(k))}</th>`).join('')}<th style="min-width:200px">ملاحظة المتابِع</th></tr>
+      ${L.map(s => { const d = st.data[s.id] || {}; const on = d.on !== false && (edit ? !!d.on : true); return `<tr class="${on ? '' : 'off'}" data-row="${s.id}"><td><input type="checkbox" class="in-on" data-s="${s.id}" ${on ? 'checked' : ''}></td><td class="r"><b>${esc(s.name)}</b>${d.rec ? `<div class="small muted" style="white-space:pre-line;font-weight:400">${esc(dailySummaryText(d.rec))}</div>` : ''}</td><td><button type="button" class="btn sm ${d.rec ? '' : 'light'}" data-det="${s.id}">${d.rec ? '✏️' : '📖'}</button></td>${st.cls === '*' ? `<td>${esc((classOf(s) || {}).name || '')}</td>` : ''}${st.subs.map(k => `<td>${opt(k, s.id)}</td>`).join('')}<td><input class="inp in-n" data-s="${s.id}" value="${esc(d.note || '')}" placeholder="ملاحظة…"></td></tr>`; }).join('') || `<tr><td colspan="9">لا يوجد طلاب</td></tr>`}</table></div>`;
     L.forEach(s => { if (!st.data[s.id]) st.data[s.id] = { on: !edit, subjects: {}, note: '' }; });
     cnt();
   };
@@ -116,14 +117,30 @@ function internalForm(edit, after) {
     if (t.id === 'in-alln') { studs().forEach(s => st.data[s.id].on = t.checked); drawBody(); $('#in-alln', el).checked = t.checked; }
     if (t.dataset.all) { const k = t.dataset.all; if (!t.value) return; studs().forEach(s => { const d = st.data[s.id]; if (d.on) d.subjects[k] = { g: +t.value }; }); const v0 = t.value; drawBody(); $(`[data-all="${k}"]`, el).value = v0; }
   });
+  const recSubs = () => { const ok = st.subs.filter(k => ['quran', 'noor', 'zad'].includes(k) || isCur(k)); return ok.length ? ok : null; };
+  const gFrom = (r, k) => { const av = a => { a = a.filter(Boolean); return a.length ? Math.round(a.reduce((p, q) => p + q, 0) / a.length) : 0; };
+    if (k === 'quran' || k === 'read') return av(['hifz', 'review', 'far'].map(x => (r[x] || {}).grade));
+    if (k === 'noor') return av([(r.noor || {}).grade, (r.noorRev || {}).grade]);
+    if (k === 'zad') return av((r.zad || []).map(z => z.grade).concat([(r.zadRev || {}).grade]));
+    if (k === 'beh') return r.behavior || 0;
+    if (isCur(k)) return av([((r.cur || {})[k] || {}).grade, ((r.curRev || {})[k] || {}).grade]);
+    return 0; };
+  const openDet = sid => {
+    const s = byId('students', sid); if (!s) return; const d = st.data[sid] = st.data[sid] || { on: true, subjects: {}, note: '' };
+    const L = studs().filter(x => (st.data[x.id] || {}).on !== false); const f = fol.find(u => u.id === st.fid) || {};
+    recordEditor(s, st.date, { rec: d.rec || { id: 'ir_' + sid, studentId: sid, classId: s.classId, date: st.date }, subj: recSubs(), list: L, by: f.name || '',
+      onSave: r => { d.rec = r; d.on = true; st.subs.forEach(k => { const g = gFrom(r, k); if (g) d.subjects[k] = { g }; }); if (r.note && !d.note) d.note = r.note; drawBody(); toast('✔️ حُفظت متابعة ' + s.name + ' (اضغط «حفظ المتابعة» في الأسفل لتثبيتها)'); },
+      openNext: n => n && openDet(n.id), onDelete: () => { d.rec = null; drawBody(); } });
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-det]'); if (b) openDet(b.dataset.det); });
   $('[data-save]', el).onclick = () => {
     if (!st.cls) return toast('اختر الفصل أو جميع الطلاب'); if (!st.subs.length) return toast('اختر المادة');
     const L = studs().filter(s => (st.data[s.id] || {}).on); if (!L.length) return toast('لم تحدد أي طالب');
     const f = fol.find(u => u.id === st.fid) || S.me || {}; const sid = edit ? edit.sid : 'is_' + uid(); let n = 0;
     const keep = new Set();
     L.forEach(s => { const d = st.data[s.id]; const subjects = {}; st.subs.forEach(k => { if (d.subjects[k]) subjects[k] = d.subjects[k]; });
-      if (!Object.keys(subjects).length && !d.note.trim()) return;
-      const row = { id: d.id || 'in_' + uid(), sid, date: st.date, fid: f.id || '', fname: f.name || '', frole: f.role || '', classId: s.classId, studentId: s.id, subjects, topics: st.topics, note: d.note.trim(), enteredBy: (S.me || {}).id || '' };
+      if (!Object.keys(subjects).length && !d.note.trim() && !d.rec) return;
+      const row = { id: d.id || 'in_' + uid(), sid, date: st.date, fid: f.id || '', fname: f.name || '', frole: f.role || '', classId: s.classId, studentId: s.id, subjects, topics: st.topics, note: d.note.trim(), enteredBy: (S.me || {}).id || '' }; if (d.rec) { d.rec.date = st.date; row.rec = d.rec; }
       save('internal', row, true); keep.add(row.id); n++; });
     if (!n) return toast('قيّم طالباً واحداً على الأقل أو اكتب ملاحظة');
     if (edit) edit.rows.forEach(x => { if (!keep.has(x.id)) remove('internal', x.id); });
@@ -146,6 +163,6 @@ function internalReport(cid, from, to, lbl) {
   const ord = new Map(st.map((s, i) => [s.id, i]));
   h += `<div class="rep-sec">📝 تفاصيل المتابعات وملاحظات المتابِعين</div><table class="tbl"><tr><th>التاريخ</th><th>الطالب</th>${xTh(cid)}<th>المادة والتقدير</th><th>الملاحظة</th><th>المتابِع</th></tr>
   ${rows.slice().sort((a, b) => (ord.get(a.studentId) - ord.get(b.studentId)) || (a.date < b.date ? -1 : 1)).map(x => { const s = byId('students', x.studentId);
-    return `<tr><td>${fmtDate(x.date, false)}</td><td class="r">${esc(s.name)}</td>${xTd(cid, s)}<td class="r small">${Object.entries(x.subjects || {}).map(([k, v]) => `${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: <b>${gradeLabel(v.g)}</b>`).join('<br>') || '—'}</td><td class="r small">${esc(x.note || '')}</td><td class="small">${esc(x.fname || '')}</td></tr>`; }).join('')}</table>`;
+    return `<tr><td>${fmtDate(x.date, false)}</td><td class="r">${esc(s.name)}</td>${xTd(cid, s)}<td class="r small">${Object.entries(x.subjects || {}).map(([k, v]) => `${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: <b>${gradeLabel(v.g)}</b>`).join('<br>') || '—'}${x.rec ? `<div class="muted" style="white-space:pre-line;margin-top:3px">${esc(dailySummaryText(x.rec))}</div>` : ''}</td><td class="r small">${esc(x.note || '')}</td><td class="small">${esc(x.fname || '')}</td></tr>`; }).join('')}</table>`;
   return h + '<div class="rep-foot"><span>المشرف: ..................</span><span>مدير المجمع: ..................</span></div>';
 }

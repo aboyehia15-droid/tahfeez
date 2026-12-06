@@ -163,7 +163,7 @@ function viewCerts(v) {
         <label class="row small"><input type="checkbox" id="ct-tsig" ${CERT.teacherSig ? 'checked' : ''}> إظهار توقيع معلم الحلقة</label>
         ${can('certsDesign') ? `<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" id="ct-savetxt">💾 حفظ النص كافتراضي لهذا النوع</button><button class="btn sm ghost" id="ct-resettxt">↩️ النص الأصلي</button></div>` : ''}
       </details>
-      <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="ct-print">🖨️ طباعة</button><button class="btn light" id="ct-pdf">📕 PDF</button><button class="btn light" id="ct-png">🖼️ صورة</button><span class="small muted" id="ct-n"></span></div>
+      <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="ct-print">🖨️ طباعة</button><button class="btn light" id="ct-word">📘 Word</button><button class="btn light" id="ct-pdf">📕 PDF</button><button class="btn light" id="ct-png">🖼️ صورة</button><span class="small muted" id="ct-n"></span></div>
     </div>
     <div class="cert-prev" id="ct-prev"></div>
   </div>`;
@@ -194,7 +194,7 @@ function viewCerts(v) {
   on('#ct-tsig', e => { CERT.teacherSig = e.target.checked; prev(); });
   on('#ct-savetxt', () => { const all = Object.assign({}, S.settings.certTexts || {}); all[CERT.type] = { title: $('#ct-title', v).value, body: $('#ct-body', v).value, free: $('#ct-free', v).value, freePos: ($('[name="ct-fp"]:checked', v) || {}).value || 'after' }; saveSettings({ certTexts: all }); toast('✔️ حُفظ النص'); }, 'click');
   on('#ct-resettxt', () => { const all = Object.assign({}, S.settings.certTexts || {}); delete all[CERT.type]; saveSettings({ certTexts: all }); delete CERT_EDIT[CERT.type]; re(); }, 'click');
-  on('#ct-print', () => certOutput('print'), 'click'); on('#ct-pdf', () => certOutput('pdf'), 'click'); on('#ct-png', () => certOutput('png'), 'click');
+  on('#ct-print', () => certOutput('print'), 'click'); on('#ct-pdf', () => certOutput('pdf'), 'click'); on('#ct-png', () => certOutput('png'), 'click'); on('#ct-word', () => certOutput('word'), 'click');
   on('#cu-new', () => certUploadDialog(), 'click');
   on('#cu-edit', () => certLayoutEditor(certDef(CERT.type)), 'click');
   on('#cu-del', async () => { const tp = certDef(CERT.type); if (await confirmBox(`حذف نموذج «${esc(tp.name)}»؟`, '🗑️ حذف')) { saveSettings({ certCustom: certCustomList().filter(x => x.id !== tp.id) }); CERT.type = 'appr'; re(); } }, 'click');
@@ -226,9 +226,11 @@ async function certOutput(kind) {
   const holder = document.createElement('div'); holder.style.cssText = 'position:fixed;left:-20000px;top:0;background:#fff'; holder.innerHTML = box.innerHTML; document.body.appendChild(holder);
   await document.fonts.ready; await new Promise(r => setTimeout(r, 500));
   try {
-    if (kind === 'png') {
-      const c = await html2canvas($('.cert', holder), { scale: 2, useCORS: true, backgroundColor: '#fff' });
-      const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = name + '.png'; a.click();
+    if (kind === 'png' || kind === 'word') {
+      const cs = $$('.cert', holder); const imgs = [];
+      for (let i = 0; i < cs.length; i++) { if (cs.length > 3) toast(`⏳ ${i + 1} من ${cs.length}…`, 1500); const c = await html2canvas(cs[i], { scale: 2, useCORS: true, backgroundColor: '#fff' }); imgs.push(c.toDataURL(kind === 'png' ? 'image/png' : 'image/jpeg', .93)); }
+      if (kind === 'png') { for (let i = 0; i < imgs.length; i++) { const a = document.createElement('a'); a.href = imgs[i]; a.download = (L.length > 1 ? certName(CERT.type) + ' - ' + (L[i].name || i + 1) : name) + '.png'; a.click(); if (imgs.length > 1) await new Promise(r => setTimeout(r, 450)); } }
+      else certWord(imgs, name, portrait);
     } else {
       await html2pdf().set({ margin: 0, filename: name + '.pdf', image: { type: 'jpeg', quality: .95 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'px', format: portrait ? [794, 1123] : [1123, 794], orientation: portrait ? 'portrait' : 'landscape', hotfixes: ['px_scaling'] }, pagebreak: { mode: ['css'], after: '.cert' } }).from(holder).save();
     }
@@ -354,4 +356,20 @@ function certSettings(box) {
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'cs-def') { saveSettings({ certStyle: null }); toast('↩️ أُعيدت الخطوط الافتراضية'); draw(); }
     if (b.dataset.cnr) { const n = Object.assign({}, S.settings.certNames || {}); delete n[b.dataset.cnr]; saveSettings({ certNames: n }); draw(); } };
   draw();
+}
+
+/* ملف Word: كل شهادة صفحة كاملة بنفس شكلها تماماً (صورة عالية الدقة داخل الصفحة) */
+function certWord(imgs, name, portrait) {
+  const W = portrait ? 595.3 : 841.9, H = portrait ? 841.9 : 595.3;
+  const parts = imgs.map((d, i) => ({ fn: 'cert' + i + '.jpg', b64: d.split(',')[1] }));
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(name)}</title>
+  <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>90</w:Zoom></w:WordDocument></xml><![endif]-->
+  <style>@page Section1{size:${W}pt ${H}pt;${portrait ? '' : 'mso-page-orientation:landscape;'}margin:0pt 0pt 0pt 0pt;mso-header-margin:0;mso-footer-margin:0}div.Section1{page:Section1}p{margin:0;line-height:0}</style></head>
+  <body><div class="Section1">${parts.map((p, i) => `${i ? '<br clear=all style="page-break-before:always">' : ''}<p><img src="file:///C:/tz/${p.fn}" width="${Math.round(W * 1.333)}" height="${Math.round(H * 1.333) - 2}" style="width:${W}pt;height:${H - 1}pt"></p>`).join('')}</div></body></html>`;
+  const B = '----=_NextPart_CERT_' + Date.now(); const wrap = x => x.replace(/.{76}/g, '$&\r\n');
+  const u8 = str => { const by = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < by.length; i += 8192) bin += String.fromCharCode.apply(null, by.subarray(i, i + 8192)); return btoa(bin); };
+  let mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n--${B}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/tz/doc.htm\r\n\r\n${wrap(u8(html))}\r\n`;
+  parts.forEach(p => { mht += `--${B}\r\nContent-Type: image/jpeg\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/tz/${p.fn}\r\n\r\n${wrap(p.b64)}\r\n`; });
+  mht += `--${B}--\r\n`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([mht], { type: 'application/msword' })); a.download = name + '.doc'; a.click();
 }
