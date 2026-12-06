@@ -57,21 +57,28 @@ function applyExportSel(root, sel) {
   return c;
 }
 
+let EXP_OR = 'l'; // اتجاه الصفحة للتصدير الحالي
+/* تلقائي: رأسي إذا كانت الأعمدة قليلة، وأفقي إذا كثرت */
+function autoOrient(root) { const W = Math.max(0, ...$$('table', root).map(gridCols)); return W && W <= 6 ? 'p' : 'l'; }
 /* نافذة اختيار صيغة التصدير */
 function exportMenu(getRoot, name) {
   const root0 = getRoot(); if (!root0 || !root0.textContent.trim()) return toast('لا يوجد ما يُصدَّر');
   const m = modal({ title: '📤 تصدير «' + esc(name) + '»', wide: true, body: `
-    <p class="small muted" style="margin-top:0">يُصدَّر التقرير بتنسيقه: الشعارات والعناوين والجداول بألوانها وحدودها، وبالعرض (أفقي).</p>
+    <p class="small muted" style="margin-top:0">يُصدَّر التقرير بتنسيقه: الشعارات والعناوين والجداول بألوانها وحدودها.</p>
     ${exportChooserHTML(root0, name)}
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><b>📄 اتجاه الصفحة:</b>${[['auto', '✨ تلقائي حسب البنود'], ['l', '▭ أفقي'], ['p', '▯ رأسي']].map(([k, t]) => `<label class="chip" style="padding:5px 10px;cursor:pointer"><input type="radio" name="exp-or" value="${k}" ${(localStorage.getItem(expKey(name) + '_or') || 'auto') === k ? 'checked' : ''}> ${t}</label>`).join('')}<span class="small muted" id="exp-or-hint"></span></div>
     <div class="grid g2" style="margin-top:10px"><button class="btn block" data-x="xlsx">📗 Excel منسق</button><button class="btn light block" data-x="doc">📘 Word</button>
     <button class="btn light block" data-x="pdf">📕 PDF</button>${isLocal() ? '' : '<button class="btn light block" data-x="gsheet">🟩 Google Sheets</button>'}</div>`, foot: false });
+  const hint = () => { const h = $('#exp-or-hint', m.el); if (!h) return; const n = $$('[data-col]', m.el).filter(c => c.checked).length; const byG = Math.max(0, ...tblGroups(root0).map((g, gi) => $$(`[data-g="${gi}"][data-col]`, m.el).filter(c => c.checked).length)); h.textContent = byG ? `(${byG} أعمدة ← التلقائي: ${byG <= 6 ? 'رأسي' : 'أفقي'})` : ''; };
+  m.el.addEventListener('change', hint); hint();
   m.el.addEventListener('click', async e => {
     const ra = e.target.closest('[data-rall]'); if (ra) { $$(`[data-g="${ra.dataset.rall}"][data-row]`, m.el).forEach(c => c.checked = ra.dataset.v === '1'); return; }
     const b = e.target.closest('[data-x]'); if (!b) return;
-    const sel = readExportSel(m.el, root0, name); m.close();
+    const sel = readExportSel(m.el, root0, name); const orv = ($('[name="exp-or"]:checked', m.el) || {}).value || 'auto'; try { localStorage.setItem(expKey(name) + '_or', orv); } catch (e) {} m.close();
     if ($('img.rcp-th', root0) && sel.parts.rimg !== false) { toast('⏳ تجهيز صور الإيصالات…', 2500); await fillRcpThumbs(root0); }
     const root = applyExportSel(root0, sel);
     if (!root.textContent.trim()) return toast('لم يبق شيء للتصدير — اختر بعض الأجزاء');
+    EXP_OR = orv === 'auto' ? autoOrient(root) : orv;
     if (b.dataset.x === 'xlsx') exportReportExcel(root, name);
     if (b.dataset.x === 'doc') exportReportWord(root, name);
     if (b.dataset.x === 'pdf') exportReportPDF(root, name);
@@ -112,7 +119,7 @@ async function exportReportExcel(root, name) {
   list.forEach((rep, bi) => {
     const meta = $('.rep-meta b', rep); let sn = (list.length > 1 && meta ? meta.textContent : ($('.rep-head h2', rep) || {}).textContent || name) || ('تقرير ' + (bi + 1));
     sn = sn.replace(/[\[\]\*\?\/\\:]/g, ' ').trim().slice(0, 28) || 'تقرير'; let k = 2, base = sn; while (used.has(sn)) sn = (base.slice(0, 25) + ' ' + k++); used.add(sn);
-    const ws = wb.addWorksheet(sn, { views: [{ rightToLeft: true, showGridLines: false }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: .3, right: .3, top: .4, bottom: .4, header: .2, footer: .2 } } });
+    const ws = wb.addWorksheet(sn, { views: [{ rightToLeft: true, showGridLines: false }], pageSetup: { orientation: EXP_OR === 'p' ? 'portrait' : 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: .3, right: .3, top: .4, bottom: .4, header: .2, footer: .2 } } });
     const tables = $$('table', rep); const W = Math.max(6, ...tables.map(gridCols));
     const widths = new Array(W + 1).fill(8); let r = 1;
     const full = (text, st = {}) => {
@@ -220,7 +227,7 @@ async function exportReportWord(root, name) {
   }
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(name)}</title>
   <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-  <style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:28pt 28pt 28pt 28pt}div.Section1{page:Section1}${REPORT_DOC_CSS}</style></head>
+  <style>@page Section1{${EXP_OR === 'p' ? 'size:595.3pt 841.9pt;mso-page-orientation:portrait' : 'size:841.9pt 595.3pt;mso-page-orientation:landscape'};margin:28pt 28pt 28pt 28pt}div.Section1{page:Section1}${REPORT_DOC_CSS}</style></head>
   <body dir="rtl"><div class="Section1">${c.innerHTML}</div></body></html>`;
   const B = '----=_NextPart_TZ_' + Date.now(); const wrap = x => x.replace(/.{76}/g, '$&\r\n');
   const u8b64 = str => { const by = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < by.length; i += 8192) bin += String.fromCharCode.apply(null, by.subarray(i, i + 8192)); return btoa(bin); };
@@ -233,7 +240,7 @@ async function exportReportWord(root, name) {
 /* ——— PDF ——— */
 function exportReportPDF(root, name) {
   const c = cleanClone(root);
-  downloadPDF(`<div class="pdf-holder">${c.innerHTML}</div>`, name, true);
+  downloadPDF(`<div class="pdf-holder">${c.innerHTML}</div>`, name, EXP_OR !== 'p');
 }
 
 /* ——— 🟩 تصدير مباشر إلى Google Sheets (ملف جديد في Drive المجمع، بالتنسيق والروابط الفعالة) ——— */
