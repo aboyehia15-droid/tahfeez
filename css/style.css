@@ -452,3 +452,7 @@ body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
 .subj-bar{position:sticky;top:-1px;z-index:5;background:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin:6px 0;border:1px solid #d6e5e1;border-radius:12px;box-shadow:0 2px 8px #0001}
 .subj-bar label{font-weight:800;color:var(--teal,#0f5c55)}.subj-bar select{flex:1;min-width:200px;font-weight:700}
 .subj-chips{display:flex;gap:4px;flex-wrap:wrap}.subj-chips .chip{border:1px solid #d6e5e1;cursor:pointer;font-size:18px;padding:3px 9px;background:#f6faf9}.subj-chips .chip.on{background:var(--teal,#0f5c55);color:#fff;border-color:var(--teal,#0f5c55)}
+/* تلميح باسم المادة على أيقونتها */
+.subj-chips .chip{position:relative}
+.subj-chips .chip[data-tip]:hover::after,.subj-chips .chip.tip::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1f2a2a;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;padding:4px 9px;border-radius:8px;z-index:20;pointer-events:none;box-shadow:0 2px 8px #0003}
+.subj-chips .chip[data-tip]:hover::before,.subj-chips .chip.tip::before{content:'';position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2a2a;z-index:20}

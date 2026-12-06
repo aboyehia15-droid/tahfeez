@@ -401,7 +401,7 @@ function subjBarHTML(subj, c) {
   let cur = 'all'; try { cur = localStorage.getItem('tz_dsubj_' + (c ? c.id : '')) || 'all'; } catch (e) {}
   if (!o.some(x => x[0] === cur)) cur = 'all';
   return `<div class="subj-bar"><label>المادة:</label><select class="inp" id="rsubjsel">${o.map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <div class="subj-chips">${o.map(([k, t]) => `<button type="button" class="chip ${k === cur ? 'on' : ''}" data-ds="${k}">${t.split(' ')[0]}</button>`).join('')}</div><style id="rsubj-css"></style></div>`;
+    <div class="subj-chips">${o.map(([k, t]) => `<button type="button" class="chip ${k === cur ? 'on' : ''}" data-ds="${k}" title="${esc(t.split(' ').slice(1).join(' '))}" aria-label="${esc(t.split(' ').slice(1).join(' '))}" data-tip="${esc(t.split(' ').slice(1).join(' '))}">${t.split(' ')[0]}</button>`).join('')}</div><style id="rsubj-css"></style></div>`;
 }
 function bindSubjBar(body, eb, subj, c) {
   const sel = $('#rsubjsel', body); if (!sel) return;
@@ -413,6 +413,6 @@ function bindSubjBar(body, eb, subj, c) {
     const first = keep && $(keep.join(','), eb); if (first) first.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   sel.onchange = () => apply(sel.value);
-  $$('[data-ds]', body).forEach(b => b.onclick = () => apply(b.dataset.ds));
+  $$('[data-ds]', body).forEach(b => b.onclick = () => { apply(b.dataset.ds); $$('[data-ds].tip', body).forEach(x => x.classList.remove('tip')); b.classList.add('tip'); clearTimeout(b._tt); b._tt = setTimeout(() => b.classList.remove('tip'), 1600); });
   setTimeout(() => apply(sel.value), 0);
 }
