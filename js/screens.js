@@ -678,7 +678,7 @@ function viewSettings(v, sub) {
   const st = S.settings; const f = features();
   const FEATS = [['quran', '📖 متابعة القرآن (حفظ ومراجعة)'], ['noor', '🔤 القاعدة النورانية'], ['zad', '🌸 زاد الطفل المسلم'], ['voice', '🎤 الإدخال الصوتي'], ['behavior', '⭐ تقييم السلوك'], ['fees', '💰 الرسوم'], ['leaders', '🏆 الأوائل والترتيب'], ['parentPage', '👨‍👩‍👦 صفحة الطالب لولي الأمر']];
   v.innerHTML = `<div class="page-head"><h2>⚙️ الإعدادات</h2></div>
-  <div class="tabs">${[['general', 'عام'], ['server', '☁️ الربط بالخادم'], ['features', 'الخصائص'], ['curricula', '📚 المناهج'], ['exams', '📝 الاختبارات'], ['zad', 'منهج زاد الطفل'], ['wa', 'رسائل الواتساب'], ['perms', '🔐 الصلاحيات'], ['backup', 'النسخ الاحتياطي']].map(([k, t]) => `<button data-t="${k}" class="${(sub || 'general') === k ? 'on' : ''}">${t}</button>`).join('')}</div><div id="sv"></div>`;
+  <div class="tabs">${[['general', 'عام'], ['server', '☁️ الربط بالخادم'], ['features', 'الخصائص'], ['curricula', '📚 المناهج'], ['exams', '📝 الاختبارات'], ['zad', 'منهج زاد الطفل'], ['wa', 'رسائل الواتساب'], ['certs', '🎓 الشهادات والخطوط'], ['perms', '🔐 الصلاحيات'], ['backup', 'النسخ الاحتياطي']].map(([k, t]) => `<button data-t="${k}" class="${(sub || 'general') === k ? 'on' : ''}">${t}</button>`).join('')}</div><div id="sv"></div>`;
   $$('.tabs button', v).forEach(b => b.onclick = () => location.hash = '#/settings/' + b.dataset.t);
   const box = $('#sv'); sub = sub || 'general';
   if (sub === 'general') {
@@ -711,6 +711,7 @@ function viewSettings(v, sub) {
     box.onchange = () => { const fe = {}; $$('[data-f]', box).forEach(i => fe[i.dataset.f] = i.checked); saveSettings({ features: fe, parentShowFees: $('#psf').checked, parentShowRank: $('#psr').checked, shortLinks: $('#pshort').checked, parentShowDisc: $('#psd').checked, waInstance: $('#wai').value.trim(), waToken: $('#wat').value.trim(), waAuto: $('#waa').checked, waMode: ($('[name=wam]:checked', box) || {}).value || 'own' }); toast('✔️ حُفظ'); render(); };
   }
   if (sub === 'zad') zadSettings(box);
+  if (sub === 'certs') certSettings(box);
   if (sub === 'perms') { if (!isAdmin()) box.innerHTML = '<div class="card empty">🔒 الصلاحيات للمدير فقط</div>'; else permsSettings(box); }
   if (sub === 'wa') {
     box.innerHTML = `<div class="card"><h3>💬 قوالب الرسائل</h3><p class="small muted">المتغيرات: {student} الطالب، {link} الرابط، {date} التاريخ، {summary} ملخص اليوم، {remaining} المتبقي، {complex} المجمع، {program} البرنامج</p>

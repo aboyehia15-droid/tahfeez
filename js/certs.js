@@ -18,8 +18,14 @@ const CERT_TITLES = ['الطالب', 'الطالبة', 'المعلم', 'المع
 let CERT = { type: 'appr', mode: 'stu', cls: '', stu: '', names: '', lqb: 'الطالب', reason: '', date: '', from: '', to: '', stats: null, teacherSig: true };
 const certCustomList = () => S.settings.certCustom || [];
 const certDef = id => CERT_TYPES.find(t => t.id === id) || certCustomList().find(t => t.id === id);
+const certName = id => { const d = certDef(id) || {}; return (S.settings.certNames || {})[id] || d.name || ''; };
+/* ——— الخطوط وأحجامها (تُضبط من الإعدادات ← الشهادات) ——— */
+const CERT_FONT_LIST = [['Tajawal', 'تجوال — واضح'], ["'Aref Ruqaa'", 'الرقعة — زخرفي'], ['Lalezar', 'لاله زار — عريض للأطفال'], ['Lemonada', 'ليمونادة — طفولي مرح'], ['Marhey', 'مرحي — طفولي'], ['Amiri', 'الأميري — نسخ'], ["'Noto Naskh Arabic'", 'نسخ نوتو'], ["'Reem Kufi'", 'ريم كوفي'], ['Cairo', 'القاهرة'], ['Changa', 'شانغا'], ["'El Messiri'", 'المسيري'], ['Rakkas', 'رقّاص — عناوين'], ["'Scheherazade New'", 'شهرزاد — نسخ تقليدي'], ['Mada', 'مدى']];
+const CERT_STYLE_PARTS = [['title', 'عنوان الشهادة', "'Aref Ruqaa'", 66], ['name', 'اسم الطالب', "'Aref Ruqaa'", 52], ['body', 'نص الشهادة', 'Tajawal', 27], ['free', 'النص الحر الإضافي', 'Tajawal', 22], ['org', 'اسم المجمع والبرنامج', 'Tajawal', 19]];
+function certStyle() { const st = S.settings.certStyle || {}; const o = {}; CERT_STYLE_PARTS.forEach(([k, , f, z]) => o[k] = Object.assign({ font: f, size: z }, st[k] || {})); return o; }
+function certStyleVars() { const st = certStyle(); return CERT_STYLE_PARTS.map(([k]) => `--${k}-f:${st[k].font};--${k}-s:${st[k].size}px`).join(';'); }
 const CERT_EDIT = {}; // تعديلات النص غير المحفوظة (للشهادة الحالية فقط)
-const certTexts = id => Object.assign({}, certDef(id) || {}, (S.settings.certTexts || {})[id] || {}, CERT_EDIT[id] || {});
+const certTexts = id => Object.assign({ free: '' }, certDef(id) || {}, (S.settings.certTexts || {})[id] || {}, CERT_EDIT[id] || {});
 function semRange(n) {
   const d = parseISO(todayISO()); const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
   return n === 1 ? [y + '-08-15', (y + 1) + '-01-15'] : [(y + 1) + '-01-16', (y + 1) + '-06-30'];
@@ -101,26 +107,28 @@ function certHTML(s) {
   const dateL = `<div class="cert-date">حُررت في: ${hijri(CERT.date || todayISO())} — ${fmtDate(CERT.date || todayISO(), false)}م</div>`;
   if (String(id).startsWith('u_')) return certCustomHTML(certDef(id), s, st);
   const th = CERT_THEME[id] || CERT_THEME.appr;
-  return `<div class="cert cert-${id}" style="--c1:${th.c1};--c2:${th.c2};--ct:${th.title};--cn:${th.name}">
+  const free = T0.free ? `<div class="cert-free">${certLines(T0.free, s, st)}</div>` : '';
+  return `<div class="cert cert-${id}" style="--c1:${th.c1};--c2:${th.c2};--ct:${th.title};--cn:${th.name};${certStyleVars()}">
     <svg class="cert-bg" viewBox="0 0 1123 794" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${th.svg()}</svg>
     <div class="cert-in">
       <div class="cert-top"><img src="${logoR()}" alt=""><div class="cert-org"><div class="cert-bsm">بسم الله الرحمن الرحيم</div><b>${esc(S.settings.complexName || '')}</b><span>${esc(S.settings.programName || '')}</span></div><img src="${logoL()}" alt=""></div>
       <div class="cert-title"><span>${esc(certFill(T0.title, s))}</span></div>
-      <div class="cert-body ${st ? 'sm' : ''}">${certLines(T0.body, s, st)}</div>
+      ${T0.freePos === 'before' ? free : ''}<div class="cert-body ${st ? 'sm' : ''} ${T0.free ? 'has-free' : ''}">${certLines(T0.body, s, st)}</div>${T0.freePos !== 'before' ? free : ''}
       ${st ? `<div class="cert-stats">${st.items.map(([ic, l, v]) => `<div><span>${ic}</span><b>${v}</b><small>${l}</small></div>`).join('')}<div class="g"><span>⭐</span><b>${esc(st.grade)}</b><small>التقدير العام</small></div></div>${st.surahs ? `<div class="cert-sur">📖 السور التي حفظها: ${esc(st.surahs)}</div>` : ''}` : ''}
       ${dateL}${sig}
     </div></div>`;
 }
 /* نموذج مرفوع: خلفية + نصوص في مواضعها */
-const CUSTOM_FIELDS = [['title', 'العنوان'], ['intro', 'المقدمة'], ['name', 'الاسم'], ['body', 'نص الشهادة'], ['date', 'التاريخ'], ['sig1', 'توقيع المعلم'], ['sig2', 'توقيع المدير'], ['logos', 'الشعارات']];
+const CUSTOM_FIELDS = [['title', 'العنوان'], ['intro', 'المقدمة'], ['name', 'الاسم'], ['body', 'نص الشهادة'], ['date', 'التاريخ'], ['sig1', 'توقيع المعلم'], ['sig2', 'توقيع المدير'], ['free', 'النص الحر'], ['logos', 'الشعارات']];
 function splitBody(b) { const L = String(b || '').split('\n'); const i = L.findIndex(l => /\{الاسم\}/.test(l)); return i < 0 ? ['', b] : [L.slice(0, i).join('\n'), L.slice(i + 1).join('\n')]; }
 function certCustomHTML(tp, s, st) {
+  tp.f.free = tp.f.free || { on: true, x: 15, y: tp.orient === 'p' ? 66 : 68, w: 70, size: 20, color: (tp.f.body || {}).color || '#1f3b38' };
   tp.f.intro = tp.f.intro || { on: true, x: 15, y: tp.orient === 'p' ? 30 : 31, w: 70, size: 22, color: (tp.f.body || {}).color || '#1f3b38' };
   const T0 = certTexts(tp.id); const c = s.id ? classOf(s) : null; const t = c ? teacherOf(c) : null;
-  const val = k => k === 'title' ? esc(certFill(T0.title, s)) : k === 'name' ? `${esc(CERT.lqb)}: <b>${esc(s.name)}</b>` : k === 'intro' ? certLines(splitBody(T0.body)[0], s, st) : k === 'body' ? certLines(splitBody(T0.body)[1], s, st) : k === 'date' ? `${hijri(CERT.date || todayISO())}` : k === 'sig1' ? (t ? `<b>معلم الحلقة</b><br>${esc(t.name)}` : '') : k === 'sig2' ? `<b>مدير المجمع</b><br>${esc(S.settings.managerName || '')}` : k === 'logos' ? `<img src="${logoR()}"><span></span><img src="${logoL()}">` : '';
+  const val = k => k === 'title' ? esc(certFill(T0.title, s)) : k === 'name' ? `${esc(CERT.lqb)}: <b>${esc(s.name)}</b>` : k === 'intro' ? certLines(splitBody(T0.body)[0], s, st) : k === 'body' ? certLines(splitBody(T0.body)[1], s, st) : k === 'date' ? `${hijri(CERT.date || todayISO())}` : k === 'sig1' ? (t ? `<b>معلم الحلقة</b><br>${esc(t.name)}` : '') : k === 'sig2' ? `<b>مدير المجمع</b><br>${esc(S.settings.managerName || '')}` : k === 'logos' ? `<img src="${logoR()}"><span></span><img src="${logoL()}">` : k === 'free' ? certLines(T0.free || '', s, st) : '';
   const bg = certBgSrc(tp);
-  return `<div class="cert cert-u ${tp.orient === 'p' ? 'portrait' : ''}" data-tp="${tp.id}"><img class="cert-ubg" src="${bg}" alt="" style="object-position:${tp.pos || 'center'}">${tp.veil ? `<div class="cert-veil" style="opacity:${tp.veil}"></div>` : ''}
-    ${CUSTOM_FIELDS.filter(([k]) => (tp.f[k] || {}).on).map(([k]) => { const f = tp.f[k]; return `<div class="cf cf-${k}" data-f="${k}" style="left:${f.x}%;top:${f.y}%;width:${f.w}%;font-size:${f.size}px;color:${f.color};text-align:${f.align || 'center'};font-family:${f.font || 'Tajawal'}">${val(k)}</div>`; }).join('')}</div>`;
+  return `<div class="cert cert-u ${tp.orient === 'p' ? 'portrait' : ''}" data-tp="${tp.id}" style="${certStyleVars()}"><img class="cert-ubg" src="${bg}" alt="" style="object-position:${tp.pos || 'center'}">${tp.veil ? `<div class="cert-veil" style="opacity:${tp.veil}"></div>` : ''}
+    ${CUSTOM_FIELDS.filter(([k]) => (tp.f[k] || {}).on && (k !== 'free' || T0.free)).map(([k]) => { const f = tp.f[k]; return `<div class="cf cf-${k}" data-f="${k}" style="left:${f.x}%;top:${f.y}%;width:${f.w}%;font-size:${f.size}px;color:${f.color};text-align:${f.align || 'center'};font-family:${f.font || 'Tajawal'}">${val(k)}</div>`; }).join('')}</div>`;
 }
 
 /* ——— الشاشة ——— */
@@ -135,7 +143,8 @@ function viewCerts(v) {
   v.innerHTML = `<div class="page-head"><h2>🎓 الشهادات</h2><span class="sp"></span>${can('certsDesign') ? '<button class="btn gold" id="cu-new">📤 رفع نموذج شهادة</button>' : ''}</div>
   <div class="cert-layout">
     <div class="card cert-form">
-      <div class="field"><label>نوع الشهادة</label><select class="inp" id="ct-type"><optgroup label="النماذج الجاهزة">${CERT_TYPES.map(t => `<option value="${t.id}" ${CERT.type === t.id ? 'selected' : ''}>${t.icon} ${t.name}</option>`).join('')}</optgroup>${custom.length ? `<optgroup label="نماذجي المرفوعة">${custom.map(t => `<option value="${t.id}" ${CERT.type === t.id ? 'selected' : ''}>🖼️ ${esc(t.name)}</option>`).join('')}</optgroup>` : ''}</select>
+      <div class="field"><label>نوع الشهادة</label><select class="inp" id="ct-type"><optgroup label="النماذج الجاهزة">${CERT_TYPES.map(t => `<option value="${t.id}" ${CERT.type === t.id ? 'selected' : ''}>${t.icon} ${esc(certName(t.id))}</option>`).join('')}</optgroup>${custom.length ? `<optgroup label="نماذجي المرفوعة">${custom.map(t => `<option value="${t.id}" ${CERT.type === t.id ? 'selected' : ''}>🖼️ ${esc(certName(t.id))}</option>`).join('')}</optgroup>` : ''}</select>
+        ${can('certsDesign') ? `<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm light" id="ct-ren">✏️ تعديل اسم الشهادة</button><a class="btn sm light" href="#/settings/certs">🔤 الخطوط والأحجام</a></div>` : ''}
         ${String(CERT.type).startsWith('u_') && can('certsDesign') ? `<div class="row" style="gap:6px;margin-top:6px"><button class="btn sm light" id="cu-edit">🎯 ضبط مواضع النصوص</button><button class="btn sm ghost" id="cu-del" style="color:var(--red)">🗑️ حذف النموذج</button></div>` : ''}</div>
       <div class="field"><label>لمن الشهادة؟</label><div class="tabs" style="margin:0">${[['stu', '👦 طالب'], ['cls', '🏫 فصل / الجميع'], ['names', '✍️ أسماء يدوية']].map(([k, t]) => `<button data-mode="${k}" class="${CERT.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       ${CERT.mode !== 'names' ? `<div class="field"><label>الفصل</label><select class="inp" id="ct-cls">${CERT.mode === 'cls' ? `<option value="*" ${CERT.cls === '*' ? 'selected' : ''}>🏫 جميع الطلاب</option>` : ''}${cls.map(c => `<option value="${c.id}" ${CERT.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
@@ -145,6 +154,8 @@ function viewCerts(v) {
         <div class="field"><label>تاريخ الشهادة</label><input type="date" class="inp" id="ct-date" value="${CERT.date}"></div></div>
       ${/\{(السبب|الإنجاز)\}/.test(T0.body) ? `<div class="field"><label>${/\{الإنجاز\}/.test(T0.body) ? 'الإنجاز' : 'سبب التقدير'}</label><input class="inp" id="ct-reason" value="${esc(CERT.reason)}"></div>` : ''}
       ${sem || String(CERT.type).startsWith('u_') ? `<div class="field"><label>فترة ${sem ? 'الفصل الدراسي' : 'الإنجاز'} (لحساب الحضور والحفظ والتقدير)</label><div class="row" style="gap:4px"><input type="date" class="inp" id="ct-from" value="${CERT.from || semRange(1)[0]}"><input type="date" class="inp" id="ct-to" value="${CERT.to || todayISO()}"></div></div>` : ''}
+      <div class="field"><label>➕ نص حر إضافي <span class="small muted">(يظهر في الشهادة — اختياري)</span></label><textarea class="inp" id="ct-free" rows="3" placeholder="مثال: وذلك لحصوله على المركز الأول في مسابقة الحفظ لعام ${esc(S.settings.year || '')}هـ">${esc(T0.free || '')}</textarea>
+        ${String(CERT.type).startsWith('u_') ? '<div class="small muted">مكانه في النموذج المرفوع يُضبط من «🎯 ضبط مواضع النصوص»</div>' : `<div class="row small" style="gap:10px"><label><input type="radio" name="ct-fp" value="after" ${T0.freePos !== 'before' ? 'checked' : ''}> بعد نص الشهادة</label><label><input type="radio" name="ct-fp" value="before" ${T0.freePos === 'before' ? 'checked' : ''}> قبل نص الشهادة</label></div>`}</div>
       <details class="field" ${CERT._open ? 'open' : ''} id="ct-txt"><summary style="cursor:pointer;font-weight:700">✏️ تعديل نص الشهادة</summary>
         <div class="field"><label>العنوان</label><input class="inp" id="ct-title" value="${esc(T0.title || '')}"></div>
         <div class="field"><label>النص <span class="small muted">— يمكنك استخدام: {الاسم} {اللقب} {الفصل} {المعلم} {السبب} {الإنجاز} {العام} {التقدير} {المجمع}</span></label><textarea class="inp" id="ct-body" rows="6">${esc(T0.body || '')}</textarea></div>
@@ -176,9 +187,12 @@ function viewCerts(v) {
   const tmp = () => { const x = (S.settings.certTexts || {}); return x; };
   on('#ct-title', e => { CERT_TMP(CERT.type).title = e.target.value; prev(); }, 'input');
   on('#ct-body', e => { CERT_TMP(CERT.type).body = e.target.value; prev(); }, 'input');
+  on('#ct-free', e => { CERT_TMP(CERT.type).free = e.target.value; prev(); }, 'input');
+  $$('[name="ct-fp"]', v).forEach(r => r.onchange = () => { CERT_TMP(CERT.type).freePos = r.value; prev(); });
+  on('#ct-ren', async () => { const v2 = await promptBox('✏️ اسم الشهادة (كما يظهر في القائمة)', certName(CERT.type)); if (!v2) return; renameCert(CERT.type, v2); viewCerts(v); }, 'click');
   on('#ct-mgr', e => { saveSettings({ managerName: e.target.value.trim() }); prev(); });
   on('#ct-tsig', e => { CERT.teacherSig = e.target.checked; prev(); });
-  on('#ct-savetxt', () => { const all = Object.assign({}, S.settings.certTexts || {}); all[CERT.type] = { title: $('#ct-title', v).value, body: $('#ct-body', v).value }; saveSettings({ certTexts: all }); toast('✔️ حُفظ النص'); }, 'click');
+  on('#ct-savetxt', () => { const all = Object.assign({}, S.settings.certTexts || {}); all[CERT.type] = { title: $('#ct-title', v).value, body: $('#ct-body', v).value, free: $('#ct-free', v).value, freePos: ($('[name="ct-fp"]:checked', v) || {}).value || 'after' }; saveSettings({ certTexts: all }); toast('✔️ حُفظ النص'); }, 'click');
   on('#ct-resettxt', () => { const all = Object.assign({}, S.settings.certTexts || {}); delete all[CERT.type]; saveSettings({ certTexts: all }); delete CERT_EDIT[CERT.type]; re(); }, 'click');
   on('#ct-print', () => certOutput('print'), 'click'); on('#ct-pdf', () => certOutput('pdf'), 'click'); on('#ct-png', () => certOutput('png'), 'click');
   on('#cu-new', () => certUploadDialog(), 'click');
@@ -194,12 +208,12 @@ function fitCerts(root) {
 window.addEventListener('resize', () => { const p = $('#ct-prev'); if (p) fitCerts(p); });
 
 /* ——— الإخراج: طباعة / PDF / صورة ——— */
-const CERT_FONTS = 'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Aref+Ruqaa:wght@400;700&family=Lalezar&family=Amiri:wght@400;700&display=swap';
+const CERT_FONTS = 'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=Lalezar&family=Amiri:wght@400;700&family=Lemonada:wght@500;700&family=Marhey:wght@500;700&family=Noto+Naskh+Arabic:wght@500;700&family=Reem+Kufi:wght@500;700&family=Cairo:wght@500;700&family=Changa:wght@500;700&family=El+Messiri:wght@500;700&family=Rakkas&family=Scheherazade+New:wght@400;700&family=Mada:wght@500;700&display=swap';
 async function certOutput(kind) {
   const L = certRecipients(); if (!L.length) return toast('لا يوجد مستلمون');
   const html = L.map(s => certHTML(s)).join('');
   const box = document.createElement('div'); box.innerHTML = html; await certLoadBgs(box, true);
-  const name = (certDef(CERT.type) || {}).name + (L.length === 1 ? ' - ' + L[0].name : '');
+  const name = certName(CERT.type) + (L.length === 1 ? ' - ' + L[0].name : '');
   const portrait = !!$('.cert.portrait', box);
   if (kind === 'print') {
     const w = window.open('', '_blank'); if (!w) return toast('اسمح بالنوافذ المنبثقة للطباعة');
@@ -282,7 +296,7 @@ async function pdfFirstPage(file) {
 function certLayoutEditor(tp) {
   if (!tp) return; const T = JSON.parse(JSON.stringify(tp)); let sel = 'name';
   const sample = certRecipients()[0] || { name: 'محمد عبدالله', id: '' };
-  const m = modal({ title: '🎯 ضبط مواضع النصوص — ' + esc(tp.name), wide: true, body: `<div class="cert-ed"><div class="cert-scale" id="ce-prev"></div>
+  const m = modal({ title: '🎯 ضبط مواضع النصوص — ' + esc(certName(tp.id) || tp.name), wide: true, body: `<div class="cert-ed"><div class="cert-scale" id="ce-prev"></div>
     <div class="card" style="margin-top:8px"><div class="small muted">اسحب أي نص بإصبعك أو بالفأرة لتغيير مكانه، ثم اضبط حجمه ولونه.</div>
       <div class="row" style="gap:4px;flex-wrap:wrap;margin:8px 0" id="ce-fields">${CUSTOM_FIELDS.map(([k, t]) => `<label class="chip" style="padding:5px 9px;cursor:pointer"><input type="checkbox" data-on="${k}" ${(T.f[k] || {}).on ? 'checked' : ''}> <span data-sel="${k}">${t}</span></label>`).join('')}</div>
       <div class="grid g4" id="ce-ctl"></div>
@@ -295,7 +309,7 @@ function certLayoutEditor(tp) {
     $('#ce-ctl', el).innerHTML = `<div class="field"><label>المحدد: ${CUSTOM_FIELDS.find(x => x[0] === sel)[1]}</label><div class="small muted">اضغط اسم الخانة لتحديدها</div></div>
       <div class="field"><label>الحجم: <b id="ce-sz">${f.size}</b></label><input type="range" min="10" max="90" value="${f.size}" data-p="size"></div>
       <div class="field"><label>العرض: <b>${Math.round(f.w)}%</b></label><input type="range" min="10" max="100" value="${f.w}" data-p="w"></div>
-      <div class="field"><label>اللون والخط</label><div class="row" style="gap:4px"><input type="color" value="${f.color || '#000000'}" data-p="color" style="width:46px;height:36px;padding:0;border:0"><select class="inp" data-p="font" style="padding:4px">${[["Tajawal", 'عادي'], ["'Aref Ruqaa'", 'رقعة'], ["Lalezar", 'عريض'], ["Amiri", 'نسخ']].map(([k, t]) => `<option value="${k}" ${(f.font || 'Tajawal') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>`; };
+      <div class="field"><label>اللون والخط</label><div class="row" style="gap:4px"><input type="color" value="${f.color || '#000000'}" data-p="color" style="width:46px;height:36px;padding:0;border:0"><select class="inp" data-p="font" style="padding:4px">${CERT_FONT_LIST.map(([k, t]) => `<option value="${k}" ${(f.font || 'Tajawal') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>`; };
   const draw = () => { const p = $('#ce-prev', el); const old = CERT.type; p.innerHTML = certCustomHTML(T, sample, null); fitCerts(el); certLoadBgs(p);
     $$('.cf', p).forEach(x => { x.classList.toggle('sel', x.dataset.f === sel); }); };
   draw(); ctl();
@@ -310,4 +324,34 @@ function certLayoutEditor(tp) {
   $('#ce-prev', el).addEventListener('pointermove', e => { if (!drag) return; const f = T.f[drag.k]; f.x = Math.max(-5, Math.min(100 - f.w + 5, drag.x0 + (e.clientX - drag.sx) / drag.r.width * 100)); f.y = Math.max(-2, Math.min(98, drag.y0 + (e.clientY - drag.sy) / drag.r.height * 100)); const n = $(`.cf[data-f="${drag.k}"]`, el); n.style.left = f.x + '%'; n.style.top = f.y + '%'; });
   $('#ce-prev', el).addEventListener('pointerup', () => { drag = null; });
   $('[data-save]', el).onclick = () => { const list = certCustomList().map(x => x.id === T.id ? T : x); saveSettings({ certCustom: list }); m.close(); toast('✔️ حُفظ النموذج'); render(); };
+}
+
+function renameCert(id, name) {
+  name = String(name || '').trim(); if (!name) return;
+  if (String(id).startsWith('u_')) saveSettings({ certCustom: certCustomList().map(x => x.id === id ? Object.assign({}, x, { name }) : x) });
+  else { const n = Object.assign({}, S.settings.certNames || {}); if (name === (certDef(id) || {}).name) delete n[id]; else n[id] = name; saveSettings({ certNames: n }); }
+  toast('✔️ تم تغيير اسم الشهادة');
+}
+/* ——— الإعدادات ← 🎓 الشهادات: الأسماء والخطوط والأحجام ——— */
+function certSettings(box) {
+  const draw = () => {
+    const st = certStyle(); const all = CERT_TYPES.concat(certCustomList());
+    box.innerHTML = `<div class="card"><h3>🎓 أسماء الشهادات</h3><p class="small muted">الاسم الذي يظهر في قائمة الشهادات. (عنوان الشهادة المطبوع يُعدّل من «✏️ تعديل نص الشهادة» في صفحة الشهادات)</p>
+      ${all.map(t => `<div class="row" style="gap:6px;margin-bottom:6px"><span style="font-size:22px;width:30px">${t.icon || '🖼️'}</span><input class="inp" data-cn="${t.id}" value="${esc(certName(t.id))}" style="flex:1">${(S.settings.certNames || {})[t.id] ? `<button class="btn sm ghost" data-cnr="${t.id}" title="الاسم الأصلي">↩️</button>` : ''}</div>`).join('')}</div>
+    <div class="card"><h3>🔤 الخطوط وأحجامها في الشهادات</h3><p class="small muted">تُطبّق على كل الشهادات (الجاهزة والمرفوعة). شاهد المعاينة بالأسفل.</p>
+      <div class="grid g2">${CERT_STYLE_PARTS.map(([k, t]) => `<div class="card" style="padding:10px;margin:0"><b>${t}</b>
+        <div class="row" style="gap:6px;margin-top:6px"><select class="inp" data-sf="${k}" style="flex:1">${CERT_FONT_LIST.map(([f, n]) => `<option value="${esc(f)}" ${st[k].font === f ? 'selected' : ''} style="font-family:${esc(f)}">${n}</option>`).join('')}</select>
+        <label class="small" style="white-space:nowrap">الحجم <input type="number" class="inp" data-ss="${k}" value="${st[k].size}" min="10" max="110" style="width:72px;padding:4px"></label></div>
+        <div style="font-family:${esc(st[k].font)};font-size:${Math.min(st[k].size, 44)}px;margin-top:6px;line-height:1.4;color:#0f5c55">${k === 'name' ? 'إبراهيم محمد' : k === 'title' ? 'شهادة تقدير' : 'تتقدم إدارة المجمع بالشكر'}</div></div>`).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="cs-def">↩️ الخطوط الافتراضية</button></div></div>
+    <div class="card"><h3>👁️ معاينة</h3><div class="cert-scale" id="cs-prev"></div></div>`;
+    const s0 = activeStudents()[0] || { name: 'إبراهيم محمد', id: '' }; const keep = CERT.type; if (String(CERT.type).startsWith('u_') && !certDef(CERT.type)) CERT.type = 'appr';
+    $('#cs-prev', box).innerHTML = certHTML(s0); fitCerts(box); certLoadBgs(box);
+  };
+  const setSt = (k, p, v) => { const cs = Object.assign({}, S.settings.certStyle || {}); cs[k] = Object.assign({}, cs[k] || {}, { [p]: v }); saveSettings({ certStyle: cs }); draw(); };
+  box.onchange = e => { const t = e.target; if (t.dataset.sf) setSt(t.dataset.sf, 'font', t.value); if (t.dataset.ss) setSt(t.dataset.ss, 'size', Math.max(10, Math.min(110, +t.value || 20)));
+    if (t.dataset.cn) { renameCert(t.dataset.cn, t.value); draw(); } };
+  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'cs-def') { saveSettings({ certStyle: null }); toast('↩️ أُعيدت الخطوط الافتراضية'); draw(); }
+    if (b.dataset.cnr) { const n = Object.assign({}, S.settings.certNames || {}); delete n[b.dataset.cnr]; saveSettings({ certNames: n }); draw(); } };
+  draw();
 }
