@@ -1,7 +1,7 @@
 // سريع كالبرق: ملفات البرنامج (المرقّمة بـ ?v=) تُقرأ من ذاكرة الجهاز فوراً دون انتظار الإنترنت.
 // الصفحة الرئيسية تُطلب من الشبكة أولاً (بمهلة قصيرة) حتى يصل أي تحديث يُرفع على GitHub،
 // ورقم الإصدار الجديد في index.html يجلب الملفات الجديدة تلقائياً. وبدون إنترنت يعمل من النسخة المخزنة.
-const CACHE = 'tahfeez-v44';
+const CACHE = 'tahfeez-v45';
 const SHELL = ['./', 'index.html', 'manifest.json?v=2', 'assets/icon-192.png?v=2', 'assets/logo-ibntaymiyah.jpg'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -46,4 +46,9 @@ self.addEventListener('fetch', e => {
   }
   // باقي الملفات (الصور والشعارات): من الذاكرة فوراً وتُحدَّث في الخلفية
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => { const net = fetch(req).then(r => put(req, r)).catch(() => hit); return hit || net; }));
+});
+// الضغط على إشعار الإيصالات يفتح صفحة الإيصالات في التطبيق
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const url = (e.notification.data && e.notification.data.url) || './#/fees/receipts';
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => { for (const c of cs) { if ('focus' in c) { c.navigate ? c.navigate(url).catch(() => {}) : 0; return c.focus(); } } return clients.openWindow(url); }));
 });

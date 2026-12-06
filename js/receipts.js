@@ -54,7 +54,7 @@ function receiptsInbox(box) {
   const list = all.filter(x => tab === 'pending' ? x.status === 'pending' : x.status === tab).slice(0, 200);
   const cur = S.settings.currency;
   box.innerHTML = `<div class="tabs p-tabs">${[['pending', '⏳ بانتظار المراجعة'], ['approved', '✅ المعتمدة'], ['rejected', '❌ المرفوضة']].map(([k, t]) => `<button data-rt="${k}" class="${tab === k ? 'on' : ''}">${t} (${all.filter(x => x.status === k).length})</button>`).join('')}</div>
-    <div class="row small" style="margin-bottom:8px;gap:10px;flex-wrap:wrap"><label class="row"><input type="checkbox" id="rc-on" ${S.settings.receiptOn !== false ? 'checked' : ''}> زر «رفع إيصال سداد» في صفحة ولي الأمر</label><label class="row"><input type="checkbox" id="rc-auto" ${S.settings.receiptAuto ? 'checked' : ''}> اعتماد تلقائي للإيصال إذا اجتاز كل الفحوص</label><button class="btn sm light" id="rc-bank">🏦 بيانات الحساب</button></div>
+    <div class="row small" style="margin-bottom:8px;gap:10px;flex-wrap:wrap"><label class="row"><input type="checkbox" id="rc-on" ${S.settings.receiptOn !== false ? 'checked' : ''}> زر «رفع إيصال سداد» في صفحة ولي الأمر</label><label class="row"><input type="checkbox" id="rc-auto" ${S.settings.receiptAuto ? 'checked' : ''}> اعتماد تلقائي للإيصال إذا اجتاز كل الفحوص</label><button class="btn sm light" id="rc-bank">🏦 بيانات الحساب</button><button class="btn sm light" id="rc-ntf">🔔 إعدادات التنبيه</button></div>
     <button class="btn block" id="rc-up" style="margin-bottom:10px">📤 رفع إيصال نيابة عن ولي أمر</button>
     ${list.length ? list.map(x => `<div class="card" style="padding:10px 12px"><div class="row" style="gap:10px;align-items:flex-start;flex-wrap:wrap">
       <button class="btn light" data-img="${x.id}" style="width:86px;height:86px;padding:0;font-size:30px" title="عرض الإيصال">🧾</button>
@@ -79,6 +79,7 @@ function receiptsInbox(box) {
     const nt = e.target.closest('[data-notify]'); if (nt) notifyReceipt(byId('receipts', nt.dataset.notify));
   };
   box.onchange = e => { if (e.target.id === 'rc-on') saveSettings({ receiptOn: e.target.checked }); if (e.target.id === 'rc-auto') saveSettings({ receiptAuto: e.target.checked }); };
+  const ntf = $('#rc-ntf', box); if (ntf) ntf.onclick = () => rcAlertSettings();
 }
 function approveReceipt(x) {
   const ids = [];

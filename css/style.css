@@ -434,3 +434,11 @@ select.in-g.g5{background:#e3f6ea}select.in-g.g4{background:#eaf4fb}select.in-g.
 @media print{.cert-scale{box-shadow:none}}
 
 .cert.no-deco .deco,.cert.no-ill .ill{display:none}.cert-top .lg-sp{width:120px}
+/* 🔔 شريط الإيصالات المنتظرة */
+#rc-alert{position:fixed;top:0;left:0;right:0;z-index:2400;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 16px;background:linear-gradient(90deg,#c62828,#e53935);color:#fff;box-shadow:0 3px 12px #0004;cursor:pointer;font-size:16px}
+#rc-alert .bell{font-size:22px;animation:bell 1.4s infinite;transform-origin:50% 10%}#rc-alert .small{opacity:.9}
+#rc-alert.on-page{position:sticky;background:#c62828}
+@keyframes bell{0%,50%,100%{transform:rotate(0)}10%,30%{transform:rotate(-18deg)}20%,40%{transform:rotate(18deg)}}
+body:has(#rc-alert:not(.on-page)) #app{padding-top:50px}
+@media print{#rc-alert{display:none!important}}
+body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}

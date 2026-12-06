@@ -465,6 +465,11 @@ function route_(r) {
     return { ok: true, map: out };
   }
 
+  if (a === 'pendingReceipts') { // فحص سريع لعدد الإيصالات المنتظرة (لإشعار الإدارة)
+    if (!perm_(me, 'receipts')) return { ok: true, count: 0 };
+    var pend = readAll_('receipts').filter(function (x) { return x.status === 'pending'; });
+    return { ok: true, count: pend.length, last: pend.reduce(function (m, x) { return Math.max(m, x.createdAt || 0); }, 0), names: pend.slice(-5).map(function (x) { return x.studentName + ' (' + (x.amount || '') + ')'; }) };
+  }
   if (a === 'sendWA') { // إرسال تلقائي عبر مزود واتساب (اختياري)
     var st4 = settings_();
     var inst = PropertiesService.getScriptProperties().getProperty('WA_INSTANCE') || st4.waInstance;
@@ -565,8 +570,20 @@ function parentReceipt_(a, r) {
       upsert_('payments', pays); rc.status = 'approved'; rc.approvedBy = 'تلقائي'; rc.approvedAt = Date.now(); rc.paymentIds = pays.map(function (p) { return p.id; });
     }
     upsert_('receipts', [rc]);
+    if (rc.status === 'pending') try { notifyAdminReceipt_(st, rc); } catch (e) {}
     return { ok: true, status: rc.status, warnings: W };
   } finally { lock.releaseLock(); }
+}
+/* إشعار واتساب للإدارة بإيصال جديد ينتظر الاعتماد (إن كان مزود الواتساب مُعداً) */
+function notifyAdminReceipt_(st, rc) {
+  if (st.receiptNotifyWA === false) return;
+  var to = digits_(st.receiptNotifyPhone || st.payWhats || ''); if (!to) return;
+  var inst = PropertiesService.getScriptProperties().getProperty('WA_INSTANCE') || st.waInstance;
+  var tk = PropertiesService.getScriptProperties().getProperty('WA_TOKEN') || st.waToken;
+  if (!inst || !tk) return;
+  if (/^05/.test(to)) to = '966' + to.slice(1);
+  var body = '🔔 إيصال سداد جديد بانتظار اعتمادك\nالطالب: ' + rc.studentName + '\nالمبلغ: ' + (rc.amount || '—') + ' ريال' + (rc.warnings && rc.warnings.length ? '\n⚠️ ' + rc.warnings.join(' — ') : '') + '\nللاعتماد افتح التطبيق: الرسوم ← الإيصالات';
+  UrlFetchApp.fetch('https://api.ultramsg.com/' + inst + '/messages/chat', { method: 'post', muteHttpExceptions: true, payload: { token: tk, to: to, body: body } });
 }
 /*CORE-END*/
 
