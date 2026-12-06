@@ -118,7 +118,7 @@ function certHTML(s) {
   if (String(id).startsWith('u_')) return certCustomHTML(certDef(id), s, st);
   const th = CERT_THEME[id] || CERT_THEME.appr;
   const free = T0.free && shw(sh, 'free') ? `<div class="cert-free">${certLines(T0.free, s, st)}</div>` : '';
-  return `<div class="cert cert-${id} ${shw(sh, 'deco') ? '' : 'no-deco'} ${shw(sh, 'ill') ? '' : 'no-ill'}" style=""--c1:${th.c1};--c2:${th.c2};--ct:${th.title};--cn:${th.name};${certStyleVars()}">
+  return `<div class="cert cert-${id} ${shw(sh, 'deco') ? '' : 'no-deco'} ${shw(sh, 'ill') ? '' : 'no-ill'}" style="--c1:${th.c1};--c2:${th.c2};--c2a:${th.c2}4d;--c2b:${th.c2}24;--c1a:${th.c1}73;--ct:${th.title};--cn:${th.name};${certStyleVars()}">
     <svg class="cert-bg" viewBox="0 0 1123 794" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${th.svg()}</svg>
     <div class="cert-in">
       <div class="cert-top">${shw(sh, 'logoR') ? `<img src="${logoR()}" alt="">` : '<span class="lg-sp"></span>'}<div class="cert-org">${shw(sh, 'bsm') ? '<div class="cert-bsm">بسم الله الرحمن الرحيم</div>' : ''}${shw(sh, 'org') ? `<b>${esc(S.settings.complexName || '')}</b><span>${esc(S.settings.programName || '')}</span>` : ''}</div>${shw(sh, 'logoL') ? `<img src="${logoL()}" alt="">` : '<span class="lg-sp"></span>'}</div>
@@ -239,8 +239,11 @@ async function certOutput(kind) {
     w.document.close(); return;
   }
   toast('⏳ جاري التجهيز…', 4000);
-  try { await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'); } catch (e) { return toast('تعذر تحميل أداة PDF — استخدم «طباعة» ثم «حفظ كـ PDF»'); }
-  const holder = document.createElement('div'); holder.style.cssText = 'position:fixed;left:-20000px;top:0;background:#fff'; holder.innerHTML = box.innerHTML; document.body.appendChild(holder);
+  try {
+    if (kind === 'pdf') await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
+    else if (typeof html2canvas !== 'function') await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+  } catch (e) { return toast('تعذر تحميل أداة التصدير — تحقق من الإنترنت، أو استخدم «طباعة» ثم «حفظ كـ PDF»'); }
+  const holder = document.createElement('div'); holder.style.cssText = 'position:fixed;left:0;top:0;z-index:-5;background:#fff;pointer-events:none'; holder.innerHTML = box.innerHTML; document.body.appendChild(holder);
   await document.fonts.ready; await new Promise(r => setTimeout(r, 500));
   try {
     if (kind === 'png' || kind === 'word') {
@@ -252,7 +255,7 @@ async function certOutput(kind) {
       await html2pdf().set({ margin: 0, filename: name + '.pdf', image: { type: 'jpeg', quality: .95 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'px', format: portrait ? [794, 1123] : [1123, 794], orientation: portrait ? 'portrait' : 'landscape', hotfixes: ['px_scaling'] }, pagebreak: { mode: ['css'], after: '.cert' } }).from(holder).save();
     }
     toast('✔️ تم');
-  } catch (e) { toast('تعذر الإنشاء — استخدم «طباعة» ثم «حفظ كـ PDF»'); }
+  } catch (e) { console.error(e); toast('تعذر الإنشاء (' + String(e && e.message || e).slice(0, 80) + ') — استخدم «طباعة» ثم «حفظ كـ PDF»', 6000); }
   holder.remove();
 }
 
