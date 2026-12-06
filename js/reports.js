@@ -2,7 +2,7 @@
 const REPORTS = [
   ['student', '👦 تقرير طالب شامل'], ['exam', '📝 تقرير درجات اختبار (لكل طالب)'], ['examclass', '📋 كشف درجات الاختبار للفصل'], ['week', '🗓️ جدول الأسبوع (كشف المتابعة)'], ['class', '🏫 التقرير الإجمالي للفصل والترتيب'],
   ['all', '🧭 لوحة المشرف (كل الفصول والمعلمين)'], ['att', '📅 تقرير الحضور والغياب'], ['noor', '🔤 تقرير النورانية'], ['zad', '🌸 تقرير زاد الطفل'],
-  ['cur', '📚 تقرير المناهج (الحروف والأرقام…)'], ['errors', '✏️ تقرير الأخطاء والتصويب'], ['fees', '💰 تقرير الرسوم'], ['students', '👥 كشف بيانات الطلاب']
+  ['cur', '📚 تقرير المناهج (الحروف والأرقام…)'], ['errors', '✏️ تقرير الأخطاء والتصويب'], ['fees', '💰 تقرير الرسوم'], ['students', '👥 كشف بيانات الطلاب'], ['internal', '🔍 تقرير المتابعة الداخلية']
 ];
 let REP = { one: false, sort: 'cls', sf: ['name', 'idNumber', 'nationality', 'birthDate', 'age', 'guardianName', 'guardianPhone'], type: 'student', period: 'month', ref: '', from: '', to: '', cls: '', stu: '', blank: false, allStu: false, subs: { quran: 1, noor: 1, zad: 1, att: 1, notes: 1, fees: 1 } };
 
@@ -20,7 +20,7 @@ function viewReports(v, sub, arg) {
   const studs = ALLC ? sortStuds(classes.flatMap(c => studentsOfClass(c.id))) : repStuds(REP.cls);
   if ((REP.type === 'student' || REP.type === 'exam') && !studs.some(s => s.id === REP.stu)) REP.stu = (studs[0] || {}).id || '';
   const needCls = !['all', 'fees'].includes(REP.type) || REP.type === 'fees';
-  v.innerHTML = `<div class="page-head"><h2>📊 التقارير</h2><span class="sp"></span><button class="btn" id="rprint">🖨️ طباعة / PDF</button><button class="btn light" id="rxls">📤 تصدير (Excel · Word · PDF)</button>${!['fees', 'exam', 'examclass', 'all'].includes(REP.type) ? '<button class="btn light" id="rrecs" title="حذف أيام أو بنود من السجلات">🗂️ إدارة السجلات</button>' : ''}${((REP.type === 'student' && REP.stu) || ((REP.type === 'exam' || REP.type === 'examclass') && REP.exam)) ? `<button class="btn wa" id="rwa">💬 ${REP.allStu || REP.type === 'examclass' ? 'إرسال لأولياء الأمور' : 'إرسال لولي الأمر'}</button>` : ''}</div>
+  v.innerHTML = `<div class="page-head"><h2>📊 التقارير</h2><span class="sp"></span><button class="btn" id="rprint">🖨️ طباعة / PDF</button><button class="btn light" id="rxls">📤 تصدير (Excel · Word · PDF)</button>${!['fees', 'exam', 'examclass', 'all', 'internal', 'students'].includes(REP.type) ? '<button class="btn light" id="rrecs" title="حذف أيام أو بنود من السجلات">🗂️ إدارة السجلات</button>' : ''}${((REP.type === 'student' && REP.stu) || ((REP.type === 'exam' || REP.type === 'examclass') && REP.exam)) ? `<button class="btn wa" id="rwa">💬 ${REP.allStu || REP.type === 'examclass' ? 'إرسال لأولياء الأمور' : 'إرسال لولي الأمر'}</button>` : ''}</div>
     <div class="card rep-controls no-print" style="padding:12px">
       <div class="grid g3">
         <div class="field"><label>نوع التقرير</label><select class="inp" id="rt">${types.filter(t => t[0] !== 'cur').map(([k, t]) => `<option value="${k}" ${REP.type === k ? 'selected' : ''}>${t}</option>`).join('')}<optgroup label="📚 المناهج">${curricula().filter(c => subjectsOf(REP.cls ? [REP.cls] : null).includes(c.id)).map(c => `<option value="cur:${c.id}" ${REP.type === 'cur' && REP.cur === c.id ? 'selected' : ''}>${c.icon} تقرير ${esc(c.name)}</option>`).join('')}</optgroup></select></div>
@@ -71,6 +71,7 @@ function viewReports(v, sub, arg) {
     zad: () => per(c => zadReport(c, from, to, periodLbl), 'zad'),
     cur: () => per(c => curReport(c, REP.cur || (curricula()[0] || {}).id, from, to, periodLbl), REP.cur || (curricula()[0] || {}).id),
     errors: () => per(c => errorsReport(c, from, to, periodLbl)),
+    internal: () => per(c => internalReport(c, from, to, periodLbl)),
     fees: () => `<div class="report">${feesReport(REP.cls)}</div>`,
     students: () => `<div class="report">${studentsDataReport(ALLC ? classes.map(c => c.id) : [REP.cls], REP.sf, ALLC && REP.one)}</div>`
   };

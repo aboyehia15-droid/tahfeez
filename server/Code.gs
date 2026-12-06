@@ -24,7 +24,8 @@ var TABLES = {
   results:  ['id', 'examId', 'studentId', 'classId', 'date', 'updatedAt', 'json'],
   settings: ['id', 'updatedAt', 'json'],
   outbox:   ['id', 'by', 'studentId', 'status', 'createdAt', 'updatedAt', 'json'], // رسائل المعلمين المحوّلة للإدارة لترسلها من واتسابها
-  receipts: ['id', 'studentId', 'status', 'amount', 'ref', 'createdAt', 'updatedAt', 'json'] // إيصالات السداد التي يرفعها أولياء الأمور
+  receipts: ['id', 'studentId', 'status', 'amount', 'ref', 'createdAt', 'updatedAt', 'json'], // إيصالات السداد التي يرفعها أولياء الأمور
+  internal: ['id', 'sid', 'studentId', 'classId', 'date', 'fid', 'updatedAt', 'json'] // المتابعة الداخلية: لا تُرسل لولي الأمر أبداً
 };
 var SECRET_FIELDS = ['passHash', 'loginKey'];
 
@@ -260,6 +261,7 @@ function route_(r) {
     if (me.role === 'teacher') { // المعلم يرى فصوله فقط
       var my = data.classes.filter(function (c) { return c.teacherId === me.id || (c.teacherIds || []).indexOf(me.id) >= 0; }).map(function (c) { return c.id; });
       data.students = data.students.filter(function (s) { return my.indexOf(s.classId) >= 0; });
+      data.internal = (data.internal || []).filter(function (x) { return my.indexOf(x.classId) >= 0 || x.fid === me.id || x.enteredBy === me.id; });
       data.records = data.records.filter(function (x) { return my.indexOf(x.classId) >= 0; });
       data.results = data.results.filter(function (x) { return my.indexOf(x.classId) >= 0; });
       data.exams = data.exams.filter(function (e) { return (e.classIds || []).some(function (c) { return my.indexOf(c) >= 0; }); });
@@ -274,8 +276,9 @@ function route_(r) {
 
   if (a === 'save') {
     if (!TABLES[r.table]) return { ok: false, error: 'جدول غير معروف' };
-    if (me.role === 'teacher' && ['records', 'students', 'results', 'exams', 'outbox', 'classes'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
+    if (me.role === 'teacher' && ['records', 'students', 'results', 'exams', 'outbox', 'classes', 'internal'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
     var rows = r.rows || [];
+    if (r.table === 'internal') rows.forEach(function (x) { x.enteredBy = me.id; });
     if (r.table === 'classes' && me.role === 'teacher') { // المعلم يغيّر مناهج فصله فقط، ولا يمس باقي بيانات الفصل
       var curCls = readAll_('classes');
       rows = rows.map(function (x) {
@@ -303,7 +306,7 @@ function route_(r) {
   }
 
   if (a === 'del') {
-    if (me.role === 'teacher' && ['records', 'results', 'exams', 'outbox'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
+    if (me.role === 'teacher' && ['records', 'results', 'exams', 'outbox', 'internal'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
     var sh = sheet_(r.table);
     var last = sh.getLastRow();
     if (last >= 2) {

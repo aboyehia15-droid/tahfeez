@@ -1,0 +1,151 @@
+/* ===================== 🔍 المتابعة الداخلية =====================
+   متابعة يجريها المشرف/المدير/المعلم على الطلاب في أي مادة.
+   — لا تظهر لولي الأمر ولا في صفحته، ولا تدخل في النقاط أو الترتيب أو النتائج.
+   — المعلم يرى ما يخص طلاب فصوله فقط. وتظهر في «التقارير» كنوع مستقل. */
+function intSubjects() {
+  const f = features();
+  return [['quran', '📖 القرآن الكريم'], ['noor', '🔤 القاعدة النورانية'], ['zad', '🌸 زاد الطفل']].filter(([k]) => f[k])
+    .concat(curricula().map(c => [c.id, c.icon + ' ' + c.name]))
+    .concat([['beh', '🌟 السلوك والانضباط'], ['read', '📚 القراءة والتلاوة'], ['general', '📋 عامة / أخرى']]);
+}
+const intSubName = k => (intSubjects().find(x => x[0] === k) || [k, k])[1];
+function intFollowers() {
+  const us = T('users').filter(u => u.active !== false && u.name).sort((a, b) => (a.role === 'teacher') - (b.role === 'teacher') || a.name.localeCompare(b.name, 'ar'));
+  if (S.me && !us.some(u => u.id === S.me.id)) us.unshift(S.me);
+  if (!us.some(u => u.role !== 'teacher')) us.unshift({ id: 'admin', name: 'إدارة المجمع', role: 'admin' });
+  return us;
+}
+const ROLE_AR = { admin: 'مدير', supervisor: 'مشرف', teacher: 'معلم' };
+/* ما يراه المستخدم: الإدارة كل شيء، والمعلم ما يخص طلاب فصوله أو ما سجّله هو */
+function intVisible() {
+  const all = T('internal'); if (!S.me || S.me.role !== 'teacher') return all;
+  const my = myClasses().map(c => c.id); return all.filter(x => my.includes(x.classId) || x.fid === S.me.id || x.enteredBy === S.me.id);
+}
+function intSessions(rows) {
+  const g = {}; rows.forEach(x => { (g[x.sid] = g[x.sid] || []).push(x); });
+  return Object.values(g).map(list => ({ sid: list[0].sid, date: list[0].date, fid: list[0].fid, fname: list[0].fname, frole: list[0].frole, subs: [...new Set(list.flatMap(x => Object.keys(x.subjects || {})))], topics: list[0].topics || {}, rows: list, classes: [...new Set(list.map(x => x.classId))] }))
+    .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.rows[0].updatedAt || 0) - (a.rows[0].updatedAt || 0));
+}
+const intAvg = rows => { const gs = rows.flatMap(x => Object.values(x.subjects || {}).map(s => +s.g).filter(Boolean)); return gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : 0; };
+const intCanEdit = ss => canAdmin() || (S.me && ss.rows.every(x => x.enteredBy === S.me.id || x.fid === S.me.id));
+
+let INT = { cls: '', fid: '', sub: '', from: '', to: '' };
+function viewInternal(v) {
+  const cls = myClasses();
+  const draw = () => {
+    let rows = intVisible().filter(x => (!INT.cls || x.classId === INT.cls) && (!INT.fid || x.fid === INT.fid) && (!INT.sub || (x.subjects || {})[INT.sub]) && (!INT.from || x.date >= INT.from) && (!INT.to || x.date <= INT.to));
+    const ss = intSessions(rows);
+    $('#intlist', v).innerHTML = ss.map(s => { const a = intAvg(s.rows); const notes = s.rows.filter(x => x.note).length;
+      return `<div class="card int-card" style="margin-bottom:10px;padding:12px"><div class="row" style="gap:8px;flex-wrap:wrap">
+        <b style="font-size:18px">📅 ${fmtDate(s.date)}</b><span class="chip">👤 ${esc(s.fname || '')}${s.frole ? ' (' + (ROLE_AR[s.frole] || '') + ')' : ''}</span>
+        ${s.subs.map(k => `<span class="chip gold">${esc(intSubName(k))}${s.topics[k] ? ' — ' + esc(s.topics[k]) : ''}</span>`).join('')}
+        <span class="chip gray">🏫 ${s.classes.map(id => esc((byId('classes', id) || {}).name || '—')).join('، ')}</span><span class="chip blue">👦 ${s.rows.length} طالب</span>${a ? `<span class="chip">المتوسط: ${gradeLabel(Math.round(a))}</span>` : ''}${notes ? `<span class="chip">📝 ${notes} ملاحظة</span>` : ''}
+        <span class="sp"></span><button class="btn sm light" data-iv="${s.sid}">👁️ عرض</button>${intCanEdit(s) ? `<button class="btn sm light" data-ie="${s.sid}">✏️ تعديل</button><button class="btn sm ghost" data-id="${s.sid}" style="color:var(--red)">🗑️</button>` : ''}</div></div>`; }).join('') || `<div class="card empty">لا توجد متابعات داخلية${INT.cls || INT.fid || INT.sub || INT.from ? ' بهذا التصفية' : ' بعد — اضغط «➕ متابعة داخلية جديدة»'}</div>`;
+    $('#intcount', v).textContent = ss.length + ' متابعة · ' + rows.length + ' تقييم طالب';
+  };
+  v.innerHTML = `<div class="page-head"><h2>🔍 المتابعة الداخلية</h2><span class="sp"></span><button class="btn gold" id="intnew">➕ متابعة داخلية جديدة</button><a class="btn light" href="#/reports" id="intrep">📊 التقرير</a></div>
+    <div class="card small" style="background:#fdf8ea;border:1px solid #f0dfa8">🔒 متابعة داخلية للإدارة والمعلمين فقط: <b>لا تظهر لولي الأمر ولا في صفحة الطالب، ولا تؤثر على النقاط أو الترتيب أو النتائج.</b> ${S.me && S.me.role === 'teacher' ? 'ترى هنا ما يخص طلاب فصولك.' : ''}</div>
+    <div class="card"><div class="grid g4">
+      <div class="field"><label>الفصل</label><select class="inp" id="if-c"><option value="">كل الفصول</option>${cls.map(c => `<option value="${c.id}" ${INT.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>المتابِع</label><select class="inp" id="if-f"><option value="">الكل</option>${[...new Map(intVisible().map(x => [x.fid, x.fname])).entries()].map(([id, n]) => `<option value="${id}" ${INT.fid === id ? 'selected' : ''}>${esc(n || '')}</option>`).join('')}</select></div>
+      <div class="field"><label>المادة</label><select class="inp" id="if-s"><option value="">كل المواد</option>${intSubjects().map(([k, t]) => `<option value="${k}" ${INT.sub === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="field"><label>من تاريخ / إلى تاريخ</label><div class="row" style="gap:4px"><input type="date" class="inp" id="if-from" value="${INT.from}"><input type="date" class="inp" id="if-to" value="${INT.to}"></div></div>
+    </div><div class="small muted" id="intcount"></div></div><div id="intlist"></div>`;
+  [['#if-c', 'cls'], ['#if-f', 'fid'], ['#if-s', 'sub'], ['#if-from', 'from'], ['#if-to', 'to']].forEach(([s, k]) => $(s, v).onchange = e => { INT[k] = e.target.value; draw(); });
+  $('#intnew', v).onclick = () => internalForm(null, draw);
+  $('#intrep', v).onclick = () => { REP.type = 'internal'; REP.cls = INT.cls || '*'; };
+  $('#intlist', v).onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return; const ss = intSessions(intVisible());
+    const s = ss.find(x => x.sid === (b.dataset.iv || b.dataset.ie || b.dataset.id)); if (!s) return;
+    if (b.dataset.iv) intShow(s);
+    if (b.dataset.ie) internalForm(s, draw);
+    if (b.dataset.id && await confirmBox(`حذف متابعة ${fmtDate(s.date, false)} (${s.rows.length} طالب)؟`, '🗑️ حذف')) { s.rows.forEach(x => remove('internal', x.id)); toast('🗑️ حُذفت'); draw(); }
+  };
+  draw();
+}
+function intSessionHTML(s) {
+  return `<div class="rep-meta"><span>التاريخ: <b>${fmtDate(s.date)}</b></span><span>المتابِع: <b>${esc(s.fname || '')}</b></span><span>المواد: <b>${s.subs.map(intSubName).join('، ')}</b></span></div>
+  <table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th>${s.subs.map(k => `<th>${esc(intSubName(k))}${s.topics[k] ? `<div class="small" style="font-weight:400">${esc(s.topics[k])}</div>` : ''}</th>`).join('')}<th>ملاحظات المتابِع</th></tr>
+  ${s.rows.map(x => ({ x, st: byId('students', x.studentId) })).filter(o => o.st).sort((a, b) => a.st.name.localeCompare(b.st.name, 'ar')).map((o, i) => `<tr><td>${i + 1}</td><td class="r"><b>${esc(o.st.name)}</b></td><td>${esc((byId('classes', o.x.classId) || {}).name || '')}</td>${s.subs.map(k => { const g = ((o.x.subjects || {})[k] || {}).g; return `<td>${g ? `<span class="chip g${g}">${gradeLabel(g)}</span>` : '—'}</td>`; }).join('')}<td class="r small">${esc(o.x.note || '')}</td></tr>`).join('')}</table>`;
+}
+function intShow(s) {
+  const m = modal({ title: '🔍 متابعة داخلية — ' + fmtDate(s.date, false), body: `<div class="report" id="intsh">${repHeader('متابعة داخلية', '🔒 للاستخدام الداخلي')}${intSessionHTML(s)}</div>`, foot: '<button class="btn" data-p>🖨️ طباعة</button><button class="btn light" data-x>📤 تصدير</button>', wide: true });
+  $('[data-p]', m.el).onclick = () => printEl($('#intsh', m.el), true);
+  $('[data-x]', m.el).onclick = () => exportMenu(() => $('#intsh', m.el), 'متابعة داخلية ' + s.date);
+}
+
+/* ——— نموذج المتابعة: المتابِع، المواد، الفصل أو كل الطلاب، ثم تقييم وملاحظة لكل طالب ——— */
+function internalForm(edit, after) {
+  const cls = myClasses(); const fol = intFollowers();
+  const st = { date: edit ? edit.date : todayISO(), fid: edit ? edit.fid : (S.me || {}).id, cls: edit ? (edit.classes.length === 1 ? edit.classes[0] : '*') : (cls.length === 1 ? cls[0].id : ''), subs: edit ? edit.subs.slice() : [], topics: edit ? Object.assign({}, edit.topics) : {}, data: {} };
+  if (edit) edit.rows.forEach(x => st.data[x.studentId] = { on: true, subjects: JSON.parse(JSON.stringify(x.subjects || {})), note: x.note || '', id: x.id });
+  const m = modal({ title: edit ? '✏️ تعديل متابعة داخلية' : '➕ متابعة داخلية جديدة', wide: true, body: `
+    <div class="grid g3">
+      <div class="field"><label>التاريخ</label><input type="date" class="inp" id="in-d" value="${st.date}"></div>
+      <div class="field"><label>المتابِع (المعلم أو المستخدم)</label><select class="inp" id="in-f">${fol.map(u => `<option value="${u.id}" ${st.fid === u.id ? 'selected' : ''}>${esc(u.name)}${ROLE_AR[u.role] ? ' — ' + ROLE_AR[u.role] : ''}</option>`).join('')}</select></div>
+      <div class="field"><label>الطلاب</label><select class="inp" id="in-c"><option value="">— اختر الفصل —</option><option value="*" ${st.cls === '*' ? 'selected' : ''}>🏫 جميع الطلاب (${cls.length} فصل)</option>${cls.map(c => `<option value="${c.id}" ${st.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    </div>
+    <div class="field"><label>المواد التي تتم متابعتها <span class="small muted">(اختر مادة أو أكثر)</span></label><div class="row" id="in-s" style="flex-wrap:wrap;gap:6px">${intSubjects().map(([k, t]) => `<label class="chip" style="padding:6px 10px;cursor:pointer"><input type="checkbox" value="${k}" ${st.subs.includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</div></div>
+    <div id="in-top"></div><div id="in-body"></div>`, foot: '<button class="btn" data-save>💾 حفظ المتابعة</button><span class="small muted" id="in-cnt"></span>' });
+  const el = m.el;
+  const studs = () => st.cls === '*' ? sortStuds(cls.flatMap(c => studentsOfClass(c.id))) : st.cls ? studentsOfClass(st.cls) : [];
+  const drawTop = () => { $('#in-top', el).innerHTML = st.subs.length ? `<div class="grid g3">${st.subs.map(k => `<div class="field"><label>ما تمت متابعته في «${esc(intSubName(k))}» <span class="small muted">(اختياري)</span></label><input class="inp" data-top="${k}" value="${esc(st.topics[k] || '')}" placeholder="مثال: سورة الملك / الدرس الخامس"></div>`).join('')}</div>` : ''; };
+  const opt = (k, sid) => { const g = ((st.data[sid] || {}).subjects || {})[k] ? st.data[sid].subjects[k].g : ''; return `<select class="inp in-g g${g}" data-s="${sid}" data-k="${k}" style="padding:4px;min-width:96px"><option value="">—</option>${[5, 4, 3, 2, 1].map(x => `<option value="${x}" ${g == x ? 'selected' : ''}>${gradeLabel(x)}</option>`).join('')}</select>`; };
+  const drawBody = () => {
+    const L = studs();
+    if (!st.cls) { $('#in-body', el).innerHTML = '<div class="card empty">اختر الفصل أو «جميع الطلاب»</div>'; return cnt(); }
+    if (!st.subs.length) { $('#in-body', el).innerHTML = '<div class="card empty">اختر مادة واحدة على الأقل</div>'; return cnt(); }
+    $('#in-body', el).innerHTML = `<div class="row small" style="margin:6px 0;gap:6px;flex-wrap:wrap"><b>تعبئة سريعة للجميع:</b>${st.subs.map(k => `<select class="inp" data-all="${k}" style="width:auto;padding:4px"><option value="">${esc(intSubName(k))}…</option>${[5, 4, 3, 2, 1].map(x => `<option value="${x}">${gradeLabel(x)}</option>`).join('')}</select>`).join('')}<span class="sp"></span><label><input type="checkbox" id="in-alln" checked> تحديد الكل</label></div>
+      <div style="overflow-x:auto"><table class="tbl int-tbl"><tr><th>✔</th><th>الطالب</th>${st.cls === '*' ? '<th>الفصل</th>' : ''}${st.subs.map(k => `<th>${esc(intSubName(k))}</th>`).join('')}<th style="min-width:200px">ملاحظة المتابِع</th></tr>
+      ${L.map(s => { const d = st.data[s.id] || {}; const on = d.on !== false && (edit ? !!d.on : true); return `<tr class="${on ? '' : 'off'}" data-row="${s.id}"><td><input type="checkbox" class="in-on" data-s="${s.id}" ${on ? 'checked' : ''}></td><td class="r"><b>${esc(s.name)}</b></td>${st.cls === '*' ? `<td>${esc((classOf(s) || {}).name || '')}</td>` : ''}${st.subs.map(k => `<td>${opt(k, s.id)}</td>`).join('')}<td><input class="inp in-n" data-s="${s.id}" value="${esc(d.note || '')}" placeholder="ملاحظة…"></td></tr>`; }).join('') || `<tr><td colspan="9">لا يوجد طلاب</td></tr>`}</table></div>`;
+    L.forEach(s => { if (!st.data[s.id]) st.data[s.id] = { on: !edit, subjects: {}, note: '' }; });
+    cnt();
+  };
+  const cnt = () => { const n = studs().filter(s => (st.data[s.id] || {}).on).length; $('#in-cnt', el).textContent = n ? ` ${n} طالب مشمول` : ''; };
+  drawTop(); drawBody();
+  $('#in-d', el).onchange = e => st.date = e.target.value;
+  $('#in-f', el).onchange = e => st.fid = e.target.value;
+  $('#in-c', el).onchange = e => { st.cls = e.target.value; drawBody(); };
+  $('#in-s', el).onchange = () => { st.subs = $$('#in-s input:checked', el).map(x => x.value); drawTop(); drawBody(); };
+  el.addEventListener('input', e => { const t = e.target;
+    if (t.dataset.top) st.topics[t.dataset.top] = t.value;
+    if (t.classList.contains('in-n')) { const d = st.data[t.dataset.s]; d.note = t.value; if (t.value && !d.on) { d.on = true; t.closest('tr').classList.remove('off'); $('.in-on', t.closest('tr')).checked = true; cnt(); } } });
+  el.addEventListener('change', e => { const t = e.target;
+    if (t.classList.contains('in-g')) { const d = st.data[t.dataset.s]; if (t.value) { d.subjects[t.dataset.k] = { g: +t.value }; d.on = true; t.closest('tr').classList.remove('off'); $('.in-on', t.closest('tr')).checked = true; } else delete d.subjects[t.dataset.k]; t.className = 'inp in-g g' + t.value; cnt(); }
+    if (t.classList.contains('in-on')) { st.data[t.dataset.s].on = t.checked; t.closest('tr').classList.toggle('off', !t.checked); cnt(); }
+    if (t.id === 'in-alln') { studs().forEach(s => st.data[s.id].on = t.checked); drawBody(); $('#in-alln', el).checked = t.checked; }
+    if (t.dataset.all) { const k = t.dataset.all; if (!t.value) return; studs().forEach(s => { const d = st.data[s.id]; if (d.on) d.subjects[k] = { g: +t.value }; }); const v0 = t.value; drawBody(); $(`[data-all="${k}"]`, el).value = v0; }
+  });
+  $('[data-save]', el).onclick = () => {
+    if (!st.cls) return toast('اختر الفصل أو جميع الطلاب'); if (!st.subs.length) return toast('اختر المادة');
+    const L = studs().filter(s => (st.data[s.id] || {}).on); if (!L.length) return toast('لم تحدد أي طالب');
+    const f = fol.find(u => u.id === st.fid) || S.me || {}; const sid = edit ? edit.sid : 'is_' + uid(); let n = 0;
+    const keep = new Set();
+    L.forEach(s => { const d = st.data[s.id]; const subjects = {}; st.subs.forEach(k => { if (d.subjects[k]) subjects[k] = d.subjects[k]; });
+      if (!Object.keys(subjects).length && !d.note.trim()) return;
+      const row = { id: d.id || 'in_' + uid(), sid, date: st.date, fid: f.id || '', fname: f.name || '', frole: f.role || '', classId: s.classId, studentId: s.id, subjects, topics: st.topics, note: d.note.trim(), enteredBy: (S.me || {}).id || '' };
+      save('internal', row, true); keep.add(row.id); n++; });
+    if (!n) return toast('قيّم طالباً واحداً على الأقل أو اكتب ملاحظة');
+    if (edit) edit.rows.forEach(x => { if (!keep.has(x.id)) remove('internal', x.id); });
+    m.close(); toast('✔️ حُفظت المتابعة الداخلية (' + n + ' طالب)'); if (after) after();
+  };
+}
+
+/* ——— 📊 تقرير المتابعة الداخلية (يُستدعى من التقارير) ——— */
+function internalReport(cid, from, to, lbl) {
+  const c = repClass(cid); if (!c) return '';
+  const st = repStuds(cid); const ids = new Set(st.map(s => s.id));
+  const rows = intVisible().filter(x => ids.has(x.studentId) && x.date >= from && x.date <= to);
+  const subs = [...new Set(rows.flatMap(x => Object.keys(x.subjects || {})))];
+  let h = repHeader('تقرير المتابعة الداخلية', esc(c.name) + ' — ' + lbl);
+  h += `<div class="rep-meta"><span>🔒 <b>للاستخدام الداخلي — لا يُرسل لولي الأمر</b></span><span>عدد المتابعات: <b>${new Set(rows.map(x => x.sid)).size}</b></span><span>الطلاب المتابَعون: <b>${new Set(rows.map(x => x.studentId)).size}</b> من ${st.length}</span></div>`;
+  if (!rows.length) return h + '<div class="empty">لا توجد متابعات داخلية في هذه الفترة</div>';
+  h += `<div class="rep-sec">📋 ملخص الطلاب</div><table class="tbl"><tr><th>م</th><th>الطالب</th>${xTh(cid)}<th>مرات المتابعة</th>${subs.map(k => `<th>${esc(intSubName(k))}</th>`).join('')}<th>المتوسط</th></tr>
+  ${st.map((s, i) => { const my = rows.filter(x => x.studentId === s.id); const av = intAvg(my);
+    return `<tr><td>${i + 1}</td><td class="r"><b>${esc(s.name)}</b></td>${xTd(cid, s)}<td>${my.length || '—'}</td>${subs.map(k => { const gs = my.map(x => ((x.subjects || {})[k] || {}).g).filter(Boolean); const a = gs.length ? gs.reduce((p, q) => p + q, 0) / gs.length : 0; return `<td>${a ? gradeLabel(Math.round(a)) + (gs.length > 1 ? ` <small class="muted">(${gs.length})</small>` : '') : '—'}</td>`; }).join('')}<td>${av ? `<b>${gradeLabel(Math.round(av))}</b>` : '—'}</td></tr>`; }).join('')}</table>`;
+  const ord = new Map(st.map((s, i) => [s.id, i]));
+  h += `<div class="rep-sec">📝 تفاصيل المتابعات وملاحظات المتابِعين</div><table class="tbl"><tr><th>التاريخ</th><th>الطالب</th>${xTh(cid)}<th>المادة والتقدير</th><th>الملاحظة</th><th>المتابِع</th></tr>
+  ${rows.slice().sort((a, b) => (ord.get(a.studentId) - ord.get(b.studentId)) || (a.date < b.date ? -1 : 1)).map(x => { const s = byId('students', x.studentId);
+    return `<tr><td>${fmtDate(x.date, false)}</td><td class="r">${esc(s.name)}</td>${xTd(cid, s)}<td class="r small">${Object.entries(x.subjects || {}).map(([k, v]) => `${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: <b>${gradeLabel(v.g)}</b>`).join('<br>') || '—'}</td><td class="r small">${esc(x.note || '')}</td><td class="small">${esc(x.fname || '')}</td></tr>`; }).join('')}</table>`;
+  return h + '<div class="rep-foot"><span>المشرف: ..................</span><span>مدير المجمع: ..................</span></div>';
+}

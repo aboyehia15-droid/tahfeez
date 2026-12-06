@@ -1,5 +1,5 @@
 /* ===================== التشغيل والتنقل ===================== */
-const ROUTES = { home: viewHome, daily: viewDaily, students: viewStudents, register: viewRegister, classes: viewClasses, reports: viewReports, exams: viewExams, leaders: viewLeaders, fees: viewFees, settings: viewSettings, outbox: viewOutbox };
+const ROUTES = { home: viewHome, daily: viewDaily, students: viewStudents, register: viewRegister, classes: viewClasses, reports: viewReports, exams: viewExams, leaders: viewLeaders, fees: viewFees, settings: viewSettings, outbox: viewOutbox, internal: viewInternal };
 const URLQ = new URLSearchParams(location.search);
 
 function render() {

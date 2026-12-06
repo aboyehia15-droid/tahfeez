@@ -9,6 +9,7 @@ function NAV() {
     canAdmin() && { k: 'classes', t: 'الفصول والمعلمون', ic: '🏫' },
     { k: 'exams', t: 'الاختبارات', ic: '📝' },
     { k: 'reports', t: 'التقارير', ic: '📊' },
+    { k: 'internal', t: 'المتابعة الداخلية', ic: '🔍' },
     canAdmin() && (S.settings.waMode === 'center' || T('outbox').length) && { k: 'outbox', t: 'صندوق رسائل الواتساب', ic: '📮', badge: T('outbox').filter(x => x.status !== 'sent').length || '' },
     f.leaders && { k: 'leaders', t: 'الأوائل والترتيب', ic: '🏆' },
     canAdmin() && f.fees && { k: 'fees', t: 'الرسوم', ic: '💰', badge: T('receipts').filter(x => x.status === 'pending').length || '' },

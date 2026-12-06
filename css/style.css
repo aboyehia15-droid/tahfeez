@@ -390,3 +390,7 @@ img.rcp-th.rcp-miss{object-fit:none;background:#fdf3d6}
 #vfab{position:fixed;left:16px;bottom:84px;z-index:2500;width:56px;height:56px;border-radius:50%;border:0;background:linear-gradient(135deg,#0f5c55,#167a70);color:#fff;font-size:26px;box-shadow:0 4px 14px #0004;cursor:pointer;touch-action:none}
 #vbubble{position:fixed;left:50%;transform:translateX(-50%);bottom:150px;z-index:4000;background:#1f2a2a;color:#fff;padding:10px 16px;border-radius:14px;font-size:16px;max-width:90vw;text-align:center;box-shadow:0 4px 16px #0005}
 @media print{#vfab,#vbubble,.dict-mic{display:none!important}}
+/* 🔍 المتابعة الداخلية */
+.int-tbl tr.off td{opacity:.45}.int-tbl td{vertical-align:middle}
+select.in-g.g5{background:#e3f6ea}select.in-g.g4{background:#eaf4fb}select.in-g.g3{background:#fdf6e1}select.in-g.g2{background:#fdeee2}select.in-g.g1{background:#fde4e6}
+.chip.g5{background:#e3f6ea;color:#1d7a46}.chip.g4{background:#eaf4fb;color:#22609a}.chip.g3{background:#fdf6e1;color:#8a6a10}.chip.g2{background:#fdeee2;color:#9a5420}.chip.g1{background:#fde4e6;color:#a52532}
