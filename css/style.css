@@ -448,3 +448,7 @@ body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
 .exp-rows{max-height:220px;overflow:auto;columns:2;column-gap:14px;font-size:14px;background:#fff;border:1px solid #e3ebe9;border-radius:8px;padding:6px 8px}.exp-rows label{display:block;break-inside:avoid;padding:2px 0}
 @media(max-width:600px){.exp-rows{columns:1}}
 .xo{display:none!important}
+/* 📚 اختيار المادة في نافذة المتابعة */
+.subj-bar{position:sticky;top:-1px;z-index:5;background:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin:6px 0;border:1px solid #d6e5e1;border-radius:12px;box-shadow:0 2px 8px #0001}
+.subj-bar label{font-weight:800;color:var(--teal,#0f5c55)}.subj-bar select{flex:1;min-width:200px;font-weight:700}
+.subj-chips{display:flex;gap:4px;flex-wrap:wrap}.subj-chips .chip{border:1px solid #d6e5e1;cursor:pointer;font-size:18px;padding:3px 9px;background:#f6faf9}.subj-chips .chip.on{background:var(--teal,#0f5c55);color:#fff;border-color:var(--teal,#0f5c55)}

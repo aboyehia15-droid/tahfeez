@@ -107,11 +107,13 @@ function recordEditor(s, date, opt) {
   const sec = (id, title, inner, mic) => `<div class="sec" id="sec-${id}"><div class="sec-h">${title}<span class="sp"></span>${RECSUBS.includes(id) ? recButtons(id) : ''}${mic && f.voice && speechSupported() ? `<button type="button" class="mic" data-mic="${id}" title="إدخال صوتي">🎤</button>` : ''}</div>${inner}${RECSUBS.includes(id) ? `<div class="sub-errbox" data-eb="${id}"></div>` : ''}${RECSUBS.includes(id) ? `<div data-mlist="${id}">${mediaListHTML(r.media, true, id)}</div>` : ''}</div>`;
   body.innerHTML = `
     <div class="sec"><div class="sec-h">الحضور<span class="sp"></span>${f.voice && speechSupported() ? `<button type="button" class="btn sm gold" data-mic="all" title="قل متابعة الطالب كاملة: الحضور والحفظ والمراجعة وكل المواد والتقدير والملاحظة">🎤 إدخال صوتي لكل المواد</button>` : ''}</div><div class="voice-text" id="vline" hidden></div><div class="att" id="eatt" style="flex-wrap:wrap">${Object.entries(ATT).map(([k, [t, cl]]) => `<button class="${cl} ${r.att === k ? 'on' : ''}" data-att="${k}" style="padding:8px 16px;font-size:16px">${t}</button>`).join('')}</div></div>
+    ${subjBarHTML(subj, c)}
     <div id="eb"></div>`;
   const eb = $('#eb', body);
+  bindSubjBar(body, eb, subj, c);
   const drawBody = () => {
     syncCurErrs();
-    if (r.att === 'a' || r.att === 'e') { eb.innerHTML = `<div class="sec">${r.att === 'a' ? '❌ الطالب غائب' : 'ℹ️ الطالب مستأذن'} — <span class="muted">لا يُسجَّل له حفظ أو مراجعة.</span><div class="field" style="margin-top:8px"><label>ملاحظة (اختياري)</label><textarea class="inp" id="enote">${esc(r.note || '')}</textarea></div></div>`; $('#enote', eb).oninput = e => r.note = e.target.value; return; }
+    if (r.att === 'a' || r.att === 'e') { eb.innerHTML = `<div class="sec" id="sec-absent">${r.att === 'a' ? '❌ الطالب غائب' : 'ℹ️ الطالب مستأذن'} — <span class="muted">لا يُسجَّل له حفظ أو مراجعة.</span><div class="field" style="margin-top:8px"><label>ملاحظة (اختياري)</label><textarea class="inp" id="enote">${esc(r.note || '')}</textarea></div></div>`; $('#enote', eb).oninput = e => r.note = e.target.value; return; }
     let h = '';
     if (subj.includes('quran')) {
       const lh = lastRec(s.id, date, 'hifz'), lr = lastRec(s.id, date, 'review'), lf = lastRec(s.id, date, 'far');
@@ -136,7 +138,7 @@ function recordEditor(s, date, opt) {
       h += sec('zadRev', '🔁 مراجعة زاد الطفل', `<div class="small muted" style="margin-bottom:6px">اختر ما راجعه الطالب من الآداب والأذكار والأحاديث…</div><div data-mrev="zad"></div><div style="margin-top:8px">${gradeButtons(r.zadRev.grade, 'zadRev')}</div>`, true);
     }
     window.DAILY_MEDIA = r.media; window.DAILY_REV = r.curRev; subj.filter(isCur).forEach(cid => { h += curEditorHTML(cid, r.cur[cid], s.id, date); });
-    h += `<div class="sec"><div class="sec-h">🎙️ تسجيل عام<span class="sp"></span>${recButtons('')}</div><div id="emedia">${mediaListHTML(r.media, true, '') || '<div class="small muted">لكل مادة زرّا 🎙️ و🎥 في رأسها لتسجيل تسميعها، وهنا تسجيل عام لليوم. اختر «إرسال لولي الأمر» ليظهر في صفحة ابنه تحت المادة.</div>'}</div></div>`;
+    h += `<div class="sec" id="sec-media"><div class="sec-h">🎙️ تسجيل عام<span class="sp"></span>${recButtons('')}</div><div id="emedia">${mediaListHTML(r.media, true, '') || '<div class="small muted">لكل مادة زرّا 🎙️ و🎥 في رأسها لتسجيل تسميعها، وهنا تسجيل عام لليوم. اختر «إرسال لولي الأمر» ليظهر في صفحة ابنه تحت المادة.</div>'}</div></div>`;
     h += sec('note', '📝 ملاحظات المعلم', `${f.behavior ? `<div class="row" style="margin-bottom:8px"><span>السلوك والانضباط:</span><span id="beh">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-b="${n}" style="border:0;background:none;font-size:30px;cursor:pointer;color:${(r.behavior || 0) >= n ? '#e2b93b' : '#ddd'}">★</button>`).join('')}</span></div>` : ''}<textarea class="inp" id="enote" placeholder="ملاحظة تظهر لولي الأمر في صفحة الطالب">${esc(r.note || '')}</textarea>
       <div class="row small" style="margin-top:6px">${['أحسنت، ممتاز 👏', 'يحتاج مراجعة في البيت', 'تحسن ملحوظ', 'يحتاج تركيزاً أكثر', 'نرجو الحرص على الحضور مبكراً'].map(t => `<button type="button" class="chip" data-qn="${t}" style="border:0;cursor:pointer">${t}</button>`).join('')}</div>`, true);
     eb.innerHTML = h;
@@ -381,4 +383,36 @@ function noorExtrasHTML(n) {
     <select class="inp" data-nxl="${i}"><option value="">— اختر الدرس —</option>${NOORANIA.map((l, j) => `<option value="${j + 1}" ${e.lesson == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(l.title.replace(/^الدرس\s*\S+\s*-?\s*/, ''))}</option>`).join('')}</select>
     ${L ? `<div class="row" style="margin-top:6px"><span class="small">من</span><select class="inp" data-nxf="${i}" style="width:auto;font-family:var(--quran)">${L.items.map((it, j) => `<option value="${j + 1}" ${e.from == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(it)}</option>`).join('')}</select><span class="small">إلى</span><select class="inp" data-nxt="${i}" style="width:auto;font-family:var(--quran)">${L.items.map((it, j) => `<option value="${j + 1}" ${e.to == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(it)}</option>`).join('')}</select></div>` : ''}</div>`; }).join('')}
     <button type="button" class="btn sm light" data-nxadd>➕ إضافة درس آخر</button></div>`;
+}
+
+/* ——— 📚 قائمة المواد في نافذة المتابعة: عرض مادة واحدة لتقصير الصفحة (لا يُحذف شيء) ——— */
+const SUBJ_SECS = { quran: ['hifz', 'review', 'far'], noor: ['noor', 'noorRev'], zad: ['zad', 'zadRev'], note: ['note', 'media'] };
+function subjBarOptions(subj) {
+  const o = [['all', '📚 جميع المواد']];
+  if (subj.includes('quran')) o.push(['quran', '📖 القرآن الكريم (الحفظ والمراجعة)']);
+  if (subj.includes('noor')) o.push(['noor', '🔤 القاعدة النورانية']);
+  if (subj.includes('zad')) o.push(['zad', '🌸 زاد الطفل المسلم']);
+  subj.filter(isCur).forEach(cid => { const c = curById(cid); if (c) o.push([cid, c.icon + ' ' + c.name]); });
+  o.push(['note', '📝 الملاحظات والسلوك']);
+  return o;
+}
+function subjBarHTML(subj, c) {
+  const o = subjBarOptions(subj); if (o.length <= 3) return '';
+  let cur = 'all'; try { cur = localStorage.getItem('tz_dsubj_' + (c ? c.id : '')) || 'all'; } catch (e) {}
+  if (!o.some(x => x[0] === cur)) cur = 'all';
+  return `<div class="subj-bar"><label>المادة:</label><select class="inp" id="rsubjsel">${o.map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <div class="subj-chips">${o.map(([k, t]) => `<button type="button" class="chip ${k === cur ? 'on' : ''}" data-ds="${k}">${t.split(' ')[0]}</button>`).join('')}</div><style id="rsubj-css"></style></div>`;
+}
+function bindSubjBar(body, eb, subj, c) {
+  const sel = $('#rsubjsel', body); if (!sel) return;
+  const apply = k => {
+    sel.value = k; $$('[data-ds]', body).forEach(b => b.classList.toggle('on', b.dataset.ds === k));
+    try { localStorage.setItem('tz_dsubj_' + (c ? c.id : ''), k); } catch (e) {}
+    const keep = k === 'all' ? null : (SUBJ_SECS[k] ? SUBJ_SECS[k].map(x => '#sec-' + x) : [`[data-cur="${k}"]`]);
+    $('#rsubj-css', body).textContent = keep ? `#eb > .sec${keep.concat(['#sec-absent']).map(x => `:not(${x})`).join('')}{display:none}` : '';
+    const first = keep && $(keep.join(','), eb); if (first) first.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  sel.onchange = () => apply(sel.value);
+  $$('[data-ds]', body).forEach(b => b.onclick = () => apply(b.dataset.ds));
+  setTimeout(() => apply(sel.value), 0);
 }
