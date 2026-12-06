@@ -77,9 +77,10 @@ function viewReports(v, sub, arg) {
   };
   out.innerHTML = classes.length || REP.type === 'fees' || REP.type === 'all' ? R[REP.type]() : '<div class="card empty">لا توجد فصول بعد</div>';
   mobileTables(out); fillRcpThumbs(out);
-  $('#rprint').onclick = () => printLandscape();
+  if (!can('export')) { $('#rprint').remove(); $('#rxls').remove(); }
+  else $('#rprint').onclick = () => printLandscape();
   const rrc = $('#rrecs'); if (rrc) rrc.onclick = () => { const list = REP.type === 'student' && REP.stu && !REP.allStu ? [byId('students', REP.stu)] : REP.type === 'all' ? T('students').filter(x => x.status === 'active') : studs; recordsManager(list, REP.period === 'all' ? '' : from, REP.period === 'all' ? '' : to, 'إدارة سجلات المتابعة'); };
-  $('#rxls').onclick = () => exportMenu(() => out, (REP.type === 'cur' ? 'تقرير ' + ((curById(REP.cur) || {}).name || 'منهج') : REPORTS.find(r => r[0] === REP.type)[1].replace(/^\S+\s/, '')) + (ALLC ? ' — كل الفصول' : REP.cls && byId('classes', REP.cls) ? ' — ' + byId('classes', REP.cls).name : ''));
+  if ($('#rxls')) $('#rxls').onclick = () => exportMenu(() => out, (REP.type === 'cur' ? 'تقرير ' + ((curById(REP.cur) || {}).name || 'منهج') : REPORTS.find(r => r[0] === REP.type)[1].replace(/^\S+\s/, '')) + (ALLC ? ' — كل الفصول' : REP.cls && byId('classes', REP.cls) ? ' — ' + byId('classes', REP.cls).name : ''));
   const rw = $('#rwa'); if (rw) rw.onclick = () => { if (REP.type === 'exam' || REP.type === 'examclass') { const ex = byId('exams', REP.exam); if (!ex) return; const list = (REP.type === 'examclass' || REP.allStu ? studs : studs.filter(s => s.id === REP.stu)).filter(s => getRes(ex.id, s.id)); return waCompose('exam', list, { ex }); } const list = REP.allStu ? studs : [byId('students', REP.stu)]; waCompose('period', list, { from, to, label: periodLbl }); };
 }
 async function exportTables(root, name) {

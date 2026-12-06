@@ -42,7 +42,7 @@ function subFolder_(name) {
   var props = PropertiesService.getScriptProperties(); var key = 'FOLDER_' + name;
   var id = props.getProperty(key);
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
-  var f = DriveApp.createFolder({ media: 'تسجيلات التسميع والاختبارات', sheets: 'أوراق إجابات الاختبارات', 'receipts-in': 'إيصالات السداد الواردة من أولياء الأمور' }[name] || name);
+  var f = DriveApp.createFolder({ media: 'تسجيلات التسميع والاختبارات', sheets: 'أوراق إجابات الاختبارات', 'receipts-in': 'إيصالات السداد الواردة من أولياء الأمور', certs: 'نماذج الشهادات' }[name] || name);
   props.setProperty(key, f.getId()); return f;
 }
 
@@ -258,7 +258,7 @@ function route_(r) {
   if (a === 'sync') {
     var data = {};
     Object.keys(TABLES).forEach(function (t) { data[t] = stripSecrets_(readAll_(t)); });
-    if (me.role === 'teacher') { // المعلم يرى فصوله فقط
+    if (me.role === 'teacher' && !perm_(me, 'seeAll')) { // المعلم يرى فصوله فقط (ما لم تُمنح له رؤية الجميع)
       var my = data.classes.filter(function (c) { return c.teacherId === me.id || (c.teacherIds || []).indexOf(me.id) >= 0; }).map(function (c) { return c.id; });
       data.students = data.students.filter(function (s) { return my.indexOf(s.classId) >= 0; });
       data.internal = (data.internal || []).filter(function (x) { return my.indexOf(x.classId) >= 0 || x.fid === me.id || x.enteredBy === me.id; });
@@ -270,6 +270,13 @@ function route_(r) {
       data.payments = []; data.invites = [];
       data.users = data.users.map(function (u) { return { id: u.id, name: u.name, role: u.role }; });
       data.settings = data.settings.map(function (x) { var c = {}; for (var k in x) if (k !== 'waToken' && k !== 'waInstance') c[k] = x[k]; return c; });
+      data.classes = data.classes.filter(function (c) { return my.indexOf(c.id) >= 0; });
+    }
+    if (me.role !== 'admin') {
+      if (!perm_(me, 'fees')) { data.payments = []; data.receipts = []; }
+      else if (!perm_(me, 'receipts')) data.receipts = [];
+      if (!perm_(me, 'internal')) data.internal = [];
+      if (me.role === 'teacher' && perm_(me, 'seeAll')) { data.users = data.users.map(function (u) { return { id: u.id, name: u.name, role: u.role }; }); data.receipts = []; data.payments = []; data.invites = []; }
     }
     return { ok: true, data: data, me: stripSecrets_([me])[0], time: Date.now() };
   }
@@ -278,7 +285,10 @@ function route_(r) {
     if (!TABLES[r.table]) return { ok: false, error: 'جدول غير معروف' };
     if (me.role === 'teacher' && ['records', 'students', 'results', 'exams', 'outbox', 'classes', 'internal'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
     var rows = r.rows || [];
-    if (r.table === 'internal') rows.forEach(function (x) { x.enteredBy = me.id; });
+    if (r.table === 'internal') { if (!perm_(me, 'internalAdd')) return { ok: false, error: 'ليست لديك صلاحية المتابعة الداخلية' }; rows.forEach(function (x) { x.enteredBy = me.id; }); }
+    if (r.table === 'exams' && !perm_(me, 'examsCreate')) return { ok: false, error: 'ليست لديك صلاحية إنشاء الاختبارات' };
+    if (r.table === 'students' && me.role !== 'admin' && !perm_(me, 'studentsEdit') && !perm_(me, 'studentsArchive') && !perm_(me, 'daily')) return { ok: false, error: 'ليست لديك صلاحية تعديل الطلاب' };
+    if ((r.table === 'payments' || r.table === 'receipts') && !perm_(me, 'fees')) return { ok: false, error: 'ليست لديك صلاحية الرسوم' };
     if (r.table === 'classes' && me.role === 'teacher') { // المعلم يغيّر مناهج فصله فقط، ولا يمس باقي بيانات الفصل
       var curCls = readAll_('classes');
       rows = rows.map(function (x) {
@@ -323,6 +333,27 @@ function route_(r) {
     return { ok: true, url: 'https://drive.google.com/file/d/' + file.getId() + '/view', id: file.getId() };
   }
 
+  if (a === 'certImg') { // خلفية نموذج شهادة (من مجلد الشهادات فقط)
+    try { var fC = DriveApp.getFileById(r.id); var par = fC.getParents(); var okC = false; while (par.hasNext()) if (par.next().getId() === subFolder_('certs').getId()) okC = true;
+      if (!okC) return { ok: false, error: 'ملف غير مسموح' }; var bC = fC.getBlob(); return { ok: true, data: 'data:' + bC.getContentType() + ';base64,' + Utilities.base64Encode(bC.getBytes()) };
+    } catch (e) { return { ok: false, error: 'تعذر فتح الصورة' }; }
+  }
+  if (a === 'certFetch') { // جلب صورة شهادة من الإنترنت وحفظها
+    if (!perm_(me, 'certsDesign')) return { ok: false, error: 'ليست لديك صلاحية تصميم الشهادات' };
+    if (!/^https?:\/\//i.test(r.url || '')) return { ok: false, error: 'رابط غير صالح' };
+    try { var rsp = UrlFetchApp.fetch(r.url, { muteHttpExceptions: true, followRedirects: true }); if (rsp.getResponseCode() !== 200) return { ok: false, error: 'تعذر فتح الرابط (' + rsp.getResponseCode() + ')' };
+      var bF = rsp.getBlob(); var ct = String(rsp.getHeaders()['Content-Type'] || bF.getContentType() || ''); if (!/^image\//i.test(ct)) return { ok: false, error: 'الرابط ليس صورة — افتح الصورة نفسها وانسخ رابطها' };
+      if (bF.getBytes().length > 8 * 1024 * 1024) return { ok: false, error: 'الصورة كبيرة جداً' };
+      bF.setContentType(ct.split(';')[0]); bF.setName('certificate'); var nf = subFolder_('certs').createFile(bF);
+      return { ok: true, id: nf.getId(), data: 'data:' + ct.split(';')[0] + ';base64,' + Utilities.base64Encode(bF.getBytes()) };
+    } catch (e) { return { ok: false, error: 'تعذر جلب الصورة: ' + e.message }; }
+  }
+  if (a === 'certLayout') { // تحليل تصميم الشهادة بالذكاء الاصطناعي لوضع النصوص في المساحات الفارغة
+    var prompt = 'This is a certificate background design (' + (r.orient === 'p' ? 'portrait' : 'landscape') + '). I will overlay Arabic text on it. Find the empty areas and return ONLY JSON: {"layout":{"title":{"on":bool,"x":%,"y":%,"w":%,"size":px,"color":"#hex"},"intro":{...},"name":{...},"body":{...},"date":{...},"sig1":{...},"sig2":{...},"logos":{"on":bool,...}},"veil":0-0.5}. x,y = top-left of the box in percent of width/height; w = box width percent; size = font px for a 1123px-wide page (title 40-70, intro 18-24 one line just above the name, name 30-48, body 18-26 below the name, date/sig 14-18). Set title.on=false if the design already has a printed title like "شهادة" or "Certificate". Set logos.on=false if logos/emblems already appear at top. Put sig1 bottom-left area and sig2 bottom-right area. Choose colors with strong contrast against the background at that place and matching the design palette. veil>0 only if background is busy behind the body text.';
+    var out = claude_([{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: r.image } }, { type: 'text', text: prompt }], 900);
+    if (!out) return { ok: false };
+    try { var js = JSON.parse(String(out).replace(/^[\s\S]*?\{/, '{').replace(/\}[^}]*$/, '}')); return { ok: true, layout: js.layout, veil: js.veil || 0 }; } catch (e) { return { ok: false }; }
+  }
   if (a === 'receiptThumbs') { // صور مصغرة للإيصالات (للتقارير والتصدير) — للإدارة فقط
     if (me.role !== 'admin' && me.role !== 'supervisor') return { ok: false, error: 'للإدارة فقط' };
     var outT = {};
@@ -507,3 +538,18 @@ function parentReceipt_(a, r) {
   } finally { lock.releaseLock(); }
 }
 /*CORE-END*/
+
+/* ——— الصلاحيات (تطابق js/perms.js) ——— */
+var PERM_ST_ = null;
+var PERM_DEF_ = {
+  supervisor: { settings: false },
+  teacher: { daily: true, dailyPast: true, recsDel: true, students: true, studentsEdit: false, studentsArchive: false, register: false, parentLink: true, classes: false, classSubjects: true, curAdd: true, exams: true, examsCreate: true, reports: true, export: true, internal: true, internalAdd: true, leaders: true, certs: true, certsDesign: false, wa: true, outbox: false, fees: false, receipts: false, seeAll: false, settings: false }
+};
+function perm_(me, k) {
+  if (!me || me.role === 'admin') return true;
+  var st = PERM_ST_ || (PERM_ST_ = settings_() || {}); var u = (st.permsUser || {})[me.id];
+  if (u && k in u) return !!u[k];
+  var r = (st.perms || {})[me.role]; if (r && k in r) return !!r[k];
+  var d = PERM_DEF_[me.role] || {}; if (k in d) return !!d[k];
+  return me.role === 'supervisor';
+}

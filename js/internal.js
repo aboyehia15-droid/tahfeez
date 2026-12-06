@@ -27,7 +27,7 @@ function intSessions(rows) {
     .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.rows[0].updatedAt || 0) - (a.rows[0].updatedAt || 0));
 }
 const intAvg = rows => { const gs = rows.flatMap(x => Object.values(x.subjects || {}).map(s => +s.g).filter(Boolean)); return gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : 0; };
-const intCanEdit = ss => canAdmin() || (S.me && ss.rows.every(x => x.enteredBy === S.me.id || x.fid === S.me.id));
+const intCanEdit = ss => can('internalAdd') && (canAdmin() || (S.me && ss.rows.every(x => x.enteredBy === S.me.id || x.fid === S.me.id)));
 
 let INT = { cls: '', fid: '', sub: '', from: '', to: '' };
 function viewInternal(v) {
@@ -43,7 +43,7 @@ function viewInternal(v) {
         <span class="sp"></span><button class="btn sm light" data-iv="${s.sid}">👁️ عرض</button>${intCanEdit(s) ? `<button class="btn sm light" data-ie="${s.sid}">✏️ تعديل</button><button class="btn sm ghost" data-id="${s.sid}" style="color:var(--red)">🗑️</button>` : ''}</div></div>`; }).join('') || `<div class="card empty">لا توجد متابعات داخلية${INT.cls || INT.fid || INT.sub || INT.from ? ' بهذا التصفية' : ' بعد — اضغط «➕ متابعة داخلية جديدة»'}</div>`;
     $('#intcount', v).textContent = ss.length + ' متابعة · ' + rows.length + ' تقييم طالب';
   };
-  v.innerHTML = `<div class="page-head"><h2>🔍 المتابعة الداخلية</h2><span class="sp"></span><button class="btn gold" id="intnew">➕ متابعة داخلية جديدة</button><a class="btn light" href="#/reports" id="intrep">📊 التقرير</a></div>
+  v.innerHTML = `<div class="page-head"><h2>🔍 المتابعة الداخلية</h2><span class="sp"></span>${can('internalAdd') ? '<button class="btn gold" id="intnew">➕ متابعة داخلية جديدة</button>' : ''}<a class="btn light" href="#/reports" id="intrep">📊 التقرير</a></div>
     <div class="card small" style="background:#fdf8ea;border:1px solid #f0dfa8">🔒 متابعة داخلية للإدارة والمعلمين فقط: <b>لا تظهر لولي الأمر ولا في صفحة الطالب، ولا تؤثر على النقاط أو الترتيب أو النتائج.</b> ${S.me && S.me.role === 'teacher' ? 'ترى هنا ما يخص طلاب فصولك.' : ''}</div>
     <div class="card"><div class="grid g4">
       <div class="field"><label>الفصل</label><select class="inp" id="if-c"><option value="">كل الفصول</option>${cls.map(c => `<option value="${c.id}" ${INT.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
@@ -52,7 +52,7 @@ function viewInternal(v) {
       <div class="field"><label>من تاريخ / إلى تاريخ</label><div class="row" style="gap:4px"><input type="date" class="inp" id="if-from" value="${INT.from}"><input type="date" class="inp" id="if-to" value="${INT.to}"></div></div>
     </div><div class="small muted" id="intcount"></div></div><div id="intlist"></div>`;
   [['#if-c', 'cls'], ['#if-f', 'fid'], ['#if-s', 'sub'], ['#if-from', 'from'], ['#if-to', 'to']].forEach(([s, k]) => $(s, v).onchange = e => { INT[k] = e.target.value; draw(); });
-  $('#intnew', v).onclick = () => internalForm(null, draw);
+  if ($('#intnew', v)) $('#intnew', v).onclick = () => internalForm(null, draw);
   $('#intrep', v).onclick = () => { REP.type = 'internal'; REP.cls = INT.cls || '*'; };
   $('#intlist', v).onclick = async e => {
     const b = e.target.closest('button'); if (!b) return; const ss = intSessions(intVisible());

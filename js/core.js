@@ -131,7 +131,7 @@ const classOf = st => st && byId('classes', st.classId);
 const teacherOf = cls => cls && byId('users', cls.teacherId);
 function myClasses() {
   const all = T('classes').slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
-  if (!S.me || S.me.role !== 'teacher') return all;
+  if (!S.me || S.me.role !== 'teacher' || can('seeAll')) return all;
   return all.filter(c => c.teacherId === S.me.id || (c.teacherIds || []).includes(S.me.id));
 }
 const canAdmin = () => isLocal() || (S.me && (S.me.role === 'admin' || S.me.role === 'supervisor'));

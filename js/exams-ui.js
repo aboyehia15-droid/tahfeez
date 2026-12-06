@@ -11,7 +11,7 @@ function resTotals(ex, r) {
 }
 function examStudents(ex, cid) { return activeStudents().filter(s => (ex.classIds || []).includes(s.classId) && (!cid || s.classId === cid)).sort((a, b) => a.name.localeCompare(b.name, 'ar')); }
 function examRank(ex, sid) { const st = activeStudents().filter(s => s.classId === (byId('students', sid) || {}).classId && (ex.classIds || []).includes(s.classId)); const arr = st.map(s => ({ s, t: resTotals(ex, getRes(ex.id, s.id)) })).filter(x => x.t.pct != null).sort((a, b) => b.t.total - a.t.total); const i = arr.findIndex(x => x.s.id === sid); return i >= 0 ? { rank: i + 1, of: arr.length } : null; }
-function canEditExams() { return canAdmin() || (S.me && S.me.role === 'teacher'); }
+function canEditExams() { return can('examsCreate') && (canAdmin() || (S.me && S.me.role === 'teacher')); }
 
 /* ——— قائمة الاختبارات ——— */
 function viewExams(v, sub, arg) {

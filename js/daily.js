@@ -48,7 +48,7 @@ function viewDaily(v, sub) {
   const classes = myClasses();
   if (sub && byId('classes', sub)) DAY.cls = sub;
   if (!DAY.cls || !classes.some(c => c.id === DAY.cls)) DAY.cls = (classes[0] || {}).id || '';
-  if (!DAY.date) DAY.date = todayISO();
+  if (!DAY.date || (!can('dailyPast') && DAY.date !== todayISO())) DAY.date = todayISO();
   if (!classes.length) { v.innerHTML = `<div class="card empty"><span class="e">🏫</span>${canAdmin() ? 'أنشئ فصلاً ووزّع الطلاب عليه أولاً<br><br><a class="btn" href="#/classes">🏫 الفصول</a>' : 'لم يُسند إليك فصل بعد — راجع إدارة المجمع'}</div>`; return; }
   const c = byId('classes', DAY.cls); const subj = classSubjects(c);
   const list = studentsOfClass(DAY.cls);
@@ -92,6 +92,7 @@ function newRec(s, date) { return { id: recId(s.id, date || DAY.date), studentId
 
 /* ——— محرر سجل الطالب اليومي ——— */
 function recordEditor(s, date) {
+  if (date !== todayISO() && !can('dailyPast')) { toast('🔒 صلاحيتك التسجيل لليوم فقط'); date = todayISO(); }
   const c = classOf(s); const subj = classSubjects(c); const f = features();
   const orig = getRec(s.id, date);
   const r = JSON.parse(JSON.stringify(orig || newRec(s, date)));

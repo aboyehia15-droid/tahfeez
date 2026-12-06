@@ -117,6 +117,7 @@ function phonesOf(s, to, more) {
 
 /* نافذة الإرسال بالاختيار */
 function waCompose(kind, students, ctx = {}, title) {
+  if (denied('wa')) return;
   students = (students || []).filter(Boolean);
   if (!students.length) return toast('لا يوجد طلاب للإرسال');
   const K = WA_KINDS[kind]; const o = waPrefs(kind); o.extra = '';

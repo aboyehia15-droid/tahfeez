@@ -1,5 +1,5 @@
 /* ===================== التشغيل والتنقل ===================== */
-const ROUTES = { home: viewHome, daily: viewDaily, students: viewStudents, register: viewRegister, classes: viewClasses, reports: viewReports, exams: viewExams, leaders: viewLeaders, fees: viewFees, settings: viewSettings, outbox: viewOutbox, internal: viewInternal };
+const ROUTES = { home: viewHome, daily: viewDaily, students: viewStudents, register: viewRegister, classes: viewClasses, reports: viewReports, exams: viewExams, leaders: viewLeaders, fees: viewFees, settings: viewSettings, outbox: viewOutbox, internal: viewInternal, certs: viewCerts };
 const URLQ = new URLSearchParams(location.search);
 
 function render() {
@@ -9,6 +9,8 @@ function render() {
   if (S.server && !S.token) return viewLogin(app);
   const [, page = 'home', sub, arg] = (location.hash || '#/home').split('/');
   if (page === 'tv') return viewTV(app);
+  const ROUTE_PERM = { daily: 'daily', students: 'students', register: 'register', classes: 'classes', exams: 'exams', reports: 'reports', internal: 'internal', certs: 'certs', outbox: 'outbox', leaders: 'leaders', fees: 'fees', settings: 'settings' };
+  if (ROUTE_PERM[page] && !can(ROUTE_PERM[page])) { toast('🔒 ليست لديك صلاحية للدخول على هذا القسم'); location.hash = '#/home'; return; }
   const fn = ROUTES[page] || viewHome;
   const scrollY = window.scrollY;
   const keep = app._page === page + '/' + (sub || '');

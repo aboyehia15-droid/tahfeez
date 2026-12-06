@@ -257,7 +257,7 @@ function subjectsOf(cids) {
   if (!cs.length) return ['quran', 'noor', 'zad'].concat(curricula().map(c => c.id));
   const set = new Set(); cs.forEach(c => classSubjects(c).forEach(x => set.add(x))); return [...set];
 }
-function canEditClassSubjects(c) { return c && (canAdmin() || (S.me && (c.teacherId === S.me.id || (c.teacherIds || []).includes(S.me.id)))); }
+function canEditClassSubjects(c) { return c && can('classSubjects') && (canAdmin() || can('seeAll') || (S.me && (c.teacherId === S.me.id || (c.teacherIds || []).includes(S.me.id)))); }
 function classSubjectsDialog(cid) {
   const c = byId('classes', cid); if (!c) return toast('اختر فصلاً');
   if (!canEditClassSubjects(c)) return toast('هذا الفصل ليس فصلك');

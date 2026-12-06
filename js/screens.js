@@ -3,17 +3,18 @@ function NAV() {
   const f = features(); const pend = T('students').filter(s => s.status === 'pending').length;
   return [
     { k: 'home', t: 'الرئيسية', ic: '🏠' },
-    { k: 'daily', t: 'المتابعة اليومية', ic: '📖' },
-    { k: 'students', t: 'الطلاب', ic: '👦', badge: canAdmin() && pend ? pend : '' },
-    canAdmin() && { k: 'register', t: 'رابط التسجيل', ic: '📨' },
-    canAdmin() && { k: 'classes', t: 'الفصول والمعلمون', ic: '🏫' },
-    { k: 'exams', t: 'الاختبارات', ic: '📝' },
-    { k: 'reports', t: 'التقارير', ic: '📊' },
-    { k: 'internal', t: 'المتابعة الداخلية', ic: '🔍' },
-    canAdmin() && (S.settings.waMode === 'center' || T('outbox').length) && { k: 'outbox', t: 'صندوق رسائل الواتساب', ic: '📮', badge: T('outbox').filter(x => x.status !== 'sent').length || '' },
-    f.leaders && { k: 'leaders', t: 'الأوائل والترتيب', ic: '🏆' },
-    canAdmin() && f.fees && { k: 'fees', t: 'الرسوم', ic: '💰', badge: T('receipts').filter(x => x.status === 'pending').length || '' },
-    isAdmin() && { k: 'settings', t: 'الإعدادات', ic: '⚙️' }
+    can('daily') && { k: 'daily', t: 'المتابعة اليومية', ic: '📖' },
+    can('students') && { k: 'students', t: 'الطلاب', ic: '👦', badge: can('register') && pend ? pend : '' },
+    can('register') && { k: 'register', t: 'رابط التسجيل', ic: '📨' },
+    can('classes') && { k: 'classes', t: 'الفصول والمعلمون', ic: '🏫' },
+    can('exams') && { k: 'exams', t: 'الاختبارات', ic: '📝' },
+    can('reports') && { k: 'reports', t: 'التقارير', ic: '📊' },
+    can('internal') && { k: 'internal', t: 'المتابعة الداخلية', ic: '🔍' },
+    f.certs !== false && can('certs') && { k: 'certs', t: 'الشهادات', ic: '🎓' },
+    can('outbox') && (S.settings.waMode === 'center' || T('outbox').length) && { k: 'outbox', t: 'صندوق رسائل الواتساب', ic: '📮', badge: T('outbox').filter(x => x.status !== 'sent').length || '' },
+    f.leaders && can('leaders') && { k: 'leaders', t: 'الأوائل والترتيب', ic: '🏆' },
+    can('fees') && f.fees && { k: 'fees', t: 'الرسوم', ic: '💰', badge: can('receipts') ? T('receipts').filter(x => x.status === 'pending').length || '' : '' },
+    can('settings') && { k: 'settings', t: 'الإعدادات', ic: '⚙️' }
   ].filter(Boolean);
 }
 function shell(active) {
@@ -116,7 +117,7 @@ function viewHome(v) {
       <div class="card"><h3>⚡ وصول سريع</h3><div class="grid g2">
         <a class="btn" href="#/daily">📖 تسجيل اليوم</a><a class="btn light" href="#/reports">📊 التقارير</a>
         ${features().leaders ? '<a class="btn gold" href="#/leaders">🏆 الأوائل</a><a class="btn light" href="#/tv">📺 شاشة الأوائل</a>' : ''}
-        ${canAdmin() ? '<a class="btn light" href="#/register">📨 رابط التسجيل</a><a class="btn light" href="#/students/new">➕ طالب جديد</a>' : ''}
+        ${can('register') ? '<a class="btn light" href="#/register">📨 رابط التسجيل</a>' : ''}${can('studentsEdit') ? '<a class="btn light" href="#/students/new">➕ طالب جديد</a>' : ''}
       </div></div>
       ${classes.map(c => { const rk = rankClass(c.id, ws, we).slice(0, 3); return `<div class="card"><h3>🏆 أوائل الأسبوع — ${esc(c.name)}</h3>${rk.length && rk[0].o.total + rk[0].o.points > 0 ? rk.map((x, i) => `<div class="rank-row"><div class="r">${['🥇', '🥈', '🥉'][i]}</div><div style="flex:1"><b>${esc(x.s.name)}</b><div class="small muted">${num(x.o.total)} وجه · ${x.o.points} نقطة</div></div></div>`).join('') : '<div class="empty small">لا توجد تسجيلات هذا الأسبوع بعد</div>'}</div>`; }).join('')}
     </div>`;
@@ -181,13 +182,14 @@ function studentCard(st) {
 function studentMenu(st) {
   const f = features();
   const m = modal({ title: esc(st.name), body: `<div class="grid g2">
-    <button class="btn light" data-a="edit">✏️ تعديل البيانات</button>
-    ${f.parentPage ? `<button class="btn light" data-a="page">👁️ صفحة الطالب</button><button class="btn wa" data-a="wa">💬 إرسال الرابط لولي الأمر</button><button class="btn light" data-a="copy">📋 نسخ رابط ولي الأمر</button>` : ''}
-    <button class="btn light" data-a="report">📊 تقرير الطالب</button>
-    <button class="btn light" data-a="recs">🗂️ سجلات المتابعة (حذف/تنظيف)</button>
+    ${can('studentsEdit') ? '<button class="btn light" data-a="edit">✏️ تعديل البيانات</button>' : ''}
+    ${f.parentPage && can('parentLink') ? `<button class="btn light" data-a="page">👁️ صفحة الطالب</button><button class="btn wa" data-a="wa">💬 إرسال الرابط لولي الأمر</button><button class="btn light" data-a="copy">📋 نسخ رابط ولي الأمر</button>` : ''}
+    ${can('reports') ? '<button class="btn light" data-a="report">📊 تقرير الطالب</button>' : ''}
+    ${can('recsDel') ? '<button class="btn light" data-a="recs">🗂️ سجلات المتابعة (حذف/تنظيف)</button>' : ''}
     ${canAdmin() && features().fees ? '<button class="btn light" data-a="rcp">📤 رفع إيصال سداد</button>' : ''}
-    <button class="btn wa" data-a="msg">✉️ رسالة خاصة لولي الأمر</button>
-    ${st.status !== 'active' ? '<button class="btn gold" data-a="activate">✔️ تفعيل</button>' : '<button class="btn ghost" data-a="archive">🗄️ أرشفة</button>'}
+    ${can('wa') ? '<button class="btn wa" data-a="msg">✉️ رسالة خاصة لولي الأمر</button>' : ''}
+    ${can('certs') && features().certs !== false ? '<button class="btn light" data-a="cert">🎓 شهادة</button>' : ''}
+    ${!can('studentsArchive') ? '' : st.status !== 'active' ? '<button class="btn gold" data-a="activate">✔️ تفعيل</button>' : '<button class="btn ghost" data-a="archive">🗄️ أرشفة</button>'}
     ${f.fees && canAdmin() ? '<button class="btn light" data-a="fees">💰 الرسوم</button>' : ''}
     ${isAdmin() ? '<button class="btn red" data-a="del">🗑️ حذف نهائي</button>' : ''}
   </div>
@@ -196,6 +198,7 @@ function studentMenu(st) {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (!st.parentToken) { st.parentToken = token20(); save('students', st); }
     if (a === 'edit') { m.close(); studentForm(st); }
+    if (a === 'cert') { m.close(); CERT.stu = st.id; CERT.cls = st.classId; location.hash = '#/certs'; }
     if (a === 'page') window.open(parentLink(st), '_blank');
     if (a === 'copy') copyText(parentLink(st));
     if (a === 'wa') { m.close(); waCompose('parent', [st]); }
@@ -255,7 +258,7 @@ function viewStudents(v, sub) {
   const my = myClasses().map(c => c.id);
   v.innerHTML = `
     <div class="page-head"><h2>👦 الطلاب</h2><span class="sp"></span>
-      ${canAdmin() ? `<button class="btn" id="add-stu">➕ طالب</button><button class="btn light" id="imp-stu">📥 استيراد Excel</button><button class="btn light" id="exp-stu">🖨️ كشف الطلاب (طباعة / تصدير)</button>` : ''}</div>
+      ${can('studentsEdit') ? `<button class="btn" id="add-stu">➕ طالب</button><button class="btn light" id="imp-stu">📥 استيراد Excel</button><button class="btn light" id="exp-stu">🖨️ كشف الطلاب (طباعة / تصدير)</button>` : ''}</div>
     <div class="tabs"><button data-t="active" class="${tab === 'active' ? 'on' : ''}">نشط (${counts.active})</button>${canAdmin() ? `<button data-t="pending" class="${tab === 'pending' ? 'on' : ''}">بانتظار التفعيل (${counts.pending})</button><button data-t="archived" class="${tab === 'archived' ? 'on' : ''}">مؤرشف (${counts.archived})</button>` : ''}</div>
     <div class="card" style="padding:10px"><div class="row"><div class="search grow"><input class="inp" id="q" placeholder="بحث بالاسم أو الجوال أو السجل"></div>
       <select class="inp" id="fcls" style="width:auto">${classOptions('', 'كل الفصول')}<option value="none">بدون فصل</option></select></div>
@@ -536,8 +539,8 @@ function feesSettingsDialog() {
 function viewFees(v, sub) {
   const cur = S.settings.currency;
   const pend = T('receipts').filter(x => x.status === 'pending').length;
-  const ftabs = `<div class="tabs"><a href="#/fees" class="${sub !== 'receipts' ? 'on' : ''}" style="text-decoration:none"><button class="${sub !== 'receipts' ? 'on' : ''}">📋 كشف السداد</button></a><a href="#/fees/receipts" style="text-decoration:none"><button class="${sub === 'receipts' ? 'on' : ''}">📥 إيصالات أولياء الأمور${pend ? ` <span class="badge" style="position:static;display:inline-block">${pend}</span>` : ''}</button></a></div>`;
-  if (sub === 'receipts') { v.innerHTML = `<div class="page-head"><h2>📥 إيصالات السداد من أولياء الأمور</h2></div>${ftabs}<div id="rcbox"></div>`; receiptsInbox($('#rcbox')); return; }
+  const ftabs = `<div class="tabs"><a href="#/fees" class="${sub !== 'receipts' ? 'on' : ''}" style="text-decoration:none"><button class="${sub !== 'receipts' ? 'on' : ''}">📋 كشف السداد</button></a>${can('receipts') ? `<a href="#/fees/receipts" style="text-decoration:none"><button class="${sub === 'receipts' ? 'on' : ''}">📥 إيصالات أولياء الأمور${pend ? ` <span class="badge" style="position:static;display:inline-block">${pend}</span>` : ''}</button></a>` : ''}</div>`;
+  if (sub === 'receipts' && can('receipts')) { v.innerHTML = `<div class="page-head"><h2>📥 إيصالات السداد من أولياء الأمور</h2></div>${ftabs}<div id="rcbox"></div>`; receiptsInbox($('#rcbox')); return; }
   v.innerHTML = `<div class="page-head"><h2>💰 الرسوم والسداد</h2><span class="sp"></span><button class="btn light" id="setfee">⚙️ إعدادات الرسوم (${num(S.settings.feeDefault || 0)} ${cur})</button><button class="btn light" onclick="bankSettingsDialog()">🏦 بيانات الحساب</button></div>${ftabs}
     <div class="grid g4" id="fk"></div>
     <div class="card" style="padding:10px;margin-top:12px"><div class="row"><div class="search grow"><input class="inp" id="fq" placeholder="بحث"></div><select class="inp" id="fc" style="width:auto">${classOptions('', 'كل الفصول')}</select>
@@ -675,7 +678,7 @@ function viewSettings(v, sub) {
   const st = S.settings; const f = features();
   const FEATS = [['quran', '📖 متابعة القرآن (حفظ ومراجعة)'], ['noor', '🔤 القاعدة النورانية'], ['zad', '🌸 زاد الطفل المسلم'], ['voice', '🎤 الإدخال الصوتي'], ['behavior', '⭐ تقييم السلوك'], ['fees', '💰 الرسوم'], ['leaders', '🏆 الأوائل والترتيب'], ['parentPage', '👨‍👩‍👦 صفحة الطالب لولي الأمر']];
   v.innerHTML = `<div class="page-head"><h2>⚙️ الإعدادات</h2></div>
-  <div class="tabs">${[['general', 'عام'], ['server', '☁️ الربط بالخادم'], ['features', 'الخصائص'], ['curricula', '📚 المناهج'], ['exams', '📝 الاختبارات'], ['zad', 'منهج زاد الطفل'], ['wa', 'رسائل الواتساب'], ['backup', 'النسخ الاحتياطي']].map(([k, t]) => `<button data-t="${k}" class="${(sub || 'general') === k ? 'on' : ''}">${t}</button>`).join('')}</div><div id="sv"></div>`;
+  <div class="tabs">${[['general', 'عام'], ['server', '☁️ الربط بالخادم'], ['features', 'الخصائص'], ['curricula', '📚 المناهج'], ['exams', '📝 الاختبارات'], ['zad', 'منهج زاد الطفل'], ['wa', 'رسائل الواتساب'], ['perms', '🔐 الصلاحيات'], ['backup', 'النسخ الاحتياطي']].map(([k, t]) => `<button data-t="${k}" class="${(sub || 'general') === k ? 'on' : ''}">${t}</button>`).join('')}</div><div id="sv"></div>`;
   $$('.tabs button', v).forEach(b => b.onclick = () => location.hash = '#/settings/' + b.dataset.t);
   const box = $('#sv'); sub = sub || 'general';
   if (sub === 'general') {
@@ -708,6 +711,7 @@ function viewSettings(v, sub) {
     box.onchange = () => { const fe = {}; $$('[data-f]', box).forEach(i => fe[i.dataset.f] = i.checked); saveSettings({ features: fe, parentShowFees: $('#psf').checked, parentShowRank: $('#psr').checked, shortLinks: $('#pshort').checked, parentShowDisc: $('#psd').checked, waInstance: $('#wai').value.trim(), waToken: $('#wat').value.trim(), waAuto: $('#waa').checked, waMode: ($('[name=wam]:checked', box) || {}).value || 'own' }); toast('✔️ حُفظ'); render(); };
   }
   if (sub === 'zad') zadSettings(box);
+  if (sub === 'perms') { if (!isAdmin()) box.innerHTML = '<div class="card empty">🔒 الصلاحيات للمدير فقط</div>'; else permsSettings(box); }
   if (sub === 'wa') {
     box.innerHTML = `<div class="card"><h3>💬 قوالب الرسائل</h3><p class="small muted">المتغيرات: {student} الطالب، {link} الرابط، {date} التاريخ، {summary} ملخص اليوم، {remaining} المتبقي، {complex} المجمع، {program} البرنامج</p>
       ${[['waInvite', 'دعوة التسجيل'], ['waParent', 'إرسال رابط صفحة الطالب'], ['waDaily', 'تقرير اليوم'], ['waAbsent', 'إشعار الغياب'], ['waFee', 'تذكير الرسوم']].map(([k, l]) => `<div class="field"><label>${l}</label><textarea class="inp" data-k="${k}" rows="4">${esc(st[k])}</textarea></div>`).join('')}<button class="btn" id="savew">💾 حفظ</button></div>`;
