@@ -25,7 +25,7 @@ function exportChooserHTML(root, name) {
   return `<details class="exp-sel" open><summary>⚙️ اختر ما يظهر في الملف</summary>
     <div class="small muted" style="margin:4px 0 6px">أزل العلامة عمّا لا تريده. تُحفظ اختياراتك لهذا التقرير في المرات القادمة.</div>
     ${parts.length ? `<div class="exp-h">الأجزاء</div><div class="row exp-chips">${parts.map(([k, t]) => `<label class="chip"><input type="checkbox" data-part="${k}" ${(saved.parts || {})[k] === false ? '' : 'checked'}> ${t}</label>`).join('')}</div>` : ''}
-    ${groups.map((g, gi) => { const off = (saved.cols || {})[g.sig] || []; const rows = g.tables.flatMap(t => $$('tr', t).filter(tr => !tr.querySelector('th') && $$('td', tr).length > 1));
+    ${groups.map((g, gi) => { const off = (saved.cols || {})[g.sig] || []; const rows = g.tables.flatMap(t => $$('tr', t).filter(tr => !tr.querySelector('th') && !tr.dataset.cont && $$('td', tr).length > 1));
       return `<div class="exp-h">📋 ${esc(g.sec || 'الجدول' + (groups.length > 1 ? ' ' + (gi + 1) : ''))}${g.tables.length > 1 ? ` <span class="small muted">(${g.tables.length} جداول متشابهة)</span>` : ''} <label class="small" style="margin-inline-start:8px"><input type="checkbox" data-gall="${gi}" ${(saved.tbl || {})[g.sig] === false ? '' : 'checked'}> تصدير هذا الجدول</label></div>
       <div class="small muted">الأعمدة:</div><div class="row exp-chips">${g.hs.map((h, ci) => `<label class="chip"><input type="checkbox" data-g="${gi}" data-col="${ci}" ${off.includes(h) ? '' : 'checked'}> ${esc(h)}</label>`).join('')}</div>
       ${rows.length > 1 ? `<details style="margin:4px 0"><summary class="small">الصفوف (${rows.length}) — اختر ما يظهر</summary><div class="row small" style="gap:8px;margin:4px 0"><a href="javascript:void 0" data-rall="${gi}" data-v="1">تحديد الكل</a><a href="javascript:void 0" data-rall="${gi}" data-v="0">إلغاء الكل</a></div>
@@ -50,7 +50,7 @@ function applyExportSel(root, sel) {
   tblGroups(c).forEach(g => {
     if (sel.tbl && sel.tbl[g.sig] === false) { g.tables.forEach(t => (t.closest('.tbl-wrap') || t).remove()); return; }
     const offR = new Set((sel.rowsOff || {})[g.sig] || []);
-    if (offR.size) { const rows = g.tables.flatMap(t => $$('tr', t).filter(tr => !tr.querySelector('th') && $$('td', tr).length > 1)); rows.forEach((tr, i) => { if (offR.has(i)) tr.remove(); }); }
+    if (offR.size) { const rows = g.tables.flatMap(t => $$('tr', t).filter(tr => !tr.querySelector('th') && !tr.dataset.cont && $$('td', tr).length > 1)); rows.forEach((tr, i) => { if (!offR.has(i)) return; if (tr.dataset.grp) $$(`tr[data-grp="${tr.dataset.grp}"]`, tr.parentNode).forEach(x => x.remove()); else tr.remove(); }); }
     const off = new Set(((sel.cols || {})[g.sig] || []).map(h => g.hs.indexOf(h)).filter(i => i >= 0)); if (!off.size) return;
     g.tables.forEach(t => tblGrid(t).forEach(x => { let n = 0; for (let k = 0; k < x.cs; k++) if (off.has(x.c + k)) n++; if (!n) return; if (n >= x.cs) x.td.remove(); else x.td.setAttribute('colspan', x.cs - n); }));
   });

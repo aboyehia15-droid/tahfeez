@@ -344,7 +344,7 @@ function route_(r) {
       if (sh.getMaxColumns() < W) sh.insertColumnsAfter(sh.getMaxColumns(), W - sh.getMaxColumns());
       if (sh.getMaxRows() < rows.length + 2) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 2 - sh.getMaxRows());
       var rich = []; // خلايا فيها روابط متعددة (إيصالات)
-      rows = rows.map(function (row, ri) { return row.map(function (v, ci) { if (v && typeof v === 'object') { rich.push([ri + 1, ci + 1, v]); return String(v.t || ''); } return v == null ? '' : (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && v.length < 15 && !/^0\d/.test(v) ? Number(v) : v); }); });
+      rows = rows.map(function (row, ri) { return row.map(function (v, ci) { if (v && typeof v === 'object') { rich.push([ri + 1, ci + 1, v]); return String(v.t || ''); } return v == null ? '' : (typeof v === 'string' && /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/.test(v) && v.length < 15 && !/^0\d/.test(v) ? Number(v.replace(/,/g, '')) : v); }); });
       var rg = sh.getRange(1, 1, rows.length, W); rg.setValues(rows);
       rg.setFontFamily('Tajawal').setFontSize(11).setVerticalAlignment('middle').setHorizontalAlignment('center').setWrap(true);
       (sd.merges || []).forEach(function (m) { try { if (m[2] > 1 || m[3] > 1) sh.getRange(m[0], m[1], m[2], Math.min(m[3], W - m[1] + 1)).merge(); } catch (e) {} });
