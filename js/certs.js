@@ -26,6 +26,14 @@ function certStyle() { const st = S.settings.certStyle || {}; const o = {}; CERT
 function certStyleVars() { const st = certStyle(); return CERT_STYLE_PARTS.map(([k]) => `--${k}-f:${st[k].font};--${k}-s:${st[k].size}px`).join(';'); }
 const CERT_EDIT = {}; // تعديلات النص غير المحفوظة (للشهادة الحالية فقط)
 const certTexts = id => Object.assign({ free: '' }, certDef(id) || {}, (S.settings.certTexts || {})[id] || {}, CERT_EDIT[id] || {});
+/* ——— العناصر الظاهرة في الشهادة (اختيارية) ——— */
+const CERT_PARTS = [['logoR', 'الشعار الأيمن'], ['logoL', 'الشعار الأيسر'], ['bsm', 'البسملة'], ['org', 'اسم المجمع والبرنامج'], ['title', 'العنوان'], ['body', 'نص الشهادة'], ['free', 'النص الحر'],
+  ['st_att', 'نسبة الحضور', 1], ['st_hifz', 'أوجه الحفظ', 1], ['st_rev', 'أوجه المراجعة', 1], ['st_noor', 'دروس النورانية', 1], ['st_zad', 'زاد الطفل', 1], ['st_cur', 'دروس المناهج', 1], ['st_grade', 'التقدير العام', 1], ['sur', 'السور المحفوظة', 1],
+  ['dateH', 'التاريخ الهجري'], ['dateG', 'التاريخ الميلادي'], ['sigT', 'توقيع المعلم'], ['sigM', 'توقيع المدير'], ['stamp', 'الختم'], ['deco', 'النجوم والزينة'], ['ill', 'الرسومات (بالونات، سحب، كأس…)']];
+const CUSTOM_PARTS = [['title', 'العنوان'], ['intro', 'المقدمة'], ['name', 'الاسم'], ['body', 'نص الشهادة'], ['free', 'النص الحر'], ['date', 'التاريخ'], ['sig1', 'توقيع المعلم'], ['sig2', 'توقيع المدير'], ['logos', 'الشعارات']];
+const CERT_SHOW_TMP = {};
+function certShow(type) { return Object.assign({}, (S.settings.certShow || {})[type] || {}, CERT_SHOW_TMP[type] || {}); }
+const shw = (sh, k) => sh[k] !== false;
 function semRange(n) {
   const d = parseISO(todayISO()); const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
   return n === 1 ? [y + '-08-15', (y + 1) + '-01-15'] : [(y + 1) + '-01-16', (y + 1) + '-06-30'];
@@ -35,19 +43,19 @@ function hijriYear() { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-
 /* ——— زخارف النماذج (SVG بمقاس A4 أفقي 1123×794) ——— */
 const star = (x, y, r, c, rot = 0) => { let p = ''; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2 + rot, rr = i % 2 ? r * .45 : r; p += (i ? 'L' : 'M') + (x + rr * Math.cos(a)).toFixed(1) + ' ' + (y + rr * Math.sin(a)).toFixed(1); } return `<path d="${p}Z" fill="${c}"/>`; };
 const star8 = (x, y, r, c, c2) => `<g transform="translate(${x} ${y})"><rect x="${-r * .7}" y="${-r * .7}" width="${r * 1.4}" height="${r * 1.4}" fill="${c}"/><rect x="${-r * .7}" y="${-r * .7}" width="${r * 1.4}" height="${r * 1.4}" fill="${c}" transform="rotate(45)"/><circle r="${r * .45}" fill="${c2}"/></g>`;
-const balloon = (x, y, c, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 70 C -6 95, 8 110, 0 140" stroke="#9aa" stroke-width="1.5" fill="none"/><ellipse cx="0" cy="30" rx="26" ry="34" fill="${c}"/><ellipse cx="-9" cy="18" rx="6" ry="10" fill="#fff" opacity=".45"/><path d="M-5 63 L5 63 L0 70Z" fill="${c}"/></g>`;
-const cloud = (x, y, s = 1, c = '#fff') => `<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cx="0" cy="20" r="22"/><circle cx="28" cy="8" r="28"/><circle cx="60" cy="18" r="22"/><rect x="0" y="18" width="62" height="24" rx="12"/></g>`;
-const flower = (x, y, r, c, cc = '#ffd54f') => `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map(a => `<ellipse rx="${r * .5}" ry="${r}" cy="${-r * .8}" fill="${c}" transform="rotate(${a})"/>`).join('')}<circle r="${r * .55}" fill="${cc}"/></g>`;
-const heart = (x, y, s, c) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 6 C -6 -4, -16 2, -10 10 L0 20 L10 10 C 16 2, 6 -4, 0 6Z" fill="${c}"/>`;
-const confetti = (n, seed, cols, box = [60, 60, 1063, 734]) => { let r = seed, out = ''; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280; for (let i = 0; i < n; i++) { const x = box[0] + rnd() * (box[2] - box[0]), y = box[1] + rnd() * (box[3] - box[1]); if (x > 200 && x < 923 && y > 30 && y < 690) continue; const c = cols[i % cols.length]; out += rnd() > .5 ? star(x, y, 5 + rnd() * 7, c, rnd()) : `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2 + rnd() * 4).toFixed(1)}" fill="${c}"/>`; } return out; };
-const medal = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-22 -10 L-34 60 L-16 50 L-8 68 L4 -2Z" fill="#e53935"/><path d="M22 -10 L34 60 L16 50 L8 68 L-4 -2Z" fill="#1e88e5"/><circle r="40" fill="#f9a825"/><circle r="32" fill="#ffd54f" stroke="#f57f17" stroke-width="3"/>${star(0, 0, 20, '#f57f17')}</g>`;
-const trophy = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-30 -40 H30 V-10 C30 15, 12 28, 0 30 C -12 28, -30 15, -30 -10Z" fill="#fbc02d" stroke="#f57f17" stroke-width="3"/><path d="M-30 -32 C -52 -32, -50 0, -26 2" fill="none" stroke="#f57f17" stroke-width="5"/><path d="M30 -32 C 52 -32, 50 0, 26 2" fill="none" stroke="#f57f17" stroke-width="5"/><rect x="-6" y="28" width="12" height="16" fill="#f57f17"/><rect x="-24" y="44" width="48" height="12" rx="3" fill="#8d6e63"/>${star(0, -12, 13, '#fff8e1')}</g>`;
-const rainbow = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" fill="none" stroke-width="12">${['#ef5350', '#ffa726', '#ffee58', '#66bb6a', '#42a5f5', '#ab47bc'].map((c, i) => `<path d="M${-110 + i * 12} 0 A ${110 - i * 12} ${110 - i * 12} 0 0 1 ${110 - i * 12} 0" stroke="${c}"/>`).join('')}</g>`;
+const balloon = (x, y, c, s = 1) => `<g class="ill" transform="translate(${x} ${y}) scale(${s})"><path d="M0 70 C -6 95, 8 110, 0 140" stroke="#9aa" stroke-width="1.5" fill="none"/><ellipse cx="0" cy="30" rx="26" ry="34" fill="${c}"/><ellipse cx="-9" cy="18" rx="6" ry="10" fill="#fff" opacity=".45"/><path d="M-5 63 L5 63 L0 70Z" fill="${c}"/></g>`;
+const cloud = (x, y, s = 1, c = '#fff') => `<g class="ill" transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cx="0" cy="20" r="22"/><circle cx="28" cy="8" r="28"/><circle cx="60" cy="18" r="22"/><rect x="0" y="18" width="62" height="24" rx="12"/></g>`;
+const flower = (x, y, r, c, cc = '#ffd54f') => `<g class="ill" transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map(a => `<ellipse rx="${r * .5}" ry="${r}" cy="${-r * .8}" fill="${c}" transform="rotate(${a})"/>`).join('')}<circle r="${r * .55}" fill="${cc}"/></g>`;
+const heart = (x, y, s, c) => `<path class="ill" transform="translate(${x} ${y}) scale(${s})" d="M0 6 C -6 -4, -16 2, -10 10 L0 20 L10 10 C 16 2, 6 -4, 0 6Z" fill="${c}"/>`;
+const confetti = (n, seed, cols, box = [60, 60, 1063, 734]) => { let r = seed, out = ''; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280; for (let i = 0; i < n; i++) { const x = box[0] + rnd() * (box[2] - box[0]), y = box[1] + rnd() * (box[3] - box[1]); if (x > 200 && x < 923 && y > 30 && y < 690) continue; const c = cols[i % cols.length]; out += rnd() > .5 ? star(x, y, 5 + rnd() * 7, c, rnd()) : `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2 + rnd() * 4).toFixed(1)}" fill="${c}"/>`; } return `<g class="deco">${out}</g>`; };
+const medal = (x, y, s = 1) => `<g class="ill" transform="translate(${x} ${y}) scale(${s})"><path d="M-22 -10 L-34 60 L-16 50 L-8 68 L4 -2Z" fill="#e53935"/><path d="M22 -10 L34 60 L16 50 L8 68 L-4 -2Z" fill="#1e88e5"/><circle r="40" fill="#f9a825"/><circle r="32" fill="#ffd54f" stroke="#f57f17" stroke-width="3"/>${star(0, 0, 20, '#f57f17')}</g>`;
+const trophy = (x, y, s = 1) => `<g class="ill" transform="translate(${x} ${y}) scale(${s})"><path d="M-30 -40 H30 V-10 C30 15, 12 28, 0 30 C -12 28, -30 15, -30 -10Z" fill="#fbc02d" stroke="#f57f17" stroke-width="3"/><path d="M-30 -32 C -52 -32, -50 0, -26 2" fill="none" stroke="#f57f17" stroke-width="5"/><path d="M30 -32 C 52 -32, 50 0, 26 2" fill="none" stroke="#f57f17" stroke-width="5"/><rect x="-6" y="28" width="12" height="16" fill="#f57f17"/><rect x="-24" y="44" width="48" height="12" rx="3" fill="#8d6e63"/>${star(0, -12, 13, '#fff8e1')}</g>`;
+const rainbow = (x, y, s = 1) => `<g class="ill" transform="translate(${x} ${y}) scale(${s})" fill="none" stroke-width="12">${['#ef5350', '#ffa726', '#ffee58', '#66bb6a', '#42a5f5', '#ab47bc'].map((c, i) => `<path d="M${-110 + i * 12} 0 A ${110 - i * 12} ${110 - i * 12} 0 0 1 ${110 - i * 12} 0" stroke="${c}"/>`).join('')}</g>`;
 const CERT_THEME = {
   appr: { c1: '#0f5c55', c2: '#d4a017', bg: '#fffdf5', title: '#0f5c55', name: '#b8860b',
     svg: () => `<rect width="1123" height="794" fill="#fffdf5"/><rect x="18" y="18" width="1087" height="758" rx="28" fill="none" stroke="#d4a017" stroke-width="12"/><rect x="38" y="38" width="1047" height="718" rx="20" fill="none" stroke="#0f5c55" stroke-width="3" stroke-dasharray="14 8"/>
       ${[[52, 52], [1071, 52], [52, 742], [1071, 742]].map(([x, y]) => star8(x, y, 26, '#d4a017', '#0f5c55')).join('')}${confetti(60, 7, ['#d4a017', '#0f5c55', '#e57373', '#64b5f6', '#81c784'])}
-      <g transform="translate(561 700)"><path d="M-150 0 H150 L130 22 L150 44 H-150 L-130 22Z" fill="#0f5c55" opacity=".12"/></g>` },
+      <g class="ill" transform="translate(561 700)"><path d="M-150 0 H150 L130 22 L150 44 H-150 L-130 22Z" fill="#0f5c55" opacity=".12"/></g>` },
   thanks: { c1: '#2e7d32', c2: '#ec407a', bg: '#f4fbf4', title: '#2e7d32', name: '#c2185b',
     svg: () => `<rect width="1123" height="794" fill="#f4fbf4"/><rect x="16" y="16" width="1091" height="762" rx="34" fill="none" stroke="#66bb6a" stroke-width="10"/><rect x="34" y="34" width="1055" height="726" rx="24" fill="none" stroke="#f48fb1" stroke-width="3"/>
       ${Array.from({ length: 22 }, (_, i) => flower(70 + i * 47, 26, 7, i % 2 ? '#f06292' : '#ffb74d')).join('')}${Array.from({ length: 22 }, (_, i) => flower(70 + i * 47, 768, 7, i % 2 ? '#ba68c8' : '#4fc3f7')).join('')}
@@ -57,8 +65,8 @@ const CERT_THEME = {
     svg: () => `<defs><linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe9ff"/><stop offset="1" stop-color="#fffdf2"/></linearGradient></defs><rect width="1123" height="794" fill="url(#sky1)"/>
       <rect x="18" y="18" width="1087" height="758" rx="30" fill="none" stroke="#1e88e5" stroke-width="10"/><rect x="36" y="36" width="1051" height="722" rx="22" fill="none" stroke="#ffb300" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
       ${cloud(60, 640, 1.3)}${cloud(150, 680, .9)}${cloud(930, 640, 1.3)}${cloud(860, 690, .8)}
-      <g transform="translate(561 170)" opacity=".18"><circle r="60" fill="#ffb300"/></g>${confetti(36, 11, ['#ffb300', '#1e88e5', '#66bb6a', '#ef5350'])}
-      <g transform="translate(80 330)"><path d="M0 0 a 30 30 0 1 0 22 52 a 24 24 0 1 1 -22 -52Z" fill="#ffca28"/></g><g transform="translate(1030 330)">${star(0, 30, 18, '#ffca28')}</g>` },
+      <g class="ill" transform="translate(561 170)" opacity=".18"><circle r="60" fill="#ffb300"/></g>${confetti(36, 11, ['#ffb300', '#1e88e5', '#66bb6a', '#ef5350'])}
+      <g class="ill" transform="translate(80 330)"><path d="M0 0 a 30 30 0 1 0 22 52 a 24 24 0 1 1 -22 -52Z" fill="#ffca28"/></g><g class="ill" transform="translate(1030 330)">${star(0, 30, 18, '#ffca28')}</g>` },
   sem2: { c1: '#6a1b9a', c2: '#fb8c00', bg: '#fbf5ff', title: '#6a1b9a', name: '#e65100',
     svg: () => `<rect width="1123" height="794" fill="#fbf5ff"/><rect x="18" y="18" width="1087" height="758" rx="30" fill="none" stroke="#8e24aa" stroke-width="10"/><rect x="36" y="36" width="1051" height="722" rx="22" fill="none" stroke="#fb8c00" stroke-width="3" stroke-dasharray="16 8"/>
       ${rainbow(140, 760, .9)}${rainbow(983, 760, .9)}${cloud(70, 715, .8)}${cloud(190, 725, .6)}${cloud(915, 715, .8)}${cloud(1030, 725, .6)}
@@ -77,11 +85,11 @@ function certStats(s, from, to) {
   const surahs = [...new Set(segsH.flatMap(h => segs(h).flatMap(g => { const out = []; for (let k = Math.min(g.s1, g.s2 || g.s1); k <= Math.max(g.s1, g.s2 || g.s1); k++) out.push(k); return out; })))].map(k => Q.names[k - 1]);
   const items = [];
   const att = o.days ? Math.round((o.p + o.l) / o.days * 100) : 0;
-  if (o.days) items.push(['📅', 'نسبة الحضور', att + '%']);
-  if (subj.includes('quran')) { if (o.hifz) items.push(['📖', 'أوجه الحفظ', num(Math.round(o.hifz * 10) / 10)]); if (o.review + o.far) items.push(['🔁', 'أوجه المراجعة', num(Math.round((o.review + o.far) * 10) / 10)]); }
-  if (subj.includes('noor') && o.noor) items.push(['🔤', 'دروس النورانية', num(o.noor)]);
-  if (subj.includes('zad') && o.zad) items.push(['🌸', 'بنود زاد الطفل', num(o.zad)]);
-  if (o.cur) items.push(['📚', 'دروس المناهج', num(o.cur)]);
+  if (o.days) items.push(['📅', 'نسبة الحضور', att + '%', 'st_att']);
+  if (subj.includes('quran')) { if (o.hifz) items.push(['📖', 'أوجه الحفظ', num(Math.round(o.hifz * 10) / 10), 'st_hifz']); if (o.review + o.far) items.push(['🔁', 'أوجه المراجعة', num(Math.round((o.review + o.far) * 10) / 10), 'st_rev']); }
+  if (subj.includes('noor') && o.noor) items.push(['🔤', 'دروس النورانية', num(o.noor), 'st_noor']);
+  if (subj.includes('zad') && o.zad) items.push(['🌸', 'بنود زاد الطفل', num(o.zad), 'st_zad']);
+  if (o.cur) items.push(['📚', 'دروس المناهج', num(o.cur), 'st_cur']);
   const g = o.gcnt ? Math.round(o.gsum / o.gcnt) : 0;
   return { items, grade: g ? gradeLabel(g) : 'ممتاز', surahs: surahs.length > 6 ? surahs.slice(0, 3).join('، ') + ' … ' + surahs.slice(-2).join('، ') + ` (${surahs.length} سورة)` : surahs.join('، '), att };
 }
@@ -103,18 +111,20 @@ function certHTML(s) {
   const id = CERT.type; const T0 = certTexts(id); const sem = (certDef(id) || {}).sem;
   const st = sem && s.id ? certStats(s, CERT.from, CERT.to) : null;
   const c = s.id ? classOf(s) : null; const t = c ? teacherOf(c) : null;
-  const sig = `<div class="cert-sig">${CERT.teacherSig && t ? `<div><b>${s.id ? 'معلم الحلقة' : 'المعلم'}</b><span>${esc(t.name)}</span><i></i></div>` : '<div></div>'}<div class="cert-stamp">الختم</div><div><b>مدير المجمع</b><span>${esc(S.settings.managerName || '')}</span><i></i></div></div>`;
-  const dateL = `<div class="cert-date">حُررت في: ${hijri(CERT.date || todayISO())} — ${fmtDate(CERT.date || todayISO(), false)}م</div>`;
+  const sh = certShow(id);
+  const sig = shw(sh, 'sigT') || shw(sh, 'sigM') || shw(sh, 'stamp') ? `<div class="cert-sig">${shw(sh, 'sigT') && t ? `<div><b>${s.id ? 'معلم الحلقة' : 'المعلم'}</b><span>${esc(t.name)}</span><i></i></div>` : '<div></div>'}${shw(sh, 'stamp') ? '<div class="cert-stamp">الختم</div>' : '<div></div>'}${shw(sh, 'sigM') ? `<div><b>مدير المجمع</b><span>${esc(S.settings.managerName || '')}</span><i></i></div>` : '<div></div>'}</div>` : '';
+  const dts = [shw(sh, 'dateH') ? hijri(CERT.date || todayISO()) : '', shw(sh, 'dateG') ? fmtDate(CERT.date || todayISO(), false) + 'م' : ''].filter(Boolean);
+  const dateL = dts.length ? `<div class="cert-date">حُررت في: ${dts.join(' — ')}</div>` : '<div class="cert-date"></div>';
   if (String(id).startsWith('u_')) return certCustomHTML(certDef(id), s, st);
   const th = CERT_THEME[id] || CERT_THEME.appr;
-  const free = T0.free ? `<div class="cert-free">${certLines(T0.free, s, st)}</div>` : '';
-  return `<div class="cert cert-${id}" style="--c1:${th.c1};--c2:${th.c2};--ct:${th.title};--cn:${th.name};${certStyleVars()}">
+  const free = T0.free && shw(sh, 'free') ? `<div class="cert-free">${certLines(T0.free, s, st)}</div>` : '';
+  return `<div class="cert cert-${id} ${shw(sh, 'deco') ? '' : 'no-deco'} ${shw(sh, 'ill') ? '' : 'no-ill'}" style=""--c1:${th.c1};--c2:${th.c2};--ct:${th.title};--cn:${th.name};${certStyleVars()}">
     <svg class="cert-bg" viewBox="0 0 1123 794" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${th.svg()}</svg>
     <div class="cert-in">
-      <div class="cert-top"><img src="${logoR()}" alt=""><div class="cert-org"><div class="cert-bsm">بسم الله الرحمن الرحيم</div><b>${esc(S.settings.complexName || '')}</b><span>${esc(S.settings.programName || '')}</span></div><img src="${logoL()}" alt=""></div>
-      <div class="cert-title"><span>${esc(certFill(T0.title, s))}</span></div>
-      ${T0.freePos === 'before' ? free : ''}<div class="cert-body ${st ? 'sm' : ''} ${T0.free ? 'has-free' : ''}">${certLines(T0.body, s, st)}</div>${T0.freePos !== 'before' ? free : ''}
-      ${st ? `<div class="cert-stats">${st.items.map(([ic, l, v]) => `<div><span>${ic}</span><b>${v}</b><small>${l}</small></div>`).join('')}<div class="g"><span>⭐</span><b>${esc(st.grade)}</b><small>التقدير العام</small></div></div>${st.surahs ? `<div class="cert-sur">📖 السور التي حفظها: ${esc(st.surahs)}</div>` : ''}` : ''}
+      <div class="cert-top">${shw(sh, 'logoR') ? `<img src="${logoR()}" alt="">` : '<span class="lg-sp"></span>'}<div class="cert-org">${shw(sh, 'bsm') ? '<div class="cert-bsm">بسم الله الرحمن الرحيم</div>' : ''}${shw(sh, 'org') ? `<b>${esc(S.settings.complexName || '')}</b><span>${esc(S.settings.programName || '')}</span>` : ''}</div>${shw(sh, 'logoL') ? `<img src="${logoL()}" alt="">` : '<span class="lg-sp"></span>'}</div>
+      ${shw(sh, 'title') ? `<div class="cert-title"><span>${esc(certFill(T0.title, s))}</span></div>` : ''}
+      ${T0.freePos === 'before' ? free : ''}${shw(sh, 'body') ? `<div class="cert-body ${st ? 'sm' : ''} ${free ? 'has-free' : ''}">${certLines(T0.body, s, st)}</div>` : '<div class="cert-body"></div>'}${T0.freePos !== 'before' ? free : ''}
+      ${st ? (() => { const its = st.items.filter(x => shw(sh, x[3])).map(([ic, l, v]) => `<div><span>${ic}</span><b>${v}</b><small>${l}</small></div>`).join('') + (shw(sh, 'st_grade') ? `<div class="g"><span>⭐</span><b>${esc(st.grade)}</b><small>التقدير العام</small></div>` : ''); return (its ? `<div class="cert-stats">${its}</div>` : '') + (st.surahs && shw(sh, 'sur') ? `<div class="cert-sur">📖 السور التي حفظها: ${esc(st.surahs)}</div>` : ''); })() : ''}
       ${dateL}${sig}
     </div></div>`;
 }
@@ -128,7 +138,7 @@ function certCustomHTML(tp, s, st) {
   const val = k => k === 'title' ? esc(certFill(T0.title, s)) : k === 'name' ? `${esc(CERT.lqb)}: <b>${esc(s.name)}</b>` : k === 'intro' ? certLines(splitBody(T0.body)[0], s, st) : k === 'body' ? certLines(splitBody(T0.body)[1], s, st) : k === 'date' ? `${hijri(CERT.date || todayISO())}` : k === 'sig1' ? (t ? `<b>معلم الحلقة</b><br>${esc(t.name)}` : '') : k === 'sig2' ? `<b>مدير المجمع</b><br>${esc(S.settings.managerName || '')}` : k === 'logos' ? `<img src="${logoR()}"><span></span><img src="${logoL()}">` : k === 'free' ? certLines(T0.free || '', s, st) : '';
   const bg = certBgSrc(tp);
   return `<div class="cert cert-u ${tp.orient === 'p' ? 'portrait' : ''}" data-tp="${tp.id}" style="${certStyleVars()}"><img class="cert-ubg" src="${bg}" alt="" style="object-position:${tp.pos || 'center'}">${tp.veil ? `<div class="cert-veil" style="opacity:${tp.veil}"></div>` : ''}
-    ${CUSTOM_FIELDS.filter(([k]) => (tp.f[k] || {}).on && (k !== 'free' || T0.free)).map(([k]) => { const f = tp.f[k]; return `<div class="cf cf-${k}" data-f="${k}" style="left:${f.x}%;top:${f.y}%;width:${f.w}%;font-size:${f.size}px;color:${f.color};text-align:${f.align || 'center'};font-family:${f.font || 'Tajawal'}">${val(k)}</div>`; }).join('')}</div>`;
+    ${CUSTOM_FIELDS.filter(([k]) => (tp.f[k] || {}).on && shw(certShow(tp.id), k) && (k !== 'free' || T0.free)).map(([k]) => { const f = tp.f[k]; return `<div class="cf cf-${k}" data-f="${k}" style="left:${f.x}%;top:${f.y}%;width:${f.w}%;font-size:${f.size}px;color:${f.color};text-align:${f.align || 'center'};font-family:${f.font || 'Tajawal'}">${val(k)}</div>`; }).join('')}</div>`;
 }
 
 /* ——— الشاشة ——— */
@@ -156,11 +166,15 @@ function viewCerts(v) {
       ${sem || String(CERT.type).startsWith('u_') ? `<div class="field"><label>فترة ${sem ? 'الفصل الدراسي' : 'الإنجاز'} (لحساب الحضور والحفظ والتقدير)</label><div class="row" style="gap:4px"><input type="date" class="inp" id="ct-from" value="${CERT.from || semRange(1)[0]}"><input type="date" class="inp" id="ct-to" value="${CERT.to || todayISO()}"></div></div>` : ''}
       <div class="field"><label>➕ نص حر إضافي <span class="small muted">(يظهر في الشهادة — اختياري)</span></label><textarea class="inp" id="ct-free" rows="3" placeholder="مثال: وذلك لحصوله على المركز الأول في مسابقة الحفظ لعام ${esc(S.settings.year || '')}هـ">${esc(T0.free || '')}</textarea>
         ${String(CERT.type).startsWith('u_') ? '<div class="small muted">مكانه في النموذج المرفوع يُضبط من «🎯 ضبط مواضع النصوص»</div>' : `<div class="row small" style="gap:10px"><label><input type="radio" name="ct-fp" value="after" ${T0.freePos !== 'before' ? 'checked' : ''}> بعد نص الشهادة</label><label><input type="radio" name="ct-fp" value="before" ${T0.freePos === 'before' ? 'checked' : ''}> قبل نص الشهادة</label></div>`}</div>
+      <details class="field" ${CERT._open2 ? 'open' : ''} id="ct-show"><summary style="cursor:pointer;font-weight:700">👁️ العناصر الظاهرة في الشهادة</summary>
+        <div class="small muted" style="margin:4px 0">أزل العلامة لإخفاء العنصر من الشهادة.</div>
+        <div class="row" style="flex-wrap:wrap;gap:5px">${(String(CERT.type).startsWith('u_') ? CUSTOM_PARTS : CERT_PARTS.filter(x => !x[2] || sem)).map(([k, t]) => `<label class="chip" style="padding:5px 9px;cursor:pointer"><input type="checkbox" data-shw="${k}" ${shw(certShow(CERT.type), k) ? 'checked' : ''}> ${t}</label>`).join('')}</div>
+        <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm light" id="sh-all">✅ إظهار الكل</button>${can('certsDesign') ? '<button class="btn sm" id="sh-save">💾 حفظ كافتراضي لهذا النوع</button>' : ''}</div>
+      </details>
       <details class="field" ${CERT._open ? 'open' : ''} id="ct-txt"><summary style="cursor:pointer;font-weight:700">✏️ تعديل نص الشهادة</summary>
         <div class="field"><label>العنوان</label><input class="inp" id="ct-title" value="${esc(T0.title || '')}"></div>
         <div class="field"><label>النص <span class="small muted">— يمكنك استخدام: {الاسم} {اللقب} {الفصل} {المعلم} {السبب} {الإنجاز} {العام} {التقدير} {المجمع}</span></label><textarea class="inp" id="ct-body" rows="6">${esc(T0.body || '')}</textarea></div>
         <div class="field"><label>اسم مدير المجمع (للتوقيع)</label><input class="inp" id="ct-mgr" value="${esc(S.settings.managerName || '')}"></div>
-        <label class="row small"><input type="checkbox" id="ct-tsig" ${CERT.teacherSig ? 'checked' : ''}> إظهار توقيع معلم الحلقة</label>
         ${can('certsDesign') ? `<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" id="ct-savetxt">💾 حفظ النص كافتراضي لهذا النوع</button><button class="btn sm ghost" id="ct-resettxt">↩️ النص الأصلي</button></div>` : ''}
       </details>
       <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="ct-print">🖨️ طباعة</button><button class="btn light" id="ct-word">📘 Word</button><button class="btn light" id="ct-pdf">📕 PDF</button><button class="btn light" id="ct-png">🖼️ صورة</button><span class="small muted" id="ct-n"></span></div>
@@ -191,7 +205,10 @@ function viewCerts(v) {
   $$('[name="ct-fp"]', v).forEach(r => r.onchange = () => { CERT_TMP(CERT.type).freePos = r.value; prev(); });
   on('#ct-ren', async () => { const v2 = await promptBox('✏️ اسم الشهادة (كما يظهر في القائمة)', certName(CERT.type)); if (!v2) return; renameCert(CERT.type, v2); viewCerts(v); }, 'click');
   on('#ct-mgr', e => { saveSettings({ managerName: e.target.value.trim() }); prev(); });
-  on('#ct-tsig', e => { CERT.teacherSig = e.target.checked; prev(); });
+  on('#ct-show', e => { CERT._open2 = e.target.open; }, 'toggle');
+  $$('[data-shw]', v).forEach(c => c.onchange = () => { CERT_SHOW_TMP[CERT.type] = Object.assign({}, CERT_SHOW_TMP[CERT.type] || {}, { [c.dataset.shw]: c.checked }); prev(); });
+  on('#sh-all', () => { const o = {}; (String(CERT.type).startsWith('u_') ? CUSTOM_PARTS : CERT_PARTS).forEach(([k]) => o[k] = true); CERT_SHOW_TMP[CERT.type] = o; re(); }, 'click');
+  on('#sh-save', () => { const all = Object.assign({}, S.settings.certShow || {}); all[CERT.type] = certShow(CERT.type); saveSettings({ certShow: all }); delete CERT_SHOW_TMP[CERT.type]; toast('✔️ حُفظت العناصر الظاهرة كافتراضي'); }, 'click');
   on('#ct-savetxt', () => { const all = Object.assign({}, S.settings.certTexts || {}); all[CERT.type] = { title: $('#ct-title', v).value, body: $('#ct-body', v).value, free: $('#ct-free', v).value, freePos: ($('[name="ct-fp"]:checked', v) || {}).value || 'after' }; saveSettings({ certTexts: all }); toast('✔️ حُفظ النص'); }, 'click');
   on('#ct-resettxt', () => { const all = Object.assign({}, S.settings.certTexts || {}); delete all[CERT.type]; saveSettings({ certTexts: all }); delete CERT_EDIT[CERT.type]; re(); }, 'click');
   on('#ct-print', () => certOutput('print'), 'click'); on('#ct-pdf', () => certOutput('pdf'), 'click'); on('#ct-png', () => certOutput('png'), 'click'); on('#ct-word', () => certOutput('word'), 'click');
