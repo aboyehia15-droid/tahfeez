@@ -442,3 +442,8 @@ select.in-g.g5{background:#e3f6ea}select.in-g.g4{background:#eaf4fb}select.in-g.
 body:has(#rc-alert:not(.on-page)) #app{padding-top:50px}
 @media print{#rc-alert{display:none!important}}
 body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
+/* ⚙️ اختيار ما يظهر في ملف التصدير */
+.exp-sel{background:#f6faf9;border:1px solid #d6e5e1;border-radius:12px;padding:8px 12px}.exp-sel>summary{cursor:pointer;font-weight:800;color:var(--teal,#0f5c55)}
+.exp-h{font-weight:700;margin:10px 0 4px;color:#0f5c55}.exp-chips{flex-wrap:wrap;gap:5px}.exp-chips .chip{padding:5px 9px;cursor:pointer;font-size:14px}
+.exp-rows{max-height:220px;overflow:auto;columns:2;column-gap:14px;font-size:14px;background:#fff;border:1px solid #e3ebe9;border-radius:8px;padding:6px 8px}.exp-rows label{display:block;break-inside:avoid;padding:2px 0}
+@media(max-width:600px){.exp-rows{columns:1}}

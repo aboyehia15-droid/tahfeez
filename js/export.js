@@ -2,18 +2,76 @@
 const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 const XL = { teal: 'FF0F5C55', tealPale: 'FFE8F4F1', line: 'FFB7C8C3', zebra: 'FFF7FAF9', red: 'FFB4232F', redPale: 'FFFDE2E4', bluePale: 'FFE6F0FB', gold: 'FFFDF3D6' };
 
+/* ===================== ⚙️ اختيار ما يظهر في الملف قبل التصدير =====================
+   الأجزاء (العنوان، الشعارات، البيانات، الملخص، العناوين، التوقيعات، الإيصالات)
+   والأعمدة لكل جدول، والصفوف (الطلاب) — وتُحفظ اختيارات الأجزاء والأعمدة لكل تقرير. */
+const EXP_PARTS = [['head', 'العنوان واسم المجمع', '.rep-head'], ['logos', 'الشعارات', '.rep-head img'], ['meta', 'بيانات التقرير (الفصل، المعلم، التاريخ…)', '.rep-meta'], ['kpis', 'بطاقات الملخص', '.kpis'],
+  ['sec', 'عناوين الأقسام', '.rep-sec'], ['foot', 'التوقيعات والختم', '.rep-foot'], ['rimg', 'صور الإيصالات', null], ['rlink', 'روابط الإيصالات', null]];
+const expKey = name => 'tz_expsel_' + String(name).split(' — ')[0].replace(/\s+/g, ' ').trim();
+function tblGrid(t) { // خريطة الخلايا: لكل خلية عمود بدايتها
+  const occ = new Set(), out = [];
+  $$('tr', t).forEach((tr, ri) => { let c = 0; $$('th,td', tr).forEach(td => { while (occ.has(ri + ':' + c)) c++; const rs = +(td.getAttribute('rowspan') || 1), cs = +(td.getAttribute('colspan') || 1);
+    out.push({ td, tr, ri, c, cs }); for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) if (y || x) occ.add((ri + y) + ':' + (c + x)); c += cs; }); });
+  return out;
+}
+function tblHeads(t) { const head = $$('tr', t).find(tr => tr.querySelector('th')); if (!head) return []; const hs = []; tblGrid(t).filter(x => x.tr === head).forEach(x => { for (let k = 0; k < x.cs; k++) hs.push(cellText(x.td).replace(/\s+/g, ' ').slice(0, 40) || ('عمود ' + (x.c + k + 1))); }); return hs; }
+function tblGroups(root) { const g = new Map(); $$('table', root).forEach(t => { const hs = tblHeads(t); if (!hs.length) return; const sig = hs.join('|'); if (!g.has(sig)) { let p = t.closest('.tbl-wrap') || t, sec = ''; while (p && (p = p.previousElementSibling)) { if (p.classList.contains('rep-sec')) { sec = cellText(p); break; } } g.set(sig, { sig, hs, tables: [], sec }); } g.get(sig).tables.push(t); }); return [...g.values()]; }
+const rowLabel = tr => { const cells = $$('td', tr).map(cellText).filter(x => x && !/^[\d٠-٩.,%\s-]+$/.test(x)); return (cells[0] || cellText(tr)).slice(0, 60); };
+function exportChooserHTML(root, name) {
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(expKey(name)) || '{}'); } catch (e) { return {}; } })();
+  const hasR = !!root.querySelector('img.rcp-th, a.rcp-link');
+  const parts = EXP_PARTS.filter(([k, , sel]) => sel ? root.querySelector(sel) : k === 'rimg' ? root.querySelector('img.rcp-th') : hasR);
+  const groups = tblGroups(root);
+  return `<details class="exp-sel" open><summary>⚙️ اختر ما يظهر في الملف</summary>
+    <div class="small muted" style="margin:4px 0 6px">أزل العلامة عمّا لا تريده. تُحفظ اختياراتك لهذا التقرير في المرات القادمة.</div>
+    ${parts.length ? `<div class="exp-h">الأجزاء</div><div class="row exp-chips">${parts.map(([k, t]) => `<label class="chip"><input type="checkbox" data-part="${k}" ${(saved.parts || {})[k] === false ? '' : 'checked'}> ${t}</label>`).join('')}</div>` : ''}
+    ${groups.map((g, gi) => { const off = (saved.cols || {})[g.sig] || []; const rows = g.tables.flatMap(t => $$('tr', t).filter(tr => !tr.querySelector('th') && $$('td', tr).length > 1));
+      return `<div class="exp-h">📋 ${esc(g.sec || 'الجدول' + (groups.length > 1 ? ' ' + (gi + 1) : ''))}${g.tables.length > 1 ? ` <span class="small muted">(${g.tables.length} جداول متشابهة)</span>` : ''} <label class="small" style="margin-inline-start:8px"><input type="checkbox" data-gall="${gi}" ${(saved.tbl || {})[g.sig] === false ? '' : 'checked'}> تصدير هذا الجدول</label></div>
+      <div class="small muted">الأعمدة:</div><div class="row exp-chips">${g.hs.map((h, ci) => `<label class="chip"><input type="checkbox" data-g="${gi}" data-col="${ci}" ${off.includes(h) ? '' : 'checked'}> ${esc(h)}</label>`).join('')}</div>
+      ${rows.length > 1 ? `<details style="margin:4px 0"><summary class="small">الصفوف (${rows.length}) — اختر ما يظهر</summary><div class="row small" style="gap:8px;margin:4px 0"><a href="javascript:void 0" data-rall="${gi}" data-v="1">تحديد الكل</a><a href="javascript:void 0" data-rall="${gi}" data-v="0">إلغاء الكل</a></div>
+        <div class="exp-rows">${rows.slice(0, 600).map((tr, ri) => `<label><input type="checkbox" data-g="${gi}" data-row="${ri}" checked> ${esc(rowLabel(tr))}</label>`).join('')}</div></details>` : ''}`; }).join('')}
+  </details>`;
+}
+function readExportSel(box, root, name) {
+  const groups = tblGroups(root); const sel = { parts: {}, cols: {}, tbl: {}, rowsOff: {} };
+  $$('[data-part]', box).forEach(c => sel.parts[c.dataset.part] = c.checked);
+  groups.forEach((g, gi) => { sel.cols[g.sig] = $$(`[data-g="${gi}"][data-col]`, box).filter(c => !c.checked).map(c => g.hs[+c.dataset.col]); const ta = $(`[data-gall="${gi}"]`, box); sel.tbl[g.sig] = ta ? ta.checked : true; sel.rowsOff[g.sig] = $$(`[data-g="${gi}"][data-row]`, box).filter(c => !c.checked).map(c => +c.dataset.row); });
+  try { localStorage.setItem(expKey(name), JSON.stringify({ parts: sel.parts, cols: sel.cols, tbl: sel.tbl })); } catch (e) {}
+  return sel;
+}
+/* نسخة من التقرير بعد تطبيق الاختيارات (تُلصق خارج الشاشة حتى تُقرأ كما تظهر) */
+function applyExportSel(root, sel) {
+  const holder = document.createElement('div'); holder.className = 'exp-holder'; holder.style.cssText = 'position:fixed;left:-30000px;top:0;width:1100px;background:#fff';
+  const c = root.cloneNode(true); c.removeAttribute('id'); holder.appendChild(c); document.body.appendChild(holder); setTimeout(() => holder.remove(), 180000);
+  const P = sel.parts || {};
+  EXP_PARTS.forEach(([k, , q]) => { if (q && P[k] === false) $$(q, c).forEach(x => x.remove()); });
+  if (P.rimg === false) $$('img.rcp-th', c).forEach(im => { const a = document.createElement('a'); a.className = 'rcp-link'; a.href = im.dataset.link || im.dataset.u || '#'; a.textContent = '🧾 فتح الإيصال'; im.replaceWith(a); });
+  if (P.rlink === false) { $$('a.rcp-link', c).forEach(a => a.replaceWith(document.createTextNode(''))); $$('img.rcp-th', c).forEach(im => { im.removeAttribute('data-link'); im.removeAttribute('data-u'); }); }
+  tblGroups(c).forEach(g => {
+    if (sel.tbl && sel.tbl[g.sig] === false) { g.tables.forEach(t => (t.closest('.tbl-wrap') || t).remove()); return; }
+    const offR = new Set((sel.rowsOff || {})[g.sig] || []);
+    if (offR.size) { const rows = g.tables.flatMap(t => $$('tr', t).filter(tr => !tr.querySelector('th') && $$('td', tr).length > 1)); rows.forEach((tr, i) => { if (offR.has(i)) tr.remove(); }); }
+    const off = new Set(((sel.cols || {})[g.sig] || []).map(h => g.hs.indexOf(h)).filter(i => i >= 0)); if (!off.size) return;
+    g.tables.forEach(t => tblGrid(t).forEach(x => { let n = 0; for (let k = 0; k < x.cs; k++) if (off.has(x.c + k)) n++; if (!n) return; if (n >= x.cs) x.td.remove(); else x.td.setAttribute('colspan', x.cs - n); }));
+  });
+  return c;
+}
+
 /* نافذة اختيار صيغة التصدير */
 function exportMenu(getRoot, name) {
-  const m = modal({ title: '📤 تصدير «' + esc(name) + '»', body: `
-    <p class="small muted" style="margin-top:0">يُصدَّر التقرير كما يظهر: الشعارات والعناوين والجداول بألوانها وحدودها، وبالعرض (أفقي).</p>
-    <button class="btn block" data-x="xlsx" style="margin-bottom:8px">📗 Excel منسق</button>
-    <button class="btn light block" data-x="doc" style="margin-bottom:8px">📘 Word</button>
-    <button class="btn light block" data-x="pdf" style="margin-bottom:8px">📕 PDF</button>
-    ${isLocal() ? '' : '<button class="btn light block" data-x="gsheet">🟩 Google Sheets (روابط الإيصالات فعّالة)</button>'}`, foot: false });
+  const root0 = getRoot(); if (!root0 || !root0.textContent.trim()) return toast('لا يوجد ما يُصدَّر');
+  const m = modal({ title: '📤 تصدير «' + esc(name) + '»', wide: true, body: `
+    <p class="small muted" style="margin-top:0">يُصدَّر التقرير بتنسيقه: الشعارات والعناوين والجداول بألوانها وحدودها، وبالعرض (أفقي).</p>
+    ${exportChooserHTML(root0, name)}
+    <div class="grid g2" style="margin-top:10px"><button class="btn block" data-x="xlsx">📗 Excel منسق</button><button class="btn light block" data-x="doc">📘 Word</button>
+    <button class="btn light block" data-x="pdf">📕 PDF</button>${isLocal() ? '' : '<button class="btn light block" data-x="gsheet">🟩 Google Sheets</button>'}</div>`, foot: false });
   m.el.addEventListener('click', async e => {
-    const b = e.target.closest('[data-x]'); if (!b) return; m.close();
-    const root = getRoot(); if (!root || !root.textContent.trim()) return toast('لا يوجد ما يُصدَّر');
-    if ($('img.rcp-th', root)) { toast('⏳ تجهيز صور الإيصالات…', 2500); await fillRcpThumbs(root); }
+    const ra = e.target.closest('[data-rall]'); if (ra) { $$(`[data-g="${ra.dataset.rall}"][data-row]`, m.el).forEach(c => c.checked = ra.dataset.v === '1'); return; }
+    const b = e.target.closest('[data-x]'); if (!b) return;
+    const sel = readExportSel(m.el, root0, name); m.close();
+    if ($('img.rcp-th', root0) && sel.parts.rimg !== false) { toast('⏳ تجهيز صور الإيصالات…', 2500); await fillRcpThumbs(root0); }
+    const root = applyExportSel(root0, sel);
+    if (!root.textContent.trim()) return toast('لم يبق شيء للتصدير — اختر بعض الأجزاء');
     if (b.dataset.x === 'xlsx') exportReportExcel(root, name);
     if (b.dataset.x === 'doc') exportReportWord(root, name);
     if (b.dataset.x === 'pdf') exportReportPDF(root, name);
@@ -26,6 +84,20 @@ async function imgB64(src) {
   try { const blob = await (await fetch(src)).blob(); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(blob); }); } catch (e) { return null; }
 }
 function gridCols(t) { let mx = 0; $$('tr', t).forEach(tr => { let n = 0; $$('th,td', tr).forEach(c => n += +(c.getAttribute('colspan') || 1)); mx = Math.max(mx, n); }); return mx; }
+/* نص الخلية مع روابطها (كل إيصال رابط مستقل داخل الخلية نفسها في Google Sheets) */
+function richCell(td) {
+  if (!td.querySelector('a[href^="http"], img.rcp-th[data-link]')) return cellText(td);
+  let t = '', links = [];
+  const add = (s, u) => { if (!s) return; if (t && !/\s$/.test(t) && u) t += ' '; const st = t.length; t += s; if (u) links.push([st, t.length, u]); };
+  const walk = n => { if (n.nodeType === 3) return add(n.textContent.replace(/\s+/g, ' ')); if (n.nodeType !== 1) return;
+    if (n.tagName === 'IMG' && n.classList.contains('rcp-th')) return add('🧾 فتح الإيصال', n.dataset.link || n.dataset.u);
+    if (n.tagName === 'A' && /^http/.test(n.href)) return add(n.textContent.trim() === '🧾' || n.textContent.trim() === '📎' ? '🧾 إيصال' : n.textContent.trim(), n.href);
+    if (n.tagName === 'BR' || /^(DIV|P)$/.test(n.tagName)) { if (t && !t.endsWith('\n')) t += '\n'; }
+    n.childNodes.forEach(walk); };
+  td.childNodes.forEach(walk); const lead = t.length - t.trimStart().length; t = t.trim();
+  links = links.map(([a, b, u]) => [Math.max(0, a - lead), Math.min(t.length, b - lead), u]).filter(([a, b]) => b > a);
+  return links.length ? { t, links } : t;
+}
 function cellLink(td) { const im = td.querySelector('img.rcp-th[data-link]'); if (im && im.dataset.link) return im.dataset.link; const a = td.querySelector('a[href^="http"]'); return a ? a.href : ''; }
 function cellText(el) { return (el.innerText || el.textContent || '').replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim(); }
 async function exportReportExcel(root, name) {
@@ -176,9 +248,8 @@ async function exportReportGSheet(root, name) {
     const table = t => { const occ = new Set(); const r0 = rows.length;
       $$('tr', t).forEach((tr, ri) => { const row = new Array(W).fill(''); let c = 0; const isHead = tr.parentElement.tagName === 'THEAD' || [...tr.children].every(x => x.tagName === 'TH');
         $$('th,td', tr).forEach(td => { while (occ.has(ri + ':' + c)) c++; const rs = +(td.getAttribute('rowspan') || 1), cs = +(td.getAttribute('colspan') || 1);
-          const lk = cellLink(td); let v = td.querySelector('img.rcp-th') ? '' : cellText(td);
-          if (lk) v = '=HYPERLINK(' + q(lk) + ',' + q(v && v !== '🧾' && v !== '📎' ? (td.querySelector('img.rcp-th') ? '🧾 فتح الإيصال' : v) : '🧾 فتح الإيصال') + ')';
-          else if (/^=/.test(v)) v = "'" + v;
+          let v = richCell(td);
+          if (typeof v === 'string' && /^=/.test(v)) v = "'" + v;
           if (c < W) row[c] = v;
           for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) if (y || x) occ.add((ri + y) + ':' + (c + x));
           if (rs > 1 || cs > 1) merges.push([r0 + ri + 1, c + 1, rs, cs]); c += cs; });
