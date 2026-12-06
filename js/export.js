@@ -8,7 +8,8 @@ function exportMenu(getRoot, name) {
     <p class="small muted" style="margin-top:0">يُصدَّر التقرير كما يظهر: الشعارات والعناوين والجداول بألوانها وحدودها، وبالعرض (أفقي).</p>
     <button class="btn block" data-x="xlsx" style="margin-bottom:8px">📗 Excel منسق</button>
     <button class="btn light block" data-x="doc" style="margin-bottom:8px">📘 Word</button>
-    <button class="btn light block" data-x="pdf">📕 PDF</button>`, foot: false });
+    <button class="btn light block" data-x="pdf" style="margin-bottom:8px">📕 PDF</button>
+    ${isLocal() ? '' : '<button class="btn light block" data-x="gsheet">🟩 Google Sheets (روابط الإيصالات فعّالة)</button>'}`, foot: false });
   m.el.addEventListener('click', async e => {
     const b = e.target.closest('[data-x]'); if (!b) return; m.close();
     const root = getRoot(); if (!root || !root.textContent.trim()) return toast('لا يوجد ما يُصدَّر');
@@ -16,6 +17,7 @@ function exportMenu(getRoot, name) {
     if (b.dataset.x === 'xlsx') exportReportExcel(root, name);
     if (b.dataset.x === 'doc') exportReportWord(root, name);
     if (b.dataset.x === 'pdf') exportReportPDF(root, name);
+    if (b.dataset.x === 'gsheet') exportReportGSheet(root, name);
   });
 }
 
@@ -24,6 +26,7 @@ async function imgB64(src) {
   try { const blob = await (await fetch(src)).blob(); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(blob); }); } catch (e) { return null; }
 }
 function gridCols(t) { let mx = 0; $$('tr', t).forEach(tr => { let n = 0; $$('th,td', tr).forEach(c => n += +(c.getAttribute('colspan') || 1)); mx = Math.max(mx, n); }); return mx; }
+function cellLink(td) { const im = td.querySelector('img.rcp-th[data-link]'); if (im && im.dataset.link) return im.dataset.link; const a = td.querySelector('a[href^="http"]'); return a ? a.href : ''; }
 function cellText(el) { return (el.innerText || el.textContent || '').replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim(); }
 async function exportReportExcel(root, name) {
   toast('⏳ جاري إنشاء ملف Excel…', 3000);
@@ -68,13 +71,15 @@ async function exportReportExcel(root, name) {
           const bd = { style: 'thin', color: { argb: head ? XL.teal : XL.line } };
           for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) { const cc = ws.getCell(r + y, c + x); cc.border = { top: bd, left: bd, bottom: bd, right: bd }; if (y || x) occ.add((r + y) + ':' + (c + x)); }
           if (rs > 1 || cs > 1) { try { ws.mergeCells(r, c, r + rs - 1, c + cs - 1); } catch (e) {} }
-          const th = td.querySelector('img.rcp-th');
-          if (th && /^data:image\/(png|jpe?g|gif)/.test(th.getAttribute('src') || '')) {
-            const src = th.getAttribute('src'); const ext = /png/.test(src.slice(0, 20)) ? 'png' : /gif/.test(src.slice(0, 20)) ? 'gif' : 'jpeg';
-            ws.addImage(wb.addImage({ base64: src, extension: ext }), { tl: { col: c - 1 + 0.15, row: r - 1 + 0.08 }, ext: { width: 72, height: 92 }, editAs: 'oneCell' });
-            cell.value = ''; widths[c] = Math.max(widths[c] || 8, 13); maxLines = Math.max(maxLines, 5);
-            if (th.dataset.u) cell.value = { text: ' ', hyperlink: th.dataset.u };
-          }
+          const th = td.querySelector('img.rcp-th'); const lnk = cellLink(td);
+          if (th) { // صورة الإيصال + رابط «فتح الإيصال» تحتها (يبقى الرابط فعّالاً في Google Sheets)
+            const src = th.getAttribute('src') || '';
+            if (/^data:image\/(png|jpe?g|gif)/.test(src)) { const ext = /png/.test(src.slice(0, 20)) ? 'png' : /gif/.test(src.slice(0, 20)) ? 'gif' : 'jpeg';
+              ws.addImage(wb.addImage({ base64: src, extension: ext }), { tl: { col: c - 1 + 0.2, row: r - 1 + 0.05 }, ext: { width: 64, height: 80 }, editAs: 'oneCell' }); maxLines = Math.max(maxLines, 7); }
+            widths[c] = Math.max(widths[c] || 8, 15);
+            cell.value = lnk ? { text: '🧾 فتح الإيصال', hyperlink: lnk } : '';
+            cell.alignment = { horizontal: 'center', vertical: 'bottom', wrapText: true }; cell.font = { name: 'Tajawal', size: 10.5, underline: true, color: { argb: 'FF1565C0' } };
+          } else if (lnk) { cell.value = { text: v || '🧾 فتح الإيصال', hyperlink: lnk }; cell.font = Object.assign({}, cell.font, { underline: true, color: { argb: 'FF1565C0' } }); }
           const lines = v.split('\n'); const longest = Math.max(...lines.map(l => l.length));
           if (cs === 1) widths[c] = Math.max(widths[c] || 8, Math.min(longest + 2, head ? 22 : 42));
           maxLines = Math.max(maxLines, lines.length + (longest > 42 ? Math.floor(longest / 42) : 0));
@@ -157,4 +162,44 @@ async function exportReportWord(root, name) {
 function exportReportPDF(root, name) {
   const c = cleanClone(root);
   downloadPDF(`<div class="pdf-holder">${c.innerHTML}</div>`, name, true);
+}
+
+/* ——— 🟩 تصدير مباشر إلى Google Sheets (ملف جديد في Drive المجمع، بالتنسيق والروابط الفعالة) ——— */
+async function exportReportGSheet(root, name) {
+  toast('⏳ جاري إنشاء ملف Google Sheets…', 6000);
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const blocks = $$('.report', root); const list = blocks.length ? blocks : [root]; const sheets = [];
+  list.forEach((rep, bi) => {
+    const meta = $('.rep-meta b', rep); let sn = (list.length > 1 && meta ? meta.textContent : ($('.rep-head h2', rep) || {}).textContent || name) || ('تقرير ' + (bi + 1));
+    const W = Math.max(4, ...$$('table', rep).map(gridCols)); const rows = [], styles = [], merges = [];
+    const line = (t, st) => { if (!t) return; const row = new Array(W).fill(''); row[0] = t; rows.push(row); styles.push(st); merges.push([rows.length, 1, 1, W]); };
+    const table = t => { const occ = new Set(); const r0 = rows.length;
+      $$('tr', t).forEach((tr, ri) => { const row = new Array(W).fill(''); let c = 0; const isHead = tr.parentElement.tagName === 'THEAD' || [...tr.children].every(x => x.tagName === 'TH');
+        $$('th,td', tr).forEach(td => { while (occ.has(ri + ':' + c)) c++; const rs = +(td.getAttribute('rowspan') || 1), cs = +(td.getAttribute('colspan') || 1);
+          const lk = cellLink(td); let v = td.querySelector('img.rcp-th') ? '' : cellText(td);
+          if (lk) v = '=HYPERLINK(' + q(lk) + ',' + q(v && v !== '🧾' && v !== '📎' ? (td.querySelector('img.rcp-th') ? '🧾 فتح الإيصال' : v) : '🧾 فتح الإيصال') + ')';
+          else if (/^=/.test(v)) v = "'" + v;
+          if (c < W) row[c] = v;
+          for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) if (y || x) occ.add((ri + y) + ':' + (c + x));
+          if (rs > 1 || cs > 1) merges.push([r0 + ri + 1, c + 1, rs, cs]); c += cs; });
+        rows.push(row); styles.push(isHead ? 'head' : 'body'); });
+      rows.push(new Array(W).fill('')); styles.push('gap'); };
+    const walk = el => { if (el.nodeType !== 1 || el.classList.contains('no-print')) return; const cl = el.classList;
+      if (cl.contains('rep-head')) { line(cellText($('h2', el)), 'title'); $$('.c > div', el).forEach(d => line(cellText(d), 'sub')); return; }
+      if (cl.contains('rep-meta')) return line([...el.children].map(cellText).filter(Boolean).join('    ·    ') || cellText(el), 'meta');
+      if (cl.contains('kpis')) return line($$('.kpi', el).map(k => cellText($('.t', k)) + ': ' + cellText($('.v', k))).join('    ·    '), 'meta');
+      if (el.tagName === 'TABLE') return table(el);
+      if (cl.contains('rep-sec') || /^H[1-6]$/.test(el.tagName)) return line(cellText(el), 'sec');
+      if (cl.contains('rep-foot')) return line([...el.children].map(cellText).join('          '), 'body');
+      if (el.querySelector('table,.rep-head,.rep-meta,.kpis,.rep-sec,h2,h3,h4,.rep-foot')) return [...el.children].forEach(walk);
+      const t = cellText(el); if (t) line(t.slice(0, 1500), 'body'); };
+    [...rep.children].forEach(walk);
+    sheets.push({ name: sn.replace(/[\[\]\*\?\/\\:]/g, ' ').trim().slice(0, 90) || 'تقرير', rows, styles, merges });
+  });
+  try {
+    const r = await api('exportSheet', { title: name + ' — ' + fmtDate(todayISO(), false), sheets });
+    if (!r.ok) throw new Error(r.error || 'تعذر الإنشاء');
+    const m = modal({ title: '🟩 تم إنشاء ملف Google Sheets', body: `<p>حُفظ الملف في Google Drive الخاص بالمجمع (مجلد «التصدير»). روابط الإيصالات فيه فعّالة: اضغط على «🧾 فتح الإيصال» لفتح الإيصال.</p><a class="btn block" href="${esc(r.url)}" target="_blank">📂 فتح الملف</a>`, foot: false });
+    try { window.open(r.url, '_blank'); } catch (e) {}
+  } catch (e) { toast('⚠️ ' + e.message); }
 }

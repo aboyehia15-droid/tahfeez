@@ -42,7 +42,7 @@ function subFolder_(name) {
   var props = PropertiesService.getScriptProperties(); var key = 'FOLDER_' + name;
   var id = props.getProperty(key);
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
-  var f = DriveApp.createFolder({ media: 'تسجيلات التسميع والاختبارات', sheets: 'أوراق إجابات الاختبارات', 'receipts-in': 'إيصالات السداد الواردة من أولياء الأمور', certs: 'نماذج الشهادات' }[name] || name);
+  var f = DriveApp.createFolder({ media: 'تسجيلات التسميع والاختبارات', sheets: 'أوراق إجابات الاختبارات', 'receipts-in': 'إيصالات السداد الواردة من أولياء الأمور', certs: 'نماذج الشهادات', exports: 'التصدير' }[name] || name);
   props.setProperty(key, f.getId()); return f;
 }
 
@@ -333,6 +333,37 @@ function route_(r) {
     return { ok: true, url: 'https://drive.google.com/file/d/' + file.getId() + '/view', id: file.getId() };
   }
 
+  if (a === 'exportSheet') { // تصدير تقرير إلى ملف Google Sheets جديد بالتنسيق والروابط الفعالة
+    if (!perm_(me, 'export')) return { ok: false, error: 'ليست لديك صلاحية التصدير' };
+    var ssE = SpreadsheetApp.create(String(r.title || 'تقرير').slice(0, 120)); var first = true;
+    (r.sheets || []).slice(0, 60).forEach(function (sd, si) {
+      var rows = sd.rows || []; if (!rows.length) return; var W = rows[0].length;
+      var nm = String(sd.name || ('تقرير ' + (si + 1))).slice(0, 90); var k = 2; while (ssE.getSheetByName(nm)) nm = String(sd.name).slice(0, 85) + ' ' + (k++);
+      var sh = first ? ssE.getSheets()[0].setName(nm) : ssE.insertSheet(nm); first = false;
+      sh.setRightToLeft(true);
+      if (sh.getMaxColumns() < W) sh.insertColumnsAfter(sh.getMaxColumns(), W - sh.getMaxColumns());
+      if (sh.getMaxRows() < rows.length + 2) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 2 - sh.getMaxRows());
+      rows = rows.map(function (row) { return row.map(function (v) { return v == null ? '' : (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && v.length < 15 && !/^0\d/.test(v) ? Number(v) : v); }); });
+      var rg = sh.getRange(1, 1, rows.length, W); rg.setValues(rows);
+      rg.setFontFamily('Tajawal').setFontSize(11).setVerticalAlignment('middle').setHorizontalAlignment('center').setWrap(true);
+      (sd.merges || []).forEach(function (m) { try { if (m[2] > 1 || m[3] > 1) sh.getRange(m[0], m[1], m[2], Math.min(m[3], W - m[1] + 1)).merge(); } catch (e) {} });
+      var st = sd.styles || [];
+      st.forEach(function (t, i) { var rr = sh.getRange(i + 1, 1, 1, W);
+        if (t === 'title') rr.setFontSize(16).setFontWeight('bold').setFontColor('#0f5c55');
+        else if (t === 'sub') rr.setFontColor('#4e5a58');
+        else if (t === 'meta') rr.setBackground('#e8f4f1').setHorizontalAlignment('right');
+        else if (t === 'sec') rr.setFontWeight('bold').setFontColor('#0f5c55').setFontSize(12).setHorizontalAlignment('right');
+        else if (t === 'head') rr.setBackground('#0f5c55').setFontColor('#ffffff').setFontWeight('bold').setBorder(true, true, true, true, true, true, '#0f5c55', SpreadsheetApp.BorderStyle.SOLID);
+        else if (t === 'body') { if (st[i - 1] === 'head' || st[i - 1] === 'body') rr.setBorder(true, true, true, true, true, true, '#b7c8c3', SpreadsheetApp.BorderStyle.SOLID); }
+      });
+      // روابط الإيصالات بلون الروابط
+      rows.forEach(function (row, i) { row.forEach(function (v, j) { if (typeof v === 'string' && /^=HYPERLINK\(/i.test(v)) sh.getRange(i + 1, j + 1).setFontColor('#1565c0').setFontLine('underline'); }); });
+      for (var c = 1; c <= W; c++) { var mx = 6; rows.forEach(function (row, i) { if (st[i] === 'head' || st[i] === 'body') { var v = String(row[c - 1] || ''); if (/^=HYPERLINK/i.test(v)) v = 'فتح الإيصال  '; mx = Math.max(mx, Math.min(v.length, 45)); } }); sh.setColumnWidth(c, Math.round(mx * 7.5 + 18)); }
+      var hi = st.indexOf('head'); if (hi >= 0 && hi < 8) sh.setFrozenRows(hi + 1);
+    });
+    var fE = DriveApp.getFileById(ssE.getId()); subFolder_('exports').addFile(fE); try { DriveApp.getRootFolder().removeFile(fE); } catch (e) {}
+    return { ok: true, url: ssE.getUrl() };
+  }
   if (a === 'certImg') { // خلفية نموذج شهادة (من مجلد الشهادات فقط)
     try { var fC = DriveApp.getFileById(r.id); var par = fC.getParents(); var okC = false; while (par.hasNext()) if (par.next().getId() === subFolder_('certs').getId()) okC = true;
       if (!okC) return { ok: false, error: 'ملف غير مسموح' }; var bC = fC.getBlob(); return { ok: true, data: 'data:' + bC.getContentType() + ';base64,' + Utilities.base64Encode(bC.getBytes()) };

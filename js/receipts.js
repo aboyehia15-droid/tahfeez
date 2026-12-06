@@ -139,10 +139,11 @@ const RTH = {};
 function payFileId(p) { if (p.receiptFileId) return p.receiptFileId; const m = String(p.receiptUrl || '').match(/\/d\/([\w-]{10,})/) || String(p.receiptUrl || '').match(/[?&]id=([\w-]{10,})/); return m ? m[1] : ''; }
 function showRcpt() { try { return localStorage.getItem('tz_rcpt') === '1'; } catch (e) { return false; } }
 function setShowRcpt(v) { try { localStorage.setItem('tz_rcpt', v ? '1' : '0'); } catch (e) {} }
+function rcpUrl(p) { const f = payFileId(p); return p.receiptUrl || (f ? 'https://drive.google.com/file/d/' + f + '/view' : ''); }
 function rcpThumb(p) {
   const f = payFileId(p);
   if (!f) return p.receiptUrl ? `<a href="${esc(p.receiptUrl)}" target="_blank">📎</a>` : '<span class="rcp-none">—</span>';
-  return `<img class="rcp-th" data-f="${f}" data-u="${esc(p.receiptUrl || '')}" data-n="${esc((byId('students', p.studentId) || {}).name || '')}" alt="🧾" title="${num(p.amount)} — ${fmtDate(p.date, false)}" width="70" height="90"${RTH[f] ? ` src="${RTH[f]}"` : ''}>`;
+  return `<img class="rcp-th" data-link="${esc(rcpUrl(p))}" data-f="${f}" data-u="${esc(p.receiptUrl || '')}" data-n="${esc((byId('students', p.studentId) || {}).name || '')}" alt="🧾" title="${num(p.amount)} — ${fmtDate(p.date, false)}" width="70" height="90"${RTH[f] ? ` src="${RTH[f]}"` : ''}>`;
 }
 async function fillRcpThumbs(root) {
   if (!root) return;
@@ -155,6 +156,7 @@ async function fillRcpThumbs(root) {
   imgs.forEach(im => { if (RTH[im.dataset.f]) im.src = RTH[im.dataset.f]; else im.classList.add('rcp-miss'); });
 }
 document.addEventListener('click', e => {
+  const lk = e.target.closest('a.rcp-link[data-f]'); if (lk && !lk.dataset.u) { e.preventDefault(); return showReceiptImage({ fileId: lk.dataset.f, studentName: lk.dataset.n || '' }); }
   const im = e.target.closest('img.rcp-th'); if (!im) return;
   if (im.dataset.u) return window.open(im.dataset.u, '_blank');
   showReceiptImage({ fileId: im.dataset.f, studentName: im.dataset.n });
