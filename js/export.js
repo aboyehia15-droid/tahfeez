@@ -56,6 +56,8 @@ function applyExportSel(root, sel) {
     if (offR.size) { const rows = g.tables.flatMap(t => $$('tr', t).filter(tr => !tr.querySelector('th') && !tr.dataset.cont && $$('td', tr).length > 1)); rows.forEach((tr, i) => { if (!offR.has(i)) return; if (tr.dataset.grp) $$(`tr[data-grp="${tr.dataset.grp}"]`, tr.parentNode).forEach(x => x.remove()); else tr.remove(); }); }
     const off = new Set(((sel.cols || {})[g.sig] || []).map(h => g.hs.indexOf(h)).filter(i => i >= 0)); if (!off.size) return;
     g.tables.forEach(t => tblGrid(t).forEach(x => { let n = 0; for (let k = 0; k < x.cs; k++) if (off.has(x.c + k)) n++; if (!n) return; if (n >= x.cs) x.td.remove(); else x.td.setAttribute('colspan', x.cs - n); }));
+    // إذا أُخفيت كل أعمدة الدفعات: صف واحد لكل طالب
+    g.tables.forEach(t => { const cont = $$('tr[data-cont]', t); if (cont.length && cont.every(tr => !tr.children.length)) { cont.forEach(tr => tr.remove()); $$('td[rowspan]', t).forEach(td => td.removeAttribute('rowspan')); } });
   });
   return c;
 }

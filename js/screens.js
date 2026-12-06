@@ -561,11 +561,12 @@ function viewFees(v, sub) {
   ['#fq', '#fc', '#fs'].forEach(s => $(s).addEventListener('input', draw));
   $('#frcp').onchange = e => { setShowRcpt(e.target.checked); draw(); };
   const feesDoc = () => { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;width:1100px'; box.innerHTML = `<div class="report">${feesReport($('#fc').value, { ids: rows().map(x => x.st.id), rcpt: showRcpt() })}</div>`; document.body.appendChild(box); setTimeout(() => box.remove(), 120000); return box; };
+  const feesDocFull = () => { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;width:1100px'; box.innerHTML = `<div class="report">${feesReport($('#fc').value, { ids: rows().map(x => x.st.id), rcpt: true })}</div>`; document.body.appendChild(box); setTimeout(() => box.remove(), 120000); return box; }; // التصدير: كل البنود متاحة للاختيار دائماً
   $('#fprint').onclick = async () => { const b = feesDoc(); await fillRcpThumbs(b); printEl(b.firstElementChild, true); };
   $('#ft').onclick = e => { const ru = e.target.closest('[data-rup]'); if (ru) return isLocal() ? toast('يحتاج الربط بالخادم') : parentReceiptDialog(byId('students', ru.dataset.rup)); const b = e.target.closest('[data-pay]'); if (b) paymentDialog(byId('students', b.dataset.pay), draw); const d = e.target.closest('[data-disc]'); if (d) discountDialog(byId('students', d.dataset.disc), draw); };
   $('#setfee').onclick = feesSettingsDialog;
   $('#remind').onclick = () => waCompose('fee', rows().filter(x => x.r > 0).map(x => x.st));
-  $('#fexp').onclick = () => exportMenu(feesDoc, 'كشف الرسوم والسداد' + ($('#fc').value ? ' — ' + byId('classes', $('#fc').value).name : ''));
+  $('#fexp').onclick = () => exportMenu(feesDocFull, 'كشف الرسوم والسداد' + ($('#fc').value ? ' — ' + byId('classes', $('#fc').value).name : ''));
 }
 function fileToDataURL(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); }); }
 async function uploadReceipt(dataURL, name) {
