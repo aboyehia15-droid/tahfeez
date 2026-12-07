@@ -56,6 +56,7 @@ function ttPut(row, later) { clearTimeout(_ttT[row.id]); if (later) _ttT[row.id]
 let TT = { g: '', tab: 'group', kid: '', day: 0, ps: '' };
 
 function intTabs(cur) {
+  if (!canIntPage()) return `<div class="card small" style="background:#eef6ff;border:1px solid #cfe3f7">👁️ للاطلاع فقط — تظهر لك بيانات طلاب فصلك في الوحدة. الإضافة والتعديل للمتابِع والإدارة.</div>`;
   return `<div class="tabs"><button class="${cur === 'int' ? 'on' : ''}" onclick="location.hash='#/internal'">🔍 المتابعات الداخلية</button><button class="${cur === 'tt' ? 'on' : ''}" onclick="location.hash='#/internal/tt'">🩺 وحدة علاج التعثر القرآني</button></div>`;
 }
 

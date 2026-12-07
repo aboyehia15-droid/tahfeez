@@ -262,7 +262,7 @@ function route_(r) {
       var my = data.classes.filter(function (c) { return c.teacherId === me.id || (c.teacherIds || []).indexOf(me.id) >= 0; }).map(function (c) { return c.id; });
       var folT = perm_(me, 'follower'); // المعلم المتابِع يرى طلاب كل الفصول ليتابعهم
       if (!folT) data.students = data.students.filter(function (s) { return my.indexOf(s.classId) >= 0; });
-      data.internal = (data.internal || []).filter(function (x) { return my.indexOf(x.classId) >= 0 || x.fid === me.id || x.enteredBy === me.id; });
+      data.internal = (data.internal || []).filter(function (x) { return my.indexOf(x.classId) >= 0 || x.fid === me.id || x.enteredBy === me.id || x.kind === 'ttg'; }); // المجموعات العلاجية للاطلاع
       data.records = data.records.filter(function (x) { return my.indexOf(x.classId) >= 0; });
       data.results = data.results.filter(function (x) { return my.indexOf(x.classId) >= 0; });
       data.exams = data.exams.filter(function (e) { return (e.classIds || []).some(function (c) { return my.indexOf(c) >= 0; }); });

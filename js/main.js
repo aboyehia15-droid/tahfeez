@@ -10,7 +10,7 @@ function render() {
   const [, page = 'home', sub, arg] = (location.hash || '#/home').split('/');
   if (page === 'tv') return viewTV(app);
   const ROUTE_PERM = { daily: 'daily', students: 'students', register: 'register', classes: 'classes', exams: 'exams', reports: 'reports', certs: 'certs', outbox: 'outbox', leaders: 'leaders', fees: 'fees', settings: 'settings' };
-  if ((page === 'internal' && !canIntPage()) || (ROUTE_PERM[page] && !can(ROUTE_PERM[page]))) { toast('🔒 ليست لديك صلاحية للدخول على هذا القسم'); location.hash = '#/home'; return; }
+  if ((page === 'internal' && !canIntPage() && !(sub === 'tt' && canTT())) || (ROUTE_PERM[page] && !can(ROUTE_PERM[page]))) { toast('🔒 ليست لديك صلاحية للدخول على هذا القسم'); location.hash = '#/home'; return; }
   const fn = ROUTES[page] || viewHome;
   const scrollY = window.scrollY;
   const keep = app._page === page + '/' + (sub || '');

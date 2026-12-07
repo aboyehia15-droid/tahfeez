@@ -19,7 +19,7 @@ const ROLE_AR = { admin: 'مدير', supervisor: 'مشرف', teacher: 'معلم'
 /* ما يراه المستخدم: الإدارة كل شيء، والمعلم ما يخص طلاب فصوله أو ما سجّله هو */
 function intVisibleAll() {
   const all = T('internal'); if (!S.me || S.me.role !== 'teacher' || can('intView')) return all;
-  const my = myClasses().map(c => c.id); return all.filter(x => my.includes(x.classId) || x.fid === S.me.id || x.enteredBy === S.me.id);
+  const my = myClasses().map(c => c.id); return all.filter(x => my.includes(x.classId) || x.fid === S.me.id || x.enteredBy === S.me.id || x.kind === 'ttg');
 }
 /* بيانات «وحدة علاج التعثر» (kind: tt / ttg) لها شاشتها الخاصة، ولا تدخل في قائمة المتابعات ولا تقريرها */
 function intVisible() { return intVisibleAll().filter(x => x.kind !== 'tt' && x.kind !== 'ttg'); }
@@ -220,6 +220,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-inta
    الإدارة والمشرف والمتابِع المختار يفتحون صفحة المتابعة. بقية المعلمين لا تظهر لهم الصفحة،
    ويرون فقط ملاحظات المتابِعين على طلاب فصولهم (صفحة «ملاحظات المتابعة» والتنبيه). */
 function canIntPage() { return isLocal() || can('follower') || can('intView'); }
+/* وحدة علاج التعثر: يراها المعلمون للاطلاع فقط (طلاب فصولهم)، والإضافة والتعديل للمتابِع */
+function canTT() { return canIntPage() || (S.me && S.me.role === 'teacher'); }
 function isFollower(u) { return !!u && (u.role === 'admin' || permOf(u.role, u.id, 'follower')); }
 function intClasses() { return S.me && S.me.role === 'teacher' && can('follower') ? T('classes').slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')) : myClasses(); }
 function viewIntNotes(v) {

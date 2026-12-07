@@ -10,6 +10,7 @@ function NAV() {
     can('exams') && { k: 'exams', t: 'الاختبارات', ic: '📝' },
     can('reports') && { k: 'reports', t: 'التقارير', ic: '📊' },
     canIntPage() && { k: 'internal', t: 'المتابعة الداخلية', ic: '🔍', badge: intNewForMe().length || '' },
+    !canIntPage() && canTT() && { k: 'internal/tt', t: 'وحدة علاج التعثر', ic: '🩺' },
     !canIntPage() && S.me && S.me.role === 'teacher' && { k: 'intnotes', t: 'ملاحظات المتابعة', ic: '🔍', badge: intNewForMe().length || '' },
     f.certs !== false && can('certs') && { k: 'certs', t: 'الشهادات', ic: '🎓' },
     can('outbox') && (S.settings.waMode === 'center' || T('outbox').length) && { k: 'outbox', t: 'صندوق رسائل الواتساب', ic: '📮', badge: T('outbox').filter(x => x.status !== 'sent').length || '' },
