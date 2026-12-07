@@ -112,6 +112,7 @@ function recordEditor(s, date, opt) {
     <div id="eb"></div>`;
   const eb = $('#eb', body);
   bindSubjBar(body, eb, subj, c);
+  setupSwipe(body, eb);
   const drawBody = () => {
     syncCurErrs();
     if (r.att === 'a' || r.att === 'e') { eb.innerHTML = `<div class="sec" id="sec-absent">${r.att === 'a' ? '❌ الطالب غائب' : 'ℹ️ الطالب مستأذن'} — <span class="muted">لا يُسجَّل له حفظ أو مراجعة.</span><div class="field" style="margin-top:8px"><label>ملاحظة (اختياري)</label><textarea class="inp" id="enote">${esc(r.note || '')}</textarea></div></div>`; $('#enote', eb).oninput = e => r.note = e.target.value; return; }
@@ -416,7 +417,7 @@ function subjBarHTML(subj, c) {
   const o = subjBarOptions(subj); if (o.length <= 3) return '';
   let cur = 'all'; try { cur = localStorage.getItem('tz_dsubj_' + (c ? c.id : '')) || 'all'; } catch (e) {}
   if (!o.some(x => x[0] === cur)) cur = 'all';
-  return `<div class="subj-bar"><label>المادة:</label><select class="inp" id="rsubjsel">${o.map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>
+  return `<div class="subj-bar"><button type="button" class="subj-mini" data-subjmini>📚 <b></b> <span class="small">▾ تغيير المادة</span></button><label>المادة:</label><select class="inp" id="rsubjsel">${o.map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <div class="subj-chips">${o.map(([k, t]) => `<button type="button" class="chip ${k === cur ? 'on' : ''}" data-ds="${k}" title="${esc(t.split(' ').slice(1).join(' '))}" aria-label="${esc(t.split(' ').slice(1).join(' '))}" data-tip="${esc(t.split(' ').slice(1).join(' '))}">${t.split(' ')[0]}</button>`).join('')}</div><style id="rsubj-css"></style></div>`;
 }
 function bindSubjBar(body, eb, subj, c) {
@@ -426,9 +427,47 @@ function bindSubjBar(body, eb, subj, c) {
     try { localStorage.setItem('tz_dsubj_' + (c ? c.id : ''), k); } catch (e) {}
     const keep = k === 'all' ? null : (SUBJ_SECS[k] ? SUBJ_SECS[k].map(x => '#sec-' + x) : [`[data-cur="${k}"]`]);
     $('#rsubj-css', body).textContent = keep ? `#eb > .sec${keep.concat(['#sec-absent']).map(x => `:not(${x})`).join('')}{display:none}` : '';
-    const first = keep && $(keep.join(','), eb); if (first) first.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const first = keep && $(keep.join(','), eb); if (first && !isSwipe()) first.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const bar = sel.closest('.subj-bar'); const mb = $('[data-subjmini] b', bar); if (mb) mb.textContent = sel.options[sel.selectedIndex].text;
+    if (isSwipe()) { bar.classList.add('mini'); eb.scrollLeft = 0; eb._cur = null; setTimeout(() => swipeStrip(body, eb, true), 30); }
   };
+  const mini = $('[data-subjmini]', body); if (mini) mini.onclick = () => mini.closest('.subj-bar').classList.remove('mini');
   sel.onchange = () => apply(sel.value);
   $$('[data-ds]', body).forEach(b => b.onclick = () => { apply(b.dataset.ds); $$('[data-ds].tip', body).forEach(x => x.classList.remove('tip')); b.classList.add('tip'); clearTimeout(b._tt); b._tt = setTimeout(() => b.classList.remove('tip'), 1600); });
   setTimeout(() => apply(sel.value), 0);
+}
+
+/* ===================== 📱 الجوال: كل بند صفحة كاملة والتنقل بالتمرير الجانبي =====================
+   الحفظ ← المراجعة القريبة ← البعيدة ← النورانية ← … ← الملاحظات، مع شريط عناوين أعلى الصفحات.
+   لا يُحذف شيء: كل البنود موجودة، والصفحة الحالية تبقى كما هي بعد أي تعديل. */
+const isSwipe = () => window.matchMedia('(max-width: 760px)').matches;
+const SEC_LBL = { hifz: '📖 الحفظ', review: '🔁 المراجعة القريبة', far: '🕰️ المراجعة البعيدة', noor: '🔤 النورانية', noorRev: '🔁 مراجعة النورانية', zad: '🌸 زاد الطفل', zadRev: '🔁 مراجعة الزاد', media: '🎙️ تسجيل عام', note: '📝 الملاحظات', absent: '📋 الحضور' };
+const secKey = el => el.id ? el.id.replace(/^sec-/, '') : el.dataset.cur ? 'cur-' + el.dataset.cur : '';
+const secLabel = el => { const k = secKey(el); if (SEC_LBL[k]) return SEC_LBL[k]; if (el.dataset.cur) { const c = curById(el.dataset.cur); return c ? c.icon + ' ' + c.name : '📚'; } return (($('.sec-h', el) || el).textContent || '').trim().slice(0, 16); };
+const visSecs = eb => [...eb.children].filter(x => x.classList.contains('sec') && getComputedStyle(x).display !== 'none');
+function setupSwipe(body, eb) {
+  if (!isSwipe()) return;
+  const strip = document.createElement('div'); strip.className = 'pg-strip'; eb.before(strip);
+  requestAnimationFrame(() => { const bg = body.closest('.modal-bg'); if (bg) bg.classList.add('rec-swipe'); swipeStrip(body, eb); });
+  eb._tops = {};
+  const curIdx = () => { const L = visSecs(eb); if (!L.length) return -1; const r0 = eb.getBoundingClientRect(); let best = 0, bd = 1e9; L.forEach((x, i) => { const d = Math.abs(x.getBoundingClientRect().left - r0.left); if (d < bd) { bd = d; best = i; } }); return best; };
+  let t = null;
+  eb.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const L = visSecs(eb); const i = curIdx(); if (i >= 0) { eb._cur = secKey(L[i]); markStrip(body, eb, i); } }, 60); });
+  eb.addEventListener('scroll', e => { if (e.target !== eb && e.target.classList && e.target.classList.contains('sec')) eb._tops[secKey(e.target)] = e.target.scrollTop; }, true);
+  // بعد أي إعادة رسم: ارجع لنفس الصفحة ونفس الموضع فيها
+  new MutationObserver(() => requestAnimationFrame(() => { swipeStrip(body, eb); const L = visSecs(eb); const el = L.find(x => secKey(x) === eb._cur); if (el) { el.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'instant' }); el.scrollTop = eb._tops[eb._cur] || 0; } })).observe(eb, { childList: true });
+}
+function swipeStrip(body, eb, reset) {
+  const strip = $('.pg-strip', body); if (!strip) return; const L = visSecs(eb);
+  if (L.length <= 1) { strip.innerHTML = ''; strip.style.display = 'none'; return; } strip.style.display = '';
+  strip.innerHTML = `<button type="button" class="pg-nav" data-pgo="-1" title="السابق">▶</button><div class="pg-tabs">${L.map((x, i) => `<button type="button" data-pg="${i}">${esc(secLabel(x))}</button>`).join('')}</div><span class="pg-n"></span><button type="button" class="pg-nav" data-pgo="1" title="التالي">◀</button>`;
+  const go = i => { const L2 = visSecs(eb); i = Math.max(0, Math.min(L2.length - 1, i)); L2[i].scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' }); eb._cur = secKey(L2[i]); markStrip(body, eb, i); };
+  strip.onclick = e => { const b = e.target.closest('[data-pg],[data-pgo]'); if (!b) return; if (b.dataset.pg) go(+b.dataset.pg); else { const L2 = visSecs(eb); const i = Math.max(0, L2.findIndex(x => secKey(x) === eb._cur)); go(i + +b.dataset.pgo); } };
+  const i = reset ? 0 : Math.max(0, L.findIndex(x => secKey(x) === eb._cur)); if (reset) eb._cur = secKey(L[0]); markStrip(body, eb, i);
+}
+function markStrip(body, eb, i) {
+  const strip = $('.pg-strip', body); if (!strip) return; const L = visSecs(eb);
+  $$('[data-pg]', strip).forEach(b => b.classList.toggle('on', +b.dataset.pg === i));
+  const on = $(`[data-pg="${i}"]`, strip); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  const n = $('.pg-n', strip); if (n) n.textContent = (i + 1) + '/' + L.length;
 }
