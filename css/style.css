@@ -470,10 +470,11 @@ body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
 .tt-stamp{border:2px dashed var(--line);border-radius:14px;padding:10px;background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:2px;align-items:center;min-height:92px;justify-content:center}
 .tt-stamp b{font-size:18px;color:var(--teal)}.tt-stamp.on{border:2px solid var(--gold);background:#fdf6dc}
 @media (max-width:600px){.tt-crit{grid-template-columns:1fr}.tt-day{grid-template-columns:56px minmax(0,1fr) auto}}
-/* ===== 📱 نافذة المتابعة على الجوال: صفحات بالتمرير الجانبي ===== */
+/* ===== 📱 نافذة المتابعة على الجوال والتابلت: صفحات بالتمرير الجانبي ===== */
 .subj-mini{display:none}
-@media (max-width:760px){
-  .rec-swipe .modal{height:100dvh;max-height:100dvh;border-radius:0}
+@media (max-width:760px), (pointer:coarse) and (max-width:1400px), (hover:none) and (max-width:1400px){
+  .rec-swipe .modal{height:100dvh;max-height:100dvh;border-radius:0;max-width:100%!important;width:100%}
+  .rec-swipe .modal-f{border-radius:0}
   .rec-swipe .modal-b{display:flex;flex-direction:column;overflow:hidden;padding:8px 10px}
   .rec-swipe .modal-b>.sec:first-child{margin-bottom:6px;flex:0 0 auto}
   .rec-swipe .int-mini{max-height:28vh;overflow:auto;flex:0 0 auto}

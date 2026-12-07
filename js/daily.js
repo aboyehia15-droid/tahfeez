@@ -440,7 +440,8 @@ function bindSubjBar(body, eb, subj, c) {
 /* ===================== 📱 الجوال: كل بند صفحة كاملة والتنقل بالتمرير الجانبي =====================
    الحفظ ← المراجعة القريبة ← البعيدة ← النورانية ← … ← الملاحظات، مع شريط عناوين أعلى الصفحات.
    لا يُحذف شيء: كل البنود موجودة، والصفحة الحالية تبقى كما هي بعد أي تعديل. */
-const isSwipe = () => window.matchMedia('(max-width: 760px)').matches;
+const SWIPE_MQ = '(max-width: 760px), (pointer: coarse) and (max-width: 1400px), (hover: none) and (max-width: 1400px)'; // الجوال والتابلت
+const isSwipe = () => window.matchMedia(SWIPE_MQ).matches;
 const SEC_LBL = { hifz: '📖 الحفظ', review: '🔁 المراجعة القريبة', far: '🕰️ المراجعة البعيدة', noor: '🔤 النورانية', noorRev: '🔁 مراجعة النورانية', zad: '🌸 زاد الطفل', zadRev: '🔁 مراجعة الزاد', media: '🎙️ تسجيل عام', note: '📝 الملاحظات', absent: '📋 الحضور' };
 const secKey = el => el.id ? el.id.replace(/^sec-/, '') : el.dataset.cur ? 'cur-' + el.dataset.cur : '';
 const secLabel = el => { const k = secKey(el); if (SEC_LBL[k]) return SEC_LBL[k]; if (el.dataset.cur) { const c = curById(el.dataset.cur); return c ? c.icon + ' ' + c.name : '📚'; } return (($('.sec-h', el) || el).textContent || '').trim().slice(0, 16); };
