@@ -473,7 +473,8 @@ body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
 /* ===== 📱 نافذة المتابعة على الجوال والتابلت: صفحات بالتمرير الجانبي ===== */
 .subj-mini{display:none}
 @media (max-width:760px), (pointer:coarse) and (max-width:1400px), (hover:none) and (max-width:1400px){
-  .rec-swipe .modal{height:100dvh;max-height:100dvh;border-radius:0;max-width:100%!important;width:100%}
+  .rec-swipe .modal{height:100vh;height:100dvh;max-height:none;border-radius:0;max-width:100%!important;width:100%}
+  .rec-swipe #eb{min-height:240px}
   .rec-swipe .modal-f{border-radius:0}
   .rec-swipe .modal-b{display:flex;flex-direction:column;overflow:hidden;padding:8px 10px;min-height:0}
   .rec-swipe .modal-b>div{display:flex;flex-direction:column;flex:1 1 0;min-height:0}

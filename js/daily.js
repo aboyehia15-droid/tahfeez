@@ -449,7 +449,11 @@ const visSecs = eb => [...eb.children].filter(x => x.classList.contains('sec') &
 function setupSwipe(body, eb) {
   if (!isSwipe()) return;
   const strip = document.createElement('div'); strip.className = 'pg-strip'; eb.before(strip);
-  requestAnimationFrame(() => { const bg = body.closest('.modal-bg'); if (bg) bg.classList.add('rec-swipe'); swipeStrip(body, eb); });
+  requestAnimationFrame(() => { const bg = body.closest('.modal-bg'); if (!bg) return; bg.classList.add('rec-swipe');
+    // ارتفاع ثابت بقدر الشاشة (لأجهزة لا تدعم وحدات dvh) حتى تظهر صفحات المواد دائماً
+    const md = $('.modal', bg); const fit = () => { if (md && document.body.contains(md)) md.style.height = window.innerHeight + 'px'; }; fit();
+    window.addEventListener('resize', fit); if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+    swipeStrip(body, eb); });
   eb._tops = {};
   const curIdx = () => { const L = visSecs(eb); if (!L.length) return -1; const r0 = eb.getBoundingClientRect(); let best = 0, bd = 1e9; L.forEach((x, i) => { const d = Math.abs(x.getBoundingClientRect().left - r0.left); if (d < bd) { bd = d; best = i; } }); return best; };
   let t = null;
