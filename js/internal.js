@@ -10,7 +10,7 @@ function intSubjects() {
 }
 const intSubName = k => (intSubjects().find(x => x[0] === k) || [k, k])[1];
 function intFollowers() {
-  const us = T('users').filter(u => u.active !== false && u.name).sort((a, b) => (a.role === 'teacher') - (b.role === 'teacher') || a.name.localeCompare(b.name, 'ar'));
+  const us = T('users').filter(u => u.active !== false && u.name && isFollower(u)).sort((a, b) => (a.role === 'teacher') - (b.role === 'teacher') || a.name.localeCompare(b.name, 'ar'));
   if (S.me && !us.some(u => u.id === S.me.id)) us.unshift(S.me);
   if (!us.some(u => u.role !== 'teacher')) us.unshift({ id: 'admin', name: 'إدارة المجمع', role: 'admin' });
   return us;
@@ -18,7 +18,7 @@ function intFollowers() {
 const ROLE_AR = { admin: 'مدير', supervisor: 'مشرف', teacher: 'معلم' };
 /* ما يراه المستخدم: الإدارة كل شيء، والمعلم ما يخص طلاب فصوله أو ما سجّله هو */
 function intVisibleAll() {
-  const all = T('internal'); if (!S.me || S.me.role !== 'teacher') return all;
+  const all = T('internal'); if (!S.me || S.me.role !== 'teacher' || can('intView')) return all;
   const my = myClasses().map(c => c.id); return all.filter(x => my.includes(x.classId) || x.fid === S.me.id || x.enteredBy === S.me.id);
 }
 /* بيانات «وحدة علاج التعثر» (kind: tt / ttg) لها شاشتها الخاصة، ولا تدخل في قائمة المتابعات ولا تقريرها */
@@ -29,12 +29,12 @@ function intSessions(rows) {
     .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.rows[0].updatedAt || 0) - (a.rows[0].updatedAt || 0));
 }
 const intAvg = rows => { const gs = rows.flatMap(x => Object.values(x.subjects || {}).map(s => +s.g).filter(Boolean)); return gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : 0; };
-const intCanEdit = ss => can('internalAdd') && (canAdmin() || (S.me && ss.rows.every(x => x.enteredBy === S.me.id || x.fid === S.me.id)));
+const intCanEdit = ss => can('follower') && (canAdmin() || (S.me && ss.rows.every(x => x.enteredBy === S.me.id || x.fid === S.me.id)));
 
 let INT = { cls: '', fid: '', sub: '', from: '', to: '' };
 function viewInternal(v, sub) {
   if (sub === 'tt') return viewTaathur(v);
-  const cls = myClasses();
+  const cls = intClasses();
   const draw = () => {
     let rows = intVisible().filter(x => (!INT.cls || x.classId === INT.cls) && (!INT.fid || x.fid === INT.fid) && (!INT.sub || (x.subjects || {})[INT.sub]) && (!INT.from || x.date >= INT.from) && (!INT.to || x.date <= INT.to));
     const ss = intSessions(rows);
@@ -46,7 +46,7 @@ function viewInternal(v, sub) {
         <span class="sp"></span><button class="btn sm light" data-iv="${s.sid}">👁️ عرض</button>${intCanEdit(s) ? `<button class="btn sm light" data-ie="${s.sid}">✏️ تعديل</button><button class="btn sm ghost" data-id="${s.sid}" style="color:var(--red)">🗑️</button>` : ''}</div></div>`; }).join('') || `<div class="card empty">لا توجد متابعات داخلية${INT.cls || INT.fid || INT.sub || INT.from ? ' بهذا التصفية' : ' بعد — اضغط «➕ متابعة داخلية جديدة»'}</div>`;
     $('#intcount', v).textContent = ss.length + ' متابعة · ' + rows.length + ' تقييم طالب';
   };
-  v.innerHTML = `${intTabs('int')}<div class="page-head"><h2>🔍 المتابعة الداخلية</h2><span class="sp"></span>${can('internalAdd') ? '<button class="btn gold" id="intnew">➕ متابعة داخلية جديدة</button>' : ''}<a class="btn light" href="#/reports" id="intrep">📊 التقرير</a></div>
+  v.innerHTML = `${intTabs('int')}<div class="page-head"><h2>🔍 المتابعة الداخلية</h2><span class="sp"></span>${can('follower') ? '<button class="btn gold" id="intnew">➕ متابعة داخلية جديدة</button>' : ''}<a class="btn light" href="#/reports" id="intrep">📊 التقرير</a></div>
     <div class="card small" style="background:#fdf8ea;border:1px solid #f0dfa8">🔒 متابعة داخلية للإدارة والمعلمين فقط: <b>لا تظهر لولي الأمر ولا في صفحة الطالب، ولا تؤثر على النقاط أو الترتيب أو النتائج.</b> ${S.me && S.me.role === 'teacher' ? 'ترى هنا ما يخص طلاب فصولك.' : ''}</div>
     <div class="card"><div class="grid g4">
       <div class="field"><label>الفصل</label><select class="inp" id="if-c"><option value="">كل الفصول</option>${cls.map(c => `<option value="${c.id}" ${INT.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
@@ -80,7 +80,7 @@ function intShow(s) {
 
 /* ——— نموذج المتابعة: المتابِع، المواد، الفصل أو كل الطلاب، ثم تقييم وملاحظة لكل طالب ——— */
 function internalForm(edit, after) {
-  const cls = myClasses(); const fol = intFollowers();
+  const cls = intClasses(); const fol = intFollowers();
   const st = { date: edit ? edit.date : todayISO(), fid: edit ? edit.fid : (S.me || {}).id, cls: edit ? (edit.classes.length === 1 ? edit.classes[0] : '*') : (cls.length === 1 ? cls[0].id : ''), subs: edit ? edit.subs.slice() : [], topics: edit ? Object.assign({}, edit.topics) : {}, data: {} };
   if (edit) edit.rows.forEach(x => st.data[x.studentId] = { on: true, subjects: JSON.parse(JSON.stringify(x.subjects || {})), note: x.note || '', id: x.id, rec: x.rec ? JSON.parse(JSON.stringify(x.rec)) : null });
   const m = modal({ title: edit ? '✏️ تعديل متابعة داخلية' : '➕ متابعة داخلية جديدة', wide: true, body: `
@@ -207,7 +207,7 @@ function intNotesDialog(list) {
 }
 /* آخر ملاحظات المتابعة الداخلية على الطالب (تظهر للمعلم في نافذة المتابعة اليومية) */
 function intStudentNotesHTML(sid) {
-  if (!S.me || !(S.me.role === 'teacher' || can('internal'))) return '';
+  if (!S.me || !(S.me.role === 'teacher' || canIntPage())) return '';
   const L = intVisible().filter(x => x.studentId === sid && (x.note || Object.keys(x.subjects || {}).length)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 3);
   if (!L.length) return '';
   const nw = L.filter(x => S.me.role === 'teacher' && !(x.ack || {})[S.me.id] && x.enteredBy !== S.me.id).length;
@@ -215,3 +215,22 @@ function intStudentNotesHTML(sid) {
     ${nw ? `<button type="button" class="btn sm light" style="margin-top:6px" data-intack="${sid}">✔️ اطلعت</button>` : ''}</details>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-intack]'); if (!b) return; const L = intVisible().filter(x => x.studentId === b.dataset.intack); intAck(L).then(() => { b.closest('details').querySelector('.badge') && b.closest('details').querySelector('.badge').remove(); b.remove(); toast('✔️ تم تسجيل اطلاعك'); }); });
+
+/* ——— صلاحيات المتابعة الداخلية ———
+   الإدارة والمشرف والمتابِع المختار يفتحون صفحة المتابعة. بقية المعلمين لا تظهر لهم الصفحة،
+   ويرون فقط ملاحظات المتابِعين على طلاب فصولهم (صفحة «ملاحظات المتابعة» والتنبيه). */
+function canIntPage() { return isLocal() || can('follower') || can('intView'); }
+function isFollower(u) { return !!u && (u.role === 'admin' || permOf(u.role, u.id, 'follower')); }
+function intClasses() { return S.me && S.me.role === 'teacher' && can('follower') ? T('classes').slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')) : myClasses(); }
+function viewIntNotes(v) {
+  const my = myClasses().map(c => c.id);
+  const L = T('internal').filter(x => my.includes(x.classId) && (x.note || Object.keys(x.subjects || {}).length || x.rec)).sort((a, b) => a.date < b.date ? 1 : -1);
+  const nw = intNewForMe();
+  v.innerHTML = `<div class="page-head"><h2>🔍 ملاحظات المتابعة على طلابي</h2><span class="sp"></span>${nw.length ? `<button class="btn gold" id="in-ackall">✔️ اطلعت على الجديد (${nw.length})</button>` : ''}</div>
+    <div class="card small" style="background:#fdf8ea;border:1px solid #f0dfa8">🔒 ملاحظات المتابِعين على طلاب فصلك — للمعلم والإدارة فقط ولا تظهر لولي الأمر.</div>
+    ${L.map(x => { const st = byId('students', x.studentId) || { name: '—' }; const isNew = nw.includes(x);
+      return `<div class="card" style="margin:8px 0;padding:10px;${isNew ? 'border:2px solid #d4a017' : ''}"><div class="row" style="gap:6px;flex-wrap:wrap"><b style="font-size:17px">👦 ${esc(st.name)}</b><span class="chip">📅 ${fmtDate(x.date, false)}</span><span class="chip gold">👤 ${esc(x.fname || '')}</span>${isNew ? '<span class="badge">جديدة</span>' : '<span class="small" style="color:#2e7d32">✓ اطلعت</span>'}</div>
+      ${Object.keys(x.subjects || {}).length ? `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">${Object.entries(x.subjects).map(([k, g]) => `<span class="chip g${g.g}">${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: ${gradeLabel(g.g)}</span>`).join('')}</div>` : ''}
+      ${x.note ? `<div style="margin-top:6px;background:#fdf8ea;border-radius:8px;padding:8px">📝 ${esc(x.note)}</div>` : ''}${x.rec ? `<div class="small muted" style="white-space:pre-line;margin-top:6px">${esc(dailySummaryText(x.rec))}</div>` : ''}</div>`; }).join('') || '<div class="card empty">لا توجد ملاحظات متابعة على طلابك</div>'}`;
+  const b = $('#in-ackall', v); if (b) b.onclick = async () => { await intAck(nw); toast('✔️ تم تسجيل اطلاعك'); render(); };
+}

@@ -15,7 +15,7 @@ function viewReports(v, sub, arg) {
   if (ALLC && REP.type === 'student') REP.allStu = true;
   if (!REP.ref) REP.ref = todayISO();
   if (REP.type === 'week') REP.period = 'week';
-  const types = REPORTS.filter(r => (r[0] !== 'fees' || (canAdmin() && features().fees)) && (r[0] !== 'all' || canAdmin()) && (r[0] !== 'noor' || features().noor) && (r[0] !== 'zad' || features().zad));
+  const types = REPORTS.filter(r => (r[0] !== 'internal' || canIntPage()) && (r[0] !== 'fees' || (canAdmin() && features().fees)) && (r[0] !== 'all' || canAdmin()) && (r[0] !== 'noor' || features().noor) && (r[0] !== 'zad' || features().zad));
   REP._cids = classes.map(c => c.id);
   const studs = ALLC ? sortStuds(classes.flatMap(c => studentsOfClass(c.id))) : repStuds(REP.cls);
   if ((REP.type === 'student' || REP.type === 'exam') && !studs.some(s => s.id === REP.stu)) REP.stu = (studs[0] || {}).id || '';

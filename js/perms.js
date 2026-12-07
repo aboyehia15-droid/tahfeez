@@ -22,8 +22,8 @@ const PERM_GROUPS = [
   ['📊 التقارير والمتابعة', [
     ['reports', 'التقارير'],
     ['export', 'طباعة التقارير وتصديرها (Excel · Word · PDF)'],
-    ['internal', 'المتابعة الداخلية (عرض)'],
-    ['internalAdd', 'إضافة متابعة داخلية وتعديلها'],
+    ['follower', '🔍 متابِع في المتابعة الداخلية (يفتح صفحتها ويضيف المتابعات ويظهر في قائمة المتابِعين)'],
+    ['intView', '👁️ رؤية جميع المتابعات الداخلية (بدون إضافة)'],
     ['leaders', 'الأوائل والترتيب وشاشة الأوائل'],
     ['certs', 'الشهادات (إصدار وطباعة)'],
     ['certsDesign', 'تصميم الشهادات ورفع نماذج جديدة']]],
@@ -41,7 +41,7 @@ const PERM_KEYS = PERM_GROUPS.flatMap(g => g[1].map(x => x[0]));
 const PERM_ROLES = [['supervisor', '🧑‍💼 المشرفون'], ['teacher', '👨‍🏫 المعلمون']];
 const DEFAULT_PERMS = {
   supervisor: Object.fromEntries(PERM_KEYS.map(k => [k, k !== 'settings'])),
-  teacher: { daily: true, dailyPast: true, recsDel: true, students: true, studentsEdit: false, studentsArchive: false, register: false, parentLink: true, classes: false, classSubjects: true, curAdd: true, exams: true, examsCreate: true, reports: true, export: true, internal: true, internalAdd: true, leaders: true, certs: true, certsDesign: false, wa: true, outbox: false, fees: false, receipts: false, seeAll: false, settings: false }
+  teacher: { daily: true, dailyPast: true, recsDel: true, students: true, studentsEdit: false, studentsArchive: false, register: false, parentLink: true, classes: false, classSubjects: true, curAdd: true, exams: true, examsCreate: true, reports: true, export: true, follower: false, intView: false, leaders: true, certs: true, certsDesign: false, wa: true, outbox: false, fees: false, receipts: false, seeAll: false, settings: false }
 };
 function permOf(role, uid, k) {
   const st = S.settings || {}; const u = (st.permsUser || {})[uid];

@@ -260,7 +260,8 @@ function route_(r) {
     Object.keys(TABLES).forEach(function (t) { data[t] = stripSecrets_(readAll_(t)); });
     if (me.role === 'teacher' && !perm_(me, 'seeAll')) { // المعلم يرى فصوله فقط (ما لم تُمنح له رؤية الجميع)
       var my = data.classes.filter(function (c) { return c.teacherId === me.id || (c.teacherIds || []).indexOf(me.id) >= 0; }).map(function (c) { return c.id; });
-      data.students = data.students.filter(function (s) { return my.indexOf(s.classId) >= 0; });
+      var folT = perm_(me, 'follower'); // المعلم المتابِع يرى طلاب كل الفصول ليتابعهم
+      if (!folT) data.students = data.students.filter(function (s) { return my.indexOf(s.classId) >= 0; });
       data.internal = (data.internal || []).filter(function (x) { return my.indexOf(x.classId) >= 0 || x.fid === me.id || x.enteredBy === me.id; });
       data.records = data.records.filter(function (x) { return my.indexOf(x.classId) >= 0; });
       data.results = data.results.filter(function (x) { return my.indexOf(x.classId) >= 0; });
@@ -270,12 +271,12 @@ function route_(r) {
       data.payments = []; data.invites = [];
       data.users = data.users.map(function (u) { return { id: u.id, name: u.name, role: u.role }; });
       data.settings = data.settings.map(function (x) { var c = {}; for (var k in x) if (k !== 'waToken' && k !== 'waInstance') c[k] = x[k]; return c; });
-      data.classes = data.classes.filter(function (c) { return my.indexOf(c.id) >= 0; });
+      if (!folT) data.classes = data.classes.filter(function (c) { return my.indexOf(c.id) >= 0; });
     }
     if (me.role !== 'admin') {
       if (!perm_(me, 'fees')) { data.payments = []; data.receipts = []; }
       else if (!perm_(me, 'receipts')) data.receipts = [];
-      if (!perm_(me, 'internal') && me.role !== 'teacher') data.internal = []; // المعلم يرى دائماً ملاحظات المتابعة على طلاب فصله
+      if (!perm_(me, 'follower') && !perm_(me, 'intView') && me.role !== 'teacher') data.internal = []; // المعلم يرى دائماً ملاحظات المتابعة على طلاب فصله
       if (me.role === 'teacher' && perm_(me, 'seeAll')) { data.users = data.users.map(function (u) { return { id: u.id, name: u.name, role: u.role }; }); data.receipts = []; data.payments = []; data.invites = []; }
     }
     return { ok: true, data: data, me: stripSecrets_([me])[0], time: Date.now() };
@@ -285,7 +286,7 @@ function route_(r) {
     if (!TABLES[r.table]) return { ok: false, error: 'جدول غير معروف' };
     if (me.role === 'teacher' && ['records', 'students', 'results', 'exams', 'outbox', 'classes', 'internal'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
     var rows = r.rows || [];
-    if (r.table === 'internal') { if (!perm_(me, 'internalAdd')) return { ok: false, error: 'ليست لديك صلاحية المتابعة الداخلية' }; rows.forEach(function (x) { x.enteredBy = me.id; }); }
+    if (r.table === 'internal') { if (!perm_(me, 'follower')) return { ok: false, error: 'ليست لديك صلاحية المتابعة الداخلية' }; rows.forEach(function (x) { x.enteredBy = me.id; }); }
     if (r.table === 'exams' && !perm_(me, 'examsCreate')) return { ok: false, error: 'ليست لديك صلاحية إنشاء الاختبارات' };
     if (r.table === 'students' && me.role !== 'admin' && !perm_(me, 'studentsEdit') && !perm_(me, 'studentsArchive') && !perm_(me, 'daily')) return { ok: false, error: 'ليست لديك صلاحية تعديل الطلاب' };
     if ((r.table === 'payments' || r.table === 'receipts') && !perm_(me, 'fees')) return { ok: false, error: 'ليست لديك صلاحية الرسوم' };
@@ -603,7 +604,7 @@ function notifyAdminReceipt_(st, rc) {
 var PERM_ST_ = null;
 var PERM_DEF_ = {
   supervisor: { settings: false },
-  teacher: { daily: true, dailyPast: true, recsDel: true, students: true, studentsEdit: false, studentsArchive: false, register: false, parentLink: true, classes: false, classSubjects: true, curAdd: true, exams: true, examsCreate: true, reports: true, export: true, internal: true, internalAdd: true, leaders: true, certs: true, certsDesign: false, wa: true, outbox: false, fees: false, receipts: false, seeAll: false, settings: false }
+  teacher: { daily: true, dailyPast: true, recsDel: true, students: true, studentsEdit: false, studentsArchive: false, register: false, parentLink: true, classes: false, classSubjects: true, curAdd: true, exams: true, examsCreate: true, reports: true, export: true, follower: false, intView: false, leaders: true, certs: true, certsDesign: false, wa: true, outbox: false, fees: false, receipts: false, seeAll: false, settings: false }
 };
 function perm_(me, k) {
   if (!me || me.role === 'admin') return true;

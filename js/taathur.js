@@ -47,7 +47,7 @@ const ttKids = gid => ttAll().filter(x => x.kind === 'tt' && x.grp === gid).map(
 const ttSum = x => ((x.diag || {}).s || []).reduce((a, b) => a + (+b || 0), 0);
 const ttFull = x => ((x.diag || {}).s || []).length === 10 && x.diag.s.every(v => v > 0);
 const ttStars = r => (r && r.a !== false ? (+r.h || 0) + (+r.r || 0) + (+r.f || 0) : 0);
-const ttCanEdit = () => can('internalAdd');
+const ttCanEdit = () => can('follower');
 const ttShort = n => String(n || '').split(/\s+/).slice(0, 2).join(' ');
 function ttDayDate(g, n) { const wd = S.settings.workDays || [0, 1, 2, 3, 4]; let d = g.start, c = 0; for (let i = 0; i < 200 && d; i++) { if (wd.includes(parseISO(d).getDay())) { c++; if (c === n) return d; } d = addDays(d, 1); } return ''; }
 function ttTodayN(g) { const t = todayISO(); for (let n = 1; n <= 30; n++) if (ttDayDate(g, n) >= t) return n; return 30; }
