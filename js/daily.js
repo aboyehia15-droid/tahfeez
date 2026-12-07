@@ -107,6 +107,7 @@ function recordEditor(s, date, opt) {
   const sec = (id, title, inner, mic) => `<div class="sec" id="sec-${id}"><div class="sec-h">${title}<span class="sp"></span>${RECSUBS.includes(id) ? recButtons(id) : ''}${mic && f.voice && speechSupported() ? `<button type="button" class="mic" data-mic="${id}" title="إدخال صوتي">🎤</button>` : ''}</div>${inner}${RECSUBS.includes(id) ? `<div class="sub-errbox" data-eb="${id}"></div>` : ''}${RECSUBS.includes(id) ? `<div data-mlist="${id}">${mediaListHTML(r.media, true, id)}</div>` : ''}</div>`;
   body.innerHTML = `
     <div class="sec"><div class="sec-h">الحضور<span class="sp"></span>${f.voice && speechSupported() ? `<button type="button" class="btn sm gold" data-mic="all" title="قل متابعة الطالب كاملة: الحضور والحفظ والمراجعة وكل المواد والتقدير والملاحظة">🎤 إدخال صوتي لكل المواد</button>` : ''}</div><div class="voice-text" id="vline" hidden></div><div class="att" id="eatt" style="flex-wrap:wrap">${Object.entries(ATT).map(([k, [t, cl]]) => `<button class="${cl} ${r.att === k ? 'on' : ''}" data-att="${k}" style="padding:8px 16px;font-size:16px">${t}</button>`).join('')}</div></div>
+    ${opt ? '' : intStudentNotesHTML(s.id)}
     ${subjBarHTML(subj, c)}
     <div id="eb"></div>`;
   const eb = $('#eb', body);

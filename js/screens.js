@@ -9,7 +9,7 @@ function NAV() {
     can('classes') && { k: 'classes', t: 'الفصول والمعلمون', ic: '🏫' },
     can('exams') && { k: 'exams', t: 'الاختبارات', ic: '📝' },
     can('reports') && { k: 'reports', t: 'التقارير', ic: '📊' },
-    can('internal') && { k: 'internal', t: 'المتابعة الداخلية', ic: '🔍' },
+    (can('internal') || (S.me && S.me.role === 'teacher')) && { k: 'internal', t: 'المتابعة الداخلية', ic: '🔍', badge: intNewForMe().length || '' },
     f.certs !== false && can('certs') && { k: 'certs', t: 'الشهادات', ic: '🎓' },
     can('outbox') && (S.settings.waMode === 'center' || T('outbox').length) && { k: 'outbox', t: 'صندوق رسائل الواتساب', ic: '📮', badge: T('outbox').filter(x => x.status !== 'sent').length || '' },
     f.leaders && can('leaders') && { k: 'leaders', t: 'الأوائل والترتيب', ic: '🏆' },

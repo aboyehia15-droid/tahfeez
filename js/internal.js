@@ -68,10 +68,11 @@ function viewInternal(v, sub) {
 }
 function intSessionHTML(s) {
   return `<div class="rep-meta"><span>التاريخ: <b>${fmtDate(s.date)}</b></span><span>المتابِع: <b>${esc(s.fname || '')}</b></span><span>المواد: <b>${s.subs.map(intSubName).join('، ')}</b></span></div>
-  <table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th>${s.subs.map(k => `<th>${esc(intSubName(k))}${s.topics[k] ? `<div class="small" style="font-weight:400">${esc(s.topics[k])}</div>` : ''}</th>`).join('')}<th>ملاحظات المتابِع</th>${s.rows.some(x => x.rec) ? '<th>تفاصيل المتابعة</th>' : ''}</tr>
-  ${s.rows.map(x => ({ x, st: byId('students', x.studentId) })).filter(o => o.st).sort((a, b) => a.st.name.localeCompare(b.st.name, 'ar')).map((o, i) => `<tr><td>${i + 1}</td><td class="r"><b>${esc(o.st.name)}</b></td><td>${esc((byId('classes', o.x.classId) || {}).name || '')}</td>${s.subs.map(k => { const g = ((o.x.subjects || {})[k] || {}).g; return `<td>${g ? `<span class="chip g${g}">${gradeLabel(g)}</span>` : '—'}</td>`; }).join('')}<td class="r small">${esc(o.x.note || '')}</td>${s.rows.some(x => x.rec) ? `<td class="r small" style="white-space:pre-line">${o.x.rec ? esc(dailySummaryText(o.x.rec)) : ''}</td>` : ''}</tr>`).join('')}</table>`;
+  <table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th>${s.subs.map(k => `<th>${esc(intSubName(k))}${s.topics[k] ? `<div class="small" style="font-weight:400">${esc(s.topics[k])}</div>` : ''}</th>`).join('')}<th>ملاحظات المتابِع</th>${s.rows.some(x => x.rec) ? '<th>تفاصيل المتابعة</th>' : ''}${S.me && S.me.role === 'teacher' ? '' : '<th class="no-print">اطلاع المعلم</th>'}</tr>
+  ${s.rows.map(x => ({ x, st: byId('students', x.studentId) })).filter(o => o.st).sort((a, b) => a.st.name.localeCompare(b.st.name, 'ar')).map((o, i) => `<tr><td>${i + 1}</td><td class="r"><b>${esc(o.st.name)}</b></td><td>${esc((byId('classes', o.x.classId) || {}).name || '')}</td>${s.subs.map(k => { const g = ((o.x.subjects || {})[k] || {}).g; return `<td>${g ? `<span class="chip g${g}">${gradeLabel(g)}</span>` : '—'}</td>`; }).join('')}<td class="r small">${esc(o.x.note || '')}</td>${s.rows.some(x => x.rec) ? `<td class="r small" style="white-space:pre-line">${o.x.rec ? esc(dailySummaryText(o.x.rec)) : ''}</td>` : ''}${S.me && S.me.role === 'teacher' ? '' : `<td class="small no-print">${intAckText(o.x)}</td>`}</tr>`).join('')}</table>`;
 }
 function intShow(s) {
+  if (S.me && S.me.role === 'teacher') intAck(s.rows);
   const m = modal({ title: '🔍 متابعة داخلية — ' + fmtDate(s.date, false), body: `<div class="report" id="intsh">${repHeader('متابعة داخلية', '🔒 للاستخدام الداخلي')}${intSessionHTML(s)}</div>`, foot: '<button class="btn" data-p>🖨️ طباعة</button><button class="btn light" data-x>📤 تصدير</button>', wide: true });
   $('[data-p]', m.el).onclick = () => printEl($('#intsh', m.el), true);
   $('[data-x]', m.el).onclick = () => exportMenu(() => $('#intsh', m.el), 'متابعة داخلية ' + s.date);
@@ -169,3 +170,47 @@ function internalReport(cid, from, to, lbl) {
     return `<tr><td>${fmtDate(x.date, false)}</td><td class="r">${esc(s.name)}</td>${xTd(cid, s)}<td class="r small">${Object.entries(x.subjects || {}).map(([k, v]) => `${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: <b>${gradeLabel(v.g)}</b>`).join('<br>') || '—'}${x.rec ? `<div class="muted" style="white-space:pre-line;margin-top:3px">${esc(dailySummaryText(x.rec))}</div>` : ''}</td><td class="r small">${esc(x.note || '')}</td><td class="small">${esc(x.fname || '')}</td></tr>`; }).join('')}</table>`;
   return h + '<div class="rep-foot"><span>المشرف: ..................</span><span>مدير المجمع: ..................</span></div>';
 }
+
+/* ===================== 📨 اطلاع معلم الفصل على ملاحظات المتابِع =====================
+   المعلم يرى تنبيهاً بالملاحظات الجديدة على طلاب فصله (من غيره)، ويضغط «اطلعت»
+   فيُسجَّل اطلاعه وتراه الإدارة ✓ بجانب كل ملاحظة. */
+function intAckText(x) { const t = (x.ack || {}); const cls = byId('classes', x.classId); const tid = cls && cls.teacherId; const ts = tid ? t[tid] : Object.values(t)[0]; return ts ? `<span style="color:#2e7d32">✓ اطلع ${fmtDate(new Date(ts).toISOString().slice(0, 10), false)}</span>` : '<span class="muted">لم يطلع بعد</span>'; }
+function intNewForMe() {
+  if (!S.me || S.me.role !== 'teacher') return [];
+  const my = myClasses().map(c => c.id);
+  return T('internal').filter(x => my.includes(x.classId) && x.fid !== S.me.id && x.enteredBy !== S.me.id && !(x.ack || {})[S.me.id] && (x.note || Object.keys(x.subjects || {}).length || x.rec));
+}
+async function intAck(rows) {
+  if (!S.me || S.me.role !== 'teacher') return;
+  const ids = rows.filter(x => !(x.ack || {})[S.me.id]).map(x => x.id); if (!ids.length) return;
+  const now = Date.now(); rows.forEach(x => { if (ids.includes(x.id)) { x.ack = Object.assign({}, x.ack || {}, { [S.me.id]: now }); } });
+  if (typeof persist === 'function') persist();
+  if (!isLocal()) { try { await api('intAck', { ids }); } catch (e) {} }
+}
+function intNoticeInject(v) {
+  const L = intNewForMe(); if (!L.length || !v) return;
+  const byStu = {}; L.forEach(x => { (byStu[x.studentId] = byStu[x.studentId] || []).push(x); });
+  const card = document.createElement('div'); card.className = 'card int-notice';
+  card.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap"><span style="font-size:26px">🔍</span><div style="flex:1"><b>ملاحظات جديدة من المتابعة الداخلية على طلابك</b><div class="small muted">${L.length} ملاحظة على ${Object.keys(byStu).length} طالب — من ${esc([...new Set(L.map(x => x.fname))].join('، '))}</div></div><button class="btn gold sm" data-in="show">👁️ عرض الملاحظات</button></div>`;
+  v.prepend(card); card.querySelector('[data-in]').onclick = () => intNotesDialog();
+}
+function intNotesDialog(list) {
+  const L = (list || intNewForMe()).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+  const m = modal({ title: '🔍 ملاحظات المتابعة الداخلية على طلابك', wide: true, body: L.length ? `<p class="small muted" style="margin-top:0">🔒 هذه الملاحظات للمعلم والإدارة فقط ولا تظهر لولي الأمر.</p>` + L.map(x => { const st = byId('students', x.studentId) || { name: '—' };
+    return `<div class="card" style="margin:8px 0;padding:10px"><div class="row" style="gap:6px;flex-wrap:wrap"><b style="font-size:17px">👦 ${esc(st.name)}</b><span class="chip">📅 ${fmtDate(x.date, false)}</span><span class="chip gold">👤 المتابِع: ${esc(x.fname || '')}</span></div>
+      ${Object.keys(x.subjects || {}).length ? `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">${Object.entries(x.subjects).map(([k, v]) => `<span class="chip g${v.g}">${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: ${gradeLabel(v.g)}</span>`).join('')}</div>` : ''}
+      ${x.note ? `<div style="margin-top:6px;background:#fdf8ea;border-radius:8px;padding:8px">📝 ${esc(x.note)}</div>` : ''}
+      ${x.rec ? `<div class="small muted" style="white-space:pre-line;margin-top:6px">${esc(dailySummaryText(x.rec))}</div>` : ''}</div>`; }).join('') : '<div class="empty">لا توجد ملاحظات جديدة</div>',
+    foot: L.length ? '<button class="btn" data-ack>✔️ اطلعت على الملاحظات</button>' : false });
+  const b = $('[data-ack]', m.el); if (b) b.onclick = async () => { await intAck(L); m.close(); toast('✔️ تم تسجيل اطلاعك — شكراً لك'); render(); };
+}
+/* آخر ملاحظات المتابعة الداخلية على الطالب (تظهر للمعلم في نافذة المتابعة اليومية) */
+function intStudentNotesHTML(sid) {
+  if (!S.me || !(S.me.role === 'teacher' || can('internal'))) return '';
+  const L = intVisible().filter(x => x.studentId === sid && (x.note || Object.keys(x.subjects || {}).length)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 3);
+  if (!L.length) return '';
+  const nw = L.filter(x => S.me.role === 'teacher' && !(x.ack || {})[S.me.id] && x.enteredBy !== S.me.id).length;
+  return `<details class="sec int-mini" ${nw ? 'open' : ''}><summary class="sec-h" style="cursor:pointer">🔍 ملاحظات المتابعة الداخلية${nw ? ` <span class="badge">${nw} جديدة</span>` : ''}</summary>${L.map(x => `<div class="small" style="padding:5px 0;border-bottom:1px dashed #e3ebe9"><b>${fmtDate(x.date, false)}</b> — ${esc(x.fname || '')}: ${Object.entries(x.subjects || {}).map(([k, v]) => esc(intSubName(k)) + ' ' + gradeLabel(v.g)).join('، ')}${x.note ? ` <div style="background:#fdf8ea;border-radius:6px;padding:4px 6px;margin-top:3px">📝 ${esc(x.note)}</div>` : ''}</div>`).join('')}
+    ${nw ? `<button type="button" class="btn sm light" style="margin-top:6px" data-intack="${sid}">✔️ اطلعت</button>` : ''}</details>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-intack]'); if (!b) return; const L = intVisible().filter(x => x.studentId === b.dataset.intack); intAck(L).then(() => { b.closest('details').querySelector('.badge') && b.closest('details').querySelector('.badge').remove(); b.remove(); toast('✔️ تم تسجيل اطلاعك'); }); });

@@ -9,7 +9,7 @@ function render() {
   if (S.server && !S.token) return viewLogin(app);
   const [, page = 'home', sub, arg] = (location.hash || '#/home').split('/');
   if (page === 'tv') return viewTV(app);
-  const ROUTE_PERM = { daily: 'daily', students: 'students', register: 'register', classes: 'classes', exams: 'exams', reports: 'reports', internal: 'internal', certs: 'certs', outbox: 'outbox', leaders: 'leaders', fees: 'fees', settings: 'settings' };
+  const ROUTE_PERM = { daily: 'daily', students: 'students', register: 'register', classes: 'classes', exams: 'exams', reports: 'reports', internal: S.me && S.me.role === 'teacher' ? 'daily' : 'internal', certs: 'certs', outbox: 'outbox', leaders: 'leaders', fees: 'fees', settings: 'settings' };
   if (ROUTE_PERM[page] && !can(ROUTE_PERM[page])) { toast('🔒 ليست لديك صلاحية للدخول على هذا القسم'); location.hash = '#/home'; return; }
   const fn = ROUTES[page] || viewHome;
   const scrollY = window.scrollY;
@@ -17,6 +17,7 @@ function render() {
   app.innerHTML = shell(page in ROUTES ? page : 'home');
   bindShell();
   fn($('#view'), sub, arg);
+  if (page === 'home' || page === 'daily' || !(page in ROUTES)) intNoticeInject($('#view'));
   app._page = page + '/' + (sub || '');
   if (keep) window.scrollTo(0, scrollY);
 }

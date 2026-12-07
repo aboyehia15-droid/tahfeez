@@ -275,7 +275,7 @@ function route_(r) {
     if (me.role !== 'admin') {
       if (!perm_(me, 'fees')) { data.payments = []; data.receipts = []; }
       else if (!perm_(me, 'receipts')) data.receipts = [];
-      if (!perm_(me, 'internal')) data.internal = [];
+      if (!perm_(me, 'internal') && me.role !== 'teacher') data.internal = []; // المعلم يرى دائماً ملاحظات المتابعة على طلاب فصله
       if (me.role === 'teacher' && perm_(me, 'seeAll')) { data.users = data.users.map(function (u) { return { id: u.id, name: u.name, role: u.role }; }); data.receipts = []; data.payments = []; data.invites = []; }
     }
     return { ok: true, data: data, me: stripSecrets_([me])[0], time: Date.now() };
@@ -333,6 +333,14 @@ function route_(r) {
     return { ok: true, url: 'https://drive.google.com/file/d/' + file.getId() + '/view', id: file.getId() };
   }
 
+  if (a === 'intAck') { // تسجيل اطلاع المعلم على ملاحظات المتابعة الداخلية لطلاب فصله
+    var myC = readAll_('classes').filter(function (c) { return c.teacherId === me.id || (c.teacherIds || []).indexOf(me.id) >= 0; }).map(function (c) { return c.id; });
+    var ids = r.ids || [], nowA = Date.now();
+    var rowsA = readAll_('internal').filter(function (x) { return ids.indexOf(x.id) >= 0 && (me.role !== 'teacher' || myC.indexOf(x.classId) >= 0); });
+    rowsA.forEach(function (x) { x.ack = x.ack || {}; x.ack[me.id] = nowA; x.updatedAt = nowA; });
+    if (rowsA.length) upsert_('internal', rowsA);
+    return { ok: true, n: rowsA.length };
+  }
   if (a === 'exportSheet') { // تصدير تقرير إلى ملف Google Sheets جديد بالتنسيق والروابط الفعالة
     if (!perm_(me, 'export')) return { ok: false, error: 'ليست لديك صلاحية التصدير' };
     var ssE = SpreadsheetApp.create(String(r.title || 'تقرير').slice(0, 120)); var first = true;
