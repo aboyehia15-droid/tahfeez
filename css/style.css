@@ -456,3 +456,17 @@ body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
 .subj-chips .chip{position:relative}
 .subj-chips .chip[data-tip]:hover::after,.subj-chips .chip.tip::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1f2a2a;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;padding:4px 9px;border-radius:8px;z-index:20;pointer-events:none;box-shadow:0 2px 8px #0003}
 .subj-chips .chip[data-tip]:hover::before,.subj-chips .chip.tip::before{content:'';position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2a2a;z-index:20}
+/* ——— 🩺 وحدة علاج التعثر القرآني ——— */
+.tt-crit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.tt-seg{display:flex;gap:4px}.tt-seg button{min-width:42px;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font-weight:700;font-size:16px}
+.tt-seg button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.tt-prog{height:8px;background:var(--teal-3);border-radius:6px;overflow:hidden;margin-top:6px}.tt-prog i{display:block;height:100%;background:var(--gold)}
+.tt-day{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.tt-day.done{background:#f6fbf5}.tt-day.done .tt-dn{color:var(--gold)}
+.tt-dn{font-size:26px;font-weight:800;color:var(--teal);text-align:center;line-height:1}.tt-dn small{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-top:3px}
+.tt-ms .inp{width:64px;padding:4px;text-align:center}
+.tt-bar{height:7px;background:var(--teal-3);border-radius:4px;overflow:hidden;margin:2px 0;min-width:90px}.tt-bar i{display:block;height:100%;background:var(--teal)}
+.tt-pass{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.tt-stamp{border:2px dashed var(--line);border-radius:14px;padding:10px;background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:2px;align-items:center;min-height:92px;justify-content:center}
+.tt-stamp b{font-size:18px;color:var(--teal)}.tt-stamp.on{border:2px solid var(--gold);background:#fdf6dc}
+@media (max-width:600px){.tt-crit{grid-template-columns:1fr}.tt-day{grid-template-columns:56px minmax(0,1fr) auto}}

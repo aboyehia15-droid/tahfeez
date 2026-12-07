@@ -1,7 +1,8 @@
 // سريع كالبرق: ملفات البرنامج (المرقّمة بـ ?v=) تُقرأ من ذاكرة الجهاز فوراً دون انتظار الإنترنت.
 // الصفحة الرئيسية تُطلب من الشبكة أولاً (بمهلة قصيرة) حتى يصل أي تحديث يُرفع على GitHub،
 // ورقم الإصدار الجديد في index.html يجلب الملفات الجديدة تلقائياً. وبدون إنترنت يعمل من النسخة المخزنة.
-const CACHE = 'tahfeez-v53';
+const CACHE = 'tahfeez-v54';
+const ROOT = new URL('./', self.location).pathname; // مسار التطبيق الرئيسي فقط (لا يخلط معه صفحة taathur.html)
 const SHELL = ['./', 'index.html', 'manifest.json?v=2', 'assets/icon-192.png?v=2', 'assets/logo-ibntaymiyah.jpg'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -34,7 +35,7 @@ self.addEventListener('fetch', e => {
   }
   if (u.origin !== location.origin) return;
   // الصفحة الرئيسية: الشبكة أولاً بمهلة ثانيتين، وإلا النسخة المخزنة
-  if (req.mode === 'navigate' || /\/(index\.html)?$/.test(u.pathname)) {
+  if (u.pathname === ROOT || u.pathname === ROOT + 'index.html') {
     const net = fetch(req, { cache: 'no-store' }).then(r => { if (r.ok) caches.open(CACHE).then(ca => ca.put('index.html', r.clone())); return r; });
     e.respondWith(timeout(net, 2000).catch(() => caches.match('index.html').then(hit => hit || net)));
     return;

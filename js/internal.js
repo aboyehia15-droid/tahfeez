@@ -17,10 +17,12 @@ function intFollowers() {
 }
 const ROLE_AR = { admin: 'مدير', supervisor: 'مشرف', teacher: 'معلم' };
 /* ما يراه المستخدم: الإدارة كل شيء، والمعلم ما يخص طلاب فصوله أو ما سجّله هو */
-function intVisible() {
+function intVisibleAll() {
   const all = T('internal'); if (!S.me || S.me.role !== 'teacher') return all;
   const my = myClasses().map(c => c.id); return all.filter(x => my.includes(x.classId) || x.fid === S.me.id || x.enteredBy === S.me.id);
 }
+/* بيانات «وحدة علاج التعثر» (kind: tt / ttg) لها شاشتها الخاصة، ولا تدخل في قائمة المتابعات ولا تقريرها */
+function intVisible() { return intVisibleAll().filter(x => x.kind !== 'tt' && x.kind !== 'ttg'); }
 function intSessions(rows) {
   const g = {}; rows.forEach(x => { (g[x.sid] = g[x.sid] || []).push(x); });
   return Object.values(g).map(list => ({ sid: list[0].sid, date: list[0].date, fid: list[0].fid, fname: list[0].fname, frole: list[0].frole, subs: [...new Set(list.flatMap(x => Object.keys(x.subjects || {})))], topics: list[0].topics || {}, rows: list, classes: [...new Set(list.map(x => x.classId))] }))
@@ -30,7 +32,8 @@ const intAvg = rows => { const gs = rows.flatMap(x => Object.values(x.subjects |
 const intCanEdit = ss => can('internalAdd') && (canAdmin() || (S.me && ss.rows.every(x => x.enteredBy === S.me.id || x.fid === S.me.id)));
 
 let INT = { cls: '', fid: '', sub: '', from: '', to: '' };
-function viewInternal(v) {
+function viewInternal(v, sub) {
+  if (sub === 'tt') return viewTaathur(v);
   const cls = myClasses();
   const draw = () => {
     let rows = intVisible().filter(x => (!INT.cls || x.classId === INT.cls) && (!INT.fid || x.fid === INT.fid) && (!INT.sub || (x.subjects || {})[INT.sub]) && (!INT.from || x.date >= INT.from) && (!INT.to || x.date <= INT.to));
@@ -43,7 +46,7 @@ function viewInternal(v) {
         <span class="sp"></span><button class="btn sm light" data-iv="${s.sid}">👁️ عرض</button>${intCanEdit(s) ? `<button class="btn sm light" data-ie="${s.sid}">✏️ تعديل</button><button class="btn sm ghost" data-id="${s.sid}" style="color:var(--red)">🗑️</button>` : ''}</div></div>`; }).join('') || `<div class="card empty">لا توجد متابعات داخلية${INT.cls || INT.fid || INT.sub || INT.from ? ' بهذا التصفية' : ' بعد — اضغط «➕ متابعة داخلية جديدة»'}</div>`;
     $('#intcount', v).textContent = ss.length + ' متابعة · ' + rows.length + ' تقييم طالب';
   };
-  v.innerHTML = `<div class="page-head"><h2>🔍 المتابعة الداخلية</h2><span class="sp"></span>${can('internalAdd') ? '<button class="btn gold" id="intnew">➕ متابعة داخلية جديدة</button>' : ''}<a class="btn light" href="#/reports" id="intrep">📊 التقرير</a></div>
+  v.innerHTML = `${intTabs('int')}<div class="page-head"><h2>🔍 المتابعة الداخلية</h2><span class="sp"></span>${can('internalAdd') ? '<button class="btn gold" id="intnew">➕ متابعة داخلية جديدة</button>' : ''}<a class="btn light" href="#/reports" id="intrep">📊 التقرير</a></div>
     <div class="card small" style="background:#fdf8ea;border:1px solid #f0dfa8">🔒 متابعة داخلية للإدارة والمعلمين فقط: <b>لا تظهر لولي الأمر ولا في صفحة الطالب، ولا تؤثر على النقاط أو الترتيب أو النتائج.</b> ${S.me && S.me.role === 'teacher' ? 'ترى هنا ما يخص طلاب فصولك.' : ''}</div>
     <div class="card"><div class="grid g4">
       <div class="field"><label>الفصل</label><select class="inp" id="if-c"><option value="">كل الفصول</option>${cls.map(c => `<option value="${c.id}" ${INT.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
