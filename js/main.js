@@ -17,7 +17,7 @@ function render() {
   app.innerHTML = shell(page in ROUTES ? page : 'home');
   bindShell();
   fn($('#view'), sub, arg);
-  if (page === 'home' || page === 'daily' || !(page in ROUTES)) intNoticeInject($('#view'));
+  if (page === 'home' || page === 'daily' || !(page in ROUTES)) { intNoticeInject($('#view')); intAssignNotice($('#view')); }
   app._page = page + '/' + (sub || '');
   if (keep) window.scrollTo(0, scrollY);
 }
