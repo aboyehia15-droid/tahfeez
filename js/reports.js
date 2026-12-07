@@ -385,6 +385,6 @@ function feesExportStart(cid, ids, baseName) {
       box.innerHTML = `<div class="report">${v === 'stu' ? feesReport(cid, { ids, rcpt: true }) : feesMonthReport(cid, { ids, month: v === 'one' ? mk : '', unpaid: un })}</div>`; document.body.appendChild(box); setTimeout(() => box.remove(), 180000); return box; };
     const nm = v === 'stu' ? baseName : v === 'all' ? 'كشف الرسوم حسب شهر السداد' + (baseName.includes(' — ') ? ' — ' + baseName.split(' — ').slice(1).join(' — ') : '') : 'كشف سداد ' + monthName(mk);
     const yr = academicYear();
-    exportMenu(mk2, nm, { title: (S.settings.feesSheetTitle || 'رسوم مجمع ابن تيمية بتاريخ العام الدراسي {العام}').replace('{العام}', yr), sheet: v === 'stu' ? 'حسب الطلاب' + (cid && byId('classes', cid) ? ' - ' + byId('classes', cid).name : '') : v === 'all' ? 'حسب شهر السداد' : 'سداد ' + monthName(mk) });
+    exportMenu(mk2, nm, { title: (S.settings.feesSheetTitle || 'ملف رسوم الحلقات الصباحية بمجمع ابن تيمية {العام}').replace('{العام}', yr), sheet: v === 'stu' ? 'حسب الطلاب' + (cid && byId('classes', cid) ? ' - ' + byId('classes', cid).name : '') : v === 'all' ? 'حسب شهر السداد' : 'سداد ' + monthName(mk) });
   };
 }
