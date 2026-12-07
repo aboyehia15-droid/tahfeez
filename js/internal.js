@@ -133,22 +133,23 @@ function internalForm(edit, after) {
     const s = byId('students', sid); if (!s) return; const d = st.data[sid] = st.data[sid] || { on: true, subjects: {}, note: '' };
     const L = studs().filter(x => (st.data[x.id] || {}).on !== false); const f = fol.find(u => u.id === st.fid) || {};
     recordEditor(s, st.date, { rec: d.rec || { id: 'ir_' + sid, studentId: sid, classId: s.classId, date: st.date }, subj: recSubs(), list: L, by: f.name || '',
-      onSave: r => { d.rec = r; d.on = true; st.subs.forEach(k => { const g = gFrom(r, k); if (g) d.subjects[k] = { g }; }); if (r.note && !d.note) d.note = r.note; drawBody(); toast('✔️ حُفظت متابعة ' + s.name + ' (اضغط «حفظ المتابعة» في الأسفل لتثبيتها)'); },
+      onSave: r => { d.rec = r; d.on = true; st.subs.forEach(k => { const g = gFrom(r, k); if (g) d.subjects[k] = { g }; }); if (r.note && !d.note) d.note = r.note; drawBody(); const sb = $('[data-save]', el); if (sb) sb.click(); },
       openNext: n => n && openDet(n.id), onDelete: () => { d.rec = null; drawBody(); } });
   };
   el.addEventListener('click', e => { const b = e.target.closest('[data-det]'); if (b) openDet(b.dataset.det); });
   $('[data-save]', el).onclick = () => {
     if (!st.cls) return toast('اختر الفصل أو جميع الطلاب'); if (!st.subs.length) return toast('اختر المادة');
     const L = studs().filter(s => (st.data[s.id] || {}).on); if (!L.length) return toast('لم تحدد أي طالب');
-    const f = fol.find(u => u.id === st.fid) || S.me || {}; const sid = edit ? edit.sid : 'is_' + uid(); let n = 0;
+    const f = fol.find(u => u.id === st.fid) || S.me || {}; const sid = edit ? edit.sid : (st.sid = st.sid || 'is_' + uid()); let n = 0;
     const keep = new Set();
     L.forEach(s => { const d = st.data[s.id]; const subjects = {}; st.subs.forEach(k => { if (d.subjects[k]) subjects[k] = d.subjects[k]; });
       if (!Object.keys(subjects).length && !d.note.trim() && !d.rec) return;
       const row = { id: d.id || 'in_' + uid(), sid, date: st.date, fid: f.id || '', fname: f.name || '', frole: f.role || '', classId: s.classId, studentId: s.id, subjects, topics: st.topics, note: d.note.trim(), enteredBy: (S.me || {}).id || '' }; if (d.rec) { d.rec.date = st.date; row.rec = d.rec; }
-      save('internal', row, true); keep.add(row.id); n++; });
+      save('internal', row, true); d.id = row.id; keep.add(row.id); n++; });
     if (!n) return toast('قيّم طالباً واحداً على الأقل أو اكتب ملاحظة');
-    if (edit) edit.rows.forEach(x => { if (!keep.has(x.id)) remove('internal', x.id); });
-    m.close(); toast('✔️ حُفظت المتابعة الداخلية (' + n + ' طالب)'); if (after) after();
+    T('internal').filter(x => x.sid === sid && !keep.has(x.id)).forEach(x => remove('internal', x.id));
+    toast('✔️ حُفظت المتابعة الداخلية (' + n + ' طالب) — يمكنك المتابعة أو الخروج'); if (after) after();
+    const sb = $('[data-save]', el); if (sb) { sb.textContent = '✔️ تم الحفظ'; clearTimeout(sb._t); sb._t = setTimeout(() => sb.textContent = '💾 حفظ المتابعة', 1600); }
   };
 }
 

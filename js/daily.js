@@ -101,7 +101,7 @@ function recordEditor(s, date, opt) {
   const body = document.createElement('div');
   const list = opt && opt.list ? opt.list : studentsOfClass(s.classId); const idx = list.findIndex(x => x.id === s.id); const next = list[idx + 1];
   const m = modal({ title: `${opt ? '🔍 متابعة داخلية — ' : ''}${esc(s.name)} <span class="small muted">— ${fmtDate(date)}${opt && opt.by ? ' · المتابِع: ' + esc(opt.by) : ''}</span>`, body, wide: true,
-    foot: `<button class="btn" data-save>💾 حفظ</button>${next ? `<button class="btn gold" data-next>💾 حفظ والتالي ◀</button>` : ''}${opt ? '' : '<button class="btn wa" data-wa title="إرسال تقرير اليوم">💬</button>'}<span style="flex:1"></span>${orig ? '<button class="btn ghost" data-del>🗑️</button>' : ''}` });
+    foot: `<button class="btn" data-save>💾 حفظ</button>${next ? `<button class="btn gold" data-next>💾 حفظ والتالي ◀</button>` : ''}<button class="btn light" data-saveexit>✔️ حفظ وخروج</button>${opt ? '' : '<button class="btn wa" data-wa title="إرسال تقرير اليوم">💬</button>'}<span style="flex:1"></span>${orig ? '<button class="btn ghost" data-del>🗑️</button>' : ''}` });
 
   const RECSUBS = ['hifz', 'review', 'far', 'noor', 'zad'];
   const sec = (id, title, inner, mic) => `<div class="sec" id="sec-${id}"><div class="sec-h">${title}<span class="sp"></span>${RECSUBS.includes(id) ? recButtons(id) : ''}${mic && f.voice && speechSupported() ? `<button type="button" class="mic" data-mic="${id}" title="إدخال صوتي">🎤</button>` : ''}</div>${inner}${RECSUBS.includes(id) ? `<div class="sub-errbox" data-eb="${id}"></div>` : ''}${RECSUBS.includes(id) ? `<div data-mlist="${id}">${mediaListHTML(r.media, true, id)}</div>` : ''}</div>`;
@@ -365,16 +365,31 @@ function recordEditor(s, date, opt) {
     if (opt) { opt.onSave(r); return; }
     save('records', r); toast('✔️ تم الحفظ');
   };
+  /* البقاء في صفحة الطالب بعد الحفظ — يخرج المعلم بنفسه (وينبَّه إن كانت هناك تغييرات لم تُحفظ) */
+  let snap = JSON.stringify(r), savedAny = false;
+  const dirty = () => JSON.stringify(r) !== snap;
+  const saveStay = () => { doSave(); snap = JSON.stringify(r); savedAny = true; drawBody(); syncAtt && syncAtt(); snap = JSON.stringify(r);
+    const b = $('[data-save]', m.el); if (b) { b.textContent = '✔️ تم الحفظ'; clearTimeout(b._t); b._t = setTimeout(() => b.textContent = '💾 حفظ', 1600); } };
+  const realClose = m.close.bind(m);
+  const finish = () => { realClose(); if (savedAny && !opt) render(); };
+  m.close = async force => {
+    if (force !== true && dirty()) {
+      const ans = await new Promise(res => { const q = modal({ title: '⚠️ تغييرات لم تُحفظ', body: '<p style="font-size:18px">سجّلت بيانات لم تُحفظ بعد لهذا الطالب. ماذا تريد؟</p>', foot: '<button class="btn" data-a="save">💾 حفظ وخروج</button><button class="btn ghost" data-a="drop" style="color:var(--red)">خروج بدون حفظ</button><button class="btn light" data-a="back">↩️ رجوع للطالب</button>', onClose: () => res('back') });
+        q.el.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { const v = b.dataset.a; q.el.remove(); res(v); } }); });
+      if (ans === 'back') return;
+      if (ans === 'save') { doSave(); savedAny = true; }
+    }
+    finish();
+  };
+  $('[data-save]', m.el).onclick = () => saveStay();
+  const nx = $('[data-next]', m.el); if (nx) nx.onclick = () => { doSave(); savedAny = true; m.close(true); if (opt) opt.openNext && opt.openNext(next); else recordEditor(next, date); };
+  const sx = $('[data-saveexit]', m.el); if (sx) sx.onclick = () => { doSave(); savedAny = true; m.close(true); };
   if (opt) { // وضع المتابعة الداخلية: يُحفظ في المتابعة الداخلية لا في سجل الطالب
-    $('[data-save]', m.el).onclick = () => { doSave(); m.close(); };
-    const nx2 = $('[data-next]', m.el); if (nx2) nx2.onclick = () => { doSave(); m.close(); opt.openNext && opt.openNext(next); };
-    const dl2 = $('[data-del]', m.el); if (dl2) dl2.onclick = () => { opt.onDelete && opt.onDelete(); m.close(); };
+    const dl2 = $('[data-del]', m.el); if (dl2) dl2.onclick = () => { opt.onDelete && opt.onDelete(); m.close(true); };
     return;
   }
-  $('[data-save]', m.el).onclick = () => { doSave(); m.close(); render(); };
-  const nx = $('[data-next]', m.el); if (nx) nx.onclick = () => { doSave(); m.close(); render(); recordEditor(next, date); };
-  $('[data-wa]', m.el).onclick = () => { doSave(); waCompose(r.att === 'a' ? 'absent' : 'daily', [s], { date }); };
-  const dl = $('[data-del]', m.el); if (dl) dl.onclick = async () => { if (await confirmBox('حذف تسجيل هذا اليوم للطالب؟')) { remove('records', r.id); m.close(); render(); } };
+  $('[data-wa]', m.el).onclick = () => { saveStay(); waCompose(r.att === 'a' ? 'absent' : 'daily', [s], { date }); };
+  const dl = $('[data-del]', m.el); if (dl) dl.onclick = async () => { if (await confirmBox('حذف تسجيل هذا اليوم للطالب؟')) { remove('records', r.id); savedAny = true; m.close(true); } };
 }
 
 /* ——— دروس إضافية للنورانية ——— */
