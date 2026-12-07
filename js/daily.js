@@ -429,7 +429,7 @@ function bindSubjBar(body, eb, subj, c) {
     $('#rsubj-css', body).textContent = keep ? `#eb > .sec${keep.concat(['#sec-absent']).map(x => `:not(${x})`).join('')}{display:none}` : '';
     const first = keep && $(keep.join(','), eb); if (first && !isSwipe()) first.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     const bar = sel.closest('.subj-bar'); const mb = $('[data-subjmini] b', bar); if (mb) mb.textContent = sel.options[sel.selectedIndex].text;
-    if (isSwipe()) { bar.classList.add('mini'); eb.scrollLeft = 0; eb._cur = null; setTimeout(() => swipeStrip(body, eb, true), 30); }
+    if (isSwipe()) { bar.classList.add('mini'); eb._cur = null; setTimeout(() => { const f = visSecs(eb)[0]; if (f) { f.scrollIntoView({ inline: 'start', block: 'nearest' }); f.scrollTop = 0; } swipeStrip(body, eb, true); }, 30); }
   };
   const mini = $('[data-subjmini]', body); if (mini) mini.onclick = () => mini.closest('.subj-bar').classList.remove('mini');
   sel.onchange = () => apply(sel.value);
@@ -456,7 +456,7 @@ function setupSwipe(body, eb) {
   eb.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const L = visSecs(eb); const i = curIdx(); if (i >= 0) { eb._cur = secKey(L[i]); markStrip(body, eb, i); } }, 60); });
   eb.addEventListener('scroll', e => { if (e.target !== eb && e.target.classList && e.target.classList.contains('sec')) eb._tops[secKey(e.target)] = e.target.scrollTop; }, true);
   // بعد أي إعادة رسم: ارجع لنفس الصفحة ونفس الموضع فيها
-  new MutationObserver(() => requestAnimationFrame(() => { swipeStrip(body, eb); const L = visSecs(eb); const el = L.find(x => secKey(x) === eb._cur); if (el) { el.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'instant' }); el.scrollTop = eb._tops[eb._cur] || 0; } })).observe(eb, { childList: true });
+  new MutationObserver(() => requestAnimationFrame(() => { swipeStrip(body, eb); const L = visSecs(eb); const el = L.find(x => secKey(x) === eb._cur); if (el) { el.scrollIntoView({ inline: 'start', block: 'nearest' }); el.scrollTop = eb._tops[eb._cur] || 0; } })).observe(eb, { childList: true });
 }
 function swipeStrip(body, eb, reset) {
   const strip = $('.pg-strip', body); if (!strip) return; const L = visSecs(eb);
