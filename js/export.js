@@ -66,7 +66,7 @@ let EXP_OR = 'l'; // اتجاه الصفحة للتصدير الحالي
 /* تلقائي: رأسي إذا كانت الأعمدة قليلة، وأفقي إذا كثرت */
 function autoOrient(root) { const W = Math.max(0, ...$$('table', root).map(gridCols)); return W && W <= 6 ? 'p' : 'l'; }
 /* نافذة اختيار صيغة التصدير */
-function exportMenu(getRoot, name) {
+function exportMenu(getRoot, name, gs) {
   const root0 = getRoot(); if (!root0 || !root0.textContent.trim()) return toast('لا يوجد ما يُصدَّر');
   const m = modal({ title: '📤 تصدير «' + esc(name) + '»', wide: true, body: `
     <p class="small muted" style="margin-top:0">يُصدَّر التقرير بتنسيقه: الشعارات والعناوين والجداول بألوانها وحدودها.</p>
@@ -87,7 +87,7 @@ function exportMenu(getRoot, name) {
     if (b.dataset.x === 'xlsx') exportReportExcel(root, name);
     if (b.dataset.x === 'doc') exportReportWord(root, name);
     if (b.dataset.x === 'pdf') exportReportPDF(root, name);
-    if (b.dataset.x === 'gsheet') exportReportGSheet(root, name);
+    if (b.dataset.x === 'gsheet') exportReportGSheet(root, name, gs);
   });
 }
 
@@ -249,7 +249,9 @@ function exportReportPDF(root, name) {
 }
 
 /* ——— 🟩 تصدير مباشر إلى Google Sheets (ملف جديد في Drive المجمع، بالتنسيق والروابط الفعالة) ——— */
-async function exportReportGSheet(root, name) {
+/* العام الدراسي الحالي: يبدأ من أغسطس — مثل 2026-2027 */
+function academicYear(d) { d = d ? parseISO(d) : new Date(); const y = d.getFullYear(); return d.getMonth() >= 7 ? y + '-' + (y + 1) : (y - 1) + '-' + y; }
+async function exportReportGSheet(root, name, gs) {
   toast('⏳ جاري إنشاء ملف Google Sheets…', 6000);
   const q = s => '"' + String(s).replace(/"/g, '""') + '"';
   const blocks = $$('.report', root); const list = blocks.length ? blocks : [root]; const sheets = [];
@@ -280,9 +282,10 @@ async function exportReportGSheet(root, name) {
     sheets.push({ name: sn.replace(/[\[\]\*\?\/\\:]/g, ' ').trim().slice(0, 90) || 'تقرير', rows, styles, merges });
   });
   try {
-    const r = await api('exportSheet', { title: name + ' — ' + fmtDate(todayISO(), false), sheets });
+    if (gs && gs.sheet && sheets.length === 1) sheets[0].name = gs.sheet;
+    const r = await api('exportSheet', gs && gs.title ? { title: gs.title, sheets, reuse: true } : { title: name + ' — ' + fmtDate(todayISO(), false), sheets });
     if (!r.ok) throw new Error(r.error || 'تعذر الإنشاء');
-    const m = modal({ title: '🟩 تم إنشاء ملف Google Sheets', body: `<p>حُفظ الملف في Google Drive الخاص بالمجمع (مجلد «التصدير»). روابط الإيصالات فيه فعّالة: اضغط على «🧾 فتح الإيصال» لفتح الإيصال.</p><a class="btn block" href="${esc(r.url)}" target="_blank">📂 فتح الملف</a>`, foot: false });
+    const m = modal({ title: '🟩 تم إنشاء ملف Google Sheets', body: `<p>${gs && gs.title ? `حُفظ في ملف العام الدراسي «<b>${esc(gs.title)}</b>» — ${r.reused ? 'حُدِّثت ورقة «' + esc(sheets.length === 1 ? sheets[0].name : 'الكشف') + '» داخله' : 'أُنشئ الملف'}` : 'حُفظ الملف'} في Google Drive الخاص بالمجمع (مجلد «التصدير»). روابط الإيصالات فيه فعّالة: اضغط على «🧾 فتح الإيصال» لفتح الإيصال.</p><a class="btn block" href="${esc(r.url)}" target="_blank">📂 فتح الملف</a>`, foot: false });
     try { window.open(r.url, '_blank'); } catch (e) {}
   } catch (e) { toast('⚠️ ' + e.message); }
 }
