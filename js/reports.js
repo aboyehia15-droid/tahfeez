@@ -80,7 +80,7 @@ function viewReports(v, sub, arg) {
   if (!can('export')) { $('#rprint').remove(); $('#rxls').remove(); }
   else $('#rprint').onclick = () => printLandscape();
   const rrc = $('#rrecs'); if (rrc) rrc.onclick = () => { const list = REP.type === 'student' && REP.stu && !REP.allStu ? [byId('students', REP.stu)] : REP.type === 'all' ? T('students').filter(x => x.status === 'active') : studs; recordsManager(list, REP.period === 'all' ? '' : from, REP.period === 'all' ? '' : to, 'إدارة سجلات المتابعة'); };
-  if ($('#rxls')) $('#rxls').onclick = () => exportMenu(() => { if (REP.type !== 'fees') return out; const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;width:1100px'; box.innerHTML = `<div class="report">${feesReport(REP.cls, { rcpt: true })}</div>`; document.body.appendChild(box); setTimeout(() => box.remove(), 120000); return box; }, (REP.type === 'cur' ? 'تقرير ' + ((curById(REP.cur) || {}).name || 'منهج') : REPORTS.find(r => r[0] === REP.type)[1].replace(/^\S+\s/, '')) + (ALLC ? ' — كل الفصول' : REP.cls && byId('classes', REP.cls) ? ' — ' + byId('classes', REP.cls).name : ''));
+  if ($('#rxls')) $('#rxls').onclick = () => REP.type === 'fees' ? feesExportStart(REP.cls, null, 'تقرير الرسوم' + (REP.cls && byId('classes', REP.cls) ? ' — ' + byId('classes', REP.cls).name : '')) : exportMenu(() => { if (REP.type !== 'fees') return out; const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;width:1100px'; box.innerHTML = `<div class="report">${feesReport(REP.cls, { rcpt: true })}</div>`; document.body.appendChild(box); setTimeout(() => box.remove(), 120000); return box; }, (REP.type === 'cur' ? 'تقرير ' + ((curById(REP.cur) || {}).name || 'منهج') : REPORTS.find(r => r[0] === REP.type)[1].replace(/^\S+\s/, '')) + (ALLC ? ' — كل الفصول' : REP.cls && byId('classes', REP.cls) ? ' — ' + byId('classes', REP.cls).name : ''));
   const rw = $('#rwa'); if (rw) rw.onclick = () => { if (REP.type === 'exam' || REP.type === 'examclass') { const ex = byId('exams', REP.exam); if (!ex) return; const list = (REP.type === 'examclass' || REP.allStu ? studs : studs.filter(s => s.id === REP.stu)).filter(s => getRes(ex.id, s.id)); return waCompose('exam', list, { ex }); } const list = REP.allStu ? studs : [byId('students', REP.stu)]; waCompose('period', list, { from, to, label: periodLbl }); };
 }
 async function exportTables(root, name) {
@@ -338,3 +338,52 @@ function rankList(cid, from, to) {
 }
 function xTh(cid) { return (cid === ALL_CID ? '<th>الفصل</th>' : '') + (/^age/.test(REP.sort || '') ? '<th>العمر</th>' : ''); }
 function xTd(cid, s, at = '') { return (cid === ALL_CID ? `<td${at}>${esc((classOf(s) || {}).name || '')}</td>` : '') + (/^age/.test(REP.sort || '') ? `<td${at}>${ageFrom(s.birthDate) || '—'}</td>` : ''); }
+
+/* ——— 📅 كشف الرسوم حسب شهر السداد (كل الأشهر مرتبة، أو شهر واحد) ——— */
+const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const monthKey = d => String(d || '').slice(0, 7);
+const monthName = k => { const [y, m] = String(k).split('-'); return m ? AR_MONTHS[+m - 1] + ' ' + y : 'بدون تاريخ'; };
+function feesMonthReport(cid, o = {}) {
+  const st = activeStudents().filter(s => (!cid || s.classId === cid) && (!o.ids || o.ids.includes(s.id)));
+  const ids = new Set(st.map(s => s.id));
+  let pays = T('payments').filter(p => ids.has(p.studentId)).map(p => ({ p, s: byId('students', p.studentId) }));
+  if (o.month) pays = pays.filter(x => monthKey(x.p.date) === o.month);
+  pays.sort((a, b) => (a.p.date || '') < (b.p.date || '') ? -1 : (a.p.date || '') > (b.p.date || '') ? 1 : a.s.name.localeCompare(b.s.name, 'ar'));
+  const months = [...new Set(pays.map(x => monthKey(x.p.date)))];
+  const total = pays.reduce((a, x) => a + (+x.p.amount || 0), 0);
+  let h = repHeader(o.month ? 'كشف سداد شهر ' + monthName(o.month) : 'كشف الرسوم حسب شهر السداد', cid ? esc(byId('classes', cid).name) : 'جميع الفصول');
+  h += kpis([[num(pays.length), 'عدد الدفعات'], [num(new Set(pays.map(x => x.s.id)).size), 'عدد الطلاب المسددين'], [num(total), 'مجموع المسدد'], ...(o.month ? [] : [[num(months.length), 'عدد الأشهر']])]);
+  if (!pays.length) return h + '<div class="empty">لا توجد دفعات' + (o.month ? ' في هذا الشهر' : '') + '</div>';
+  const C = 14; let i = 0;
+  h += `<table class="tbl rcp-tbl one-sheet"><tr><th>م</th><th>شهر السداد</th><th>تاريخ الدفعة</th><th>الطالب</th><th>الفصل</th><th class="xo">جوال ولي الأمر</th><th>مبلغ الدفعة</th><th>طريقة السداد</th><th>ملاحظة / المحوِّل</th><th>الإيصال</th><th>صافي الرسوم</th><th>إجمالي المسدد</th><th>المتبقي</th><th>الحالة</th></tr>
+  ${months.map(mk => { const L = pays.filter(x => monthKey(x.p.date) === mk); const sm = L.reduce((a, x) => a + (+x.p.amount || 0), 0);
+    return L.map(x => { const f = feeOf(x.s), pd = paidOf(x.s), rem = Math.max(0, f - pd);
+      return `<tr><td>${++i}</td><td>${monthName(mk)}</td><td>${fmtDate(x.p.date, false)}</td><td class="r">${esc(x.s.name)}</td><td>${esc((classOf(x.s) || {}).name || '')}</td><td class="xo" dir="ltr">${esc(x.s.guardianPhone || '')}</td><td><b>${num(x.p.amount)}</b></td><td>${esc(x.p.method || '')}</td><td class="small r">${esc(x.p.note || '')}</td><td class="rcp-cell">${rcpThumb(x.p)}</td><td>${num(f)}</td><td>${num(pd)}</td><td style="font-weight:700;color:${rem > 0 ? 'var(--red)' : ''}">${num(rem)}</td><td>${f && rem <= 0 ? '✅ مكتمل' : pd ? 'جزئي' : '—'}</td></tr>`; }).join('')
+      + (o.month ? '' : `<tr class="subtot" style="font-weight:800;background:#e8f4f1"><td colspan="6">مجموع ${monthName(mk)} (${L.length} دفعة)</td><td>${num(sm)}</td><td colspan="7"></td></tr>`); }).join('')}
+  <tr style="font-weight:800"><td colspan="6">الإجمالي (${pays.length} دفعة)</td><td>${num(total)}</td><td colspan="7"></td></tr></table>`;
+  if (o.unpaid) { const paidIds = new Set(T('payments').map(p => p.studentId)); const un = st.filter(s => !paidIds.has(s.id) && feeOf(s) > 0);
+    if (un.length) h += `<div class="rep-sec">⏳ طلاب لم يسددوا بعد (${un.length})</div><table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th><th class="xo">جوال ولي الأمر</th><th>صافي الرسوم</th></tr>${un.map((s, k) => `<tr><td>${k + 1}</td><td class="r">${esc(s.name)}</td><td>${esc((classOf(s) || {}).name || '')}</td><td class="xo" dir="ltr">${esc(s.guardianPhone || '')}</td><td>${num(feeOf(s))}</td></tr>`).join('')}</table>`; }
+  return h;
+}
+/* نافذة اختيار نوع كشف الرسوم قبل التصدير */
+function feesExportStart(cid, ids, baseName) {
+  const sts = activeStudents().filter(s => (!cid || s.classId === cid) && (!ids || ids.includes(s.id))); const sid = new Set(sts.map(s => s.id));
+  const months = [...new Set(T('payments').filter(p => sid.has(p.studentId) && p.date).map(p => monthKey(p.date)))].sort().reverse();
+  const cnt = mk => T('payments').filter(p => sid.has(p.studentId) && monthKey(p.date) === mk).length;
+  const m = modal({ title: '📤 تصدير كشف الرسوم', body: `
+    <div class="field"><label>نوع الكشف</label>
+      <label class="list-item" style="cursor:pointer;gap:10px"><input type="radio" name="fx" value="stu" checked> <span><b>👦 حسب الطلاب</b><div class="small muted">كل طالب ودفعاته وإيصالاته</div></span></label>
+      <label class="list-item" style="cursor:pointer;gap:10px"><input type="radio" name="fx" value="all"> <span><b>📅 حسب شهر السداد — كشف كامل</b><div class="small muted">كل الدفعات مرتبة شهراً شهراً مع مجموع كل شهر</div></span></label>
+      <label class="list-item" style="cursor:pointer;gap:10px"><input type="radio" name="fx" value="one" ${months.length ? '' : 'disabled'}> <span><b>🗓️ شهر سداد محدد</b><div class="small muted">دفعات شهر واحد تختاره</div></span></label></div>
+    <div class="field" id="fx-mw" style="display:none"><label>الشهر</label><select class="inp" id="fx-m">${months.map(k => `<option value="${k}">${monthName(k)} — ${cnt(k)} دفعة</option>`).join('')}</select></div>
+    <label class="row small" id="fx-uw" style="display:none"><input type="checkbox" id="fx-u"> إضافة قائمة الطلاب الذين لم يسددوا بعد</label>`, foot: '<button class="btn" data-ok>التالي ◀ اختيار البنود والصيغة</button>' });
+  const el = m.el; const sync = () => { const v = $('[name="fx"]:checked', el).value; $('#fx-mw', el).style.display = v === 'one' ? '' : 'none'; $('#fx-uw', el).style.display = v === 'stu' ? 'none' : ''; };
+  $$('[name="fx"]', el).forEach(r => r.onchange = sync);
+  $('[data-ok]', el).onclick = () => {
+    const v = $('[name="fx"]:checked', el).value, mk = $('#fx-m', el) ? $('#fx-m', el).value : '', un = $('#fx-u', el).checked; m.close();
+    const mk2 = () => { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;width:1100px';
+      box.innerHTML = `<div class="report">${v === 'stu' ? feesReport(cid, { ids, rcpt: true }) : feesMonthReport(cid, { ids, month: v === 'one' ? mk : '', unpaid: un })}</div>`; document.body.appendChild(box); setTimeout(() => box.remove(), 180000); return box; };
+    const nm = v === 'stu' ? baseName : v === 'all' ? 'كشف الرسوم حسب شهر السداد' + (baseName.includes(' — ') ? ' — ' + baseName.split(' — ').slice(1).join(' — ') : '') : 'كشف سداد ' + monthName(mk);
+    exportMenu(mk2, nm);
+  };
+}

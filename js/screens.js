@@ -566,7 +566,7 @@ function viewFees(v, sub) {
   $('#ft').onclick = e => { const ru = e.target.closest('[data-rup]'); if (ru) return isLocal() ? toast('يحتاج الربط بالخادم') : parentReceiptDialog(byId('students', ru.dataset.rup)); const b = e.target.closest('[data-pay]'); if (b) paymentDialog(byId('students', b.dataset.pay), draw); const d = e.target.closest('[data-disc]'); if (d) discountDialog(byId('students', d.dataset.disc), draw); };
   $('#setfee').onclick = feesSettingsDialog;
   $('#remind').onclick = () => waCompose('fee', rows().filter(x => x.r > 0).map(x => x.st));
-  $('#fexp').onclick = () => exportMenu(feesDocFull, 'كشف الرسوم والسداد' + ($('#fc').value ? ' — ' + byId('classes', $('#fc').value).name : ''));
+  $('#fexp').onclick = () => feesExportStart($('#fc').value, rows().map(x => x.st.id), 'كشف الرسوم والسداد' + ($('#fc').value ? ' — ' + byId('classes', $('#fc').value).name : ''));
 }
 function fileToDataURL(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); }); }
 async function uploadReceipt(dataURL, name) {
