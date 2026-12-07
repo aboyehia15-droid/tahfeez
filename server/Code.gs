@@ -377,7 +377,13 @@ function route_(r) {
         sh.getRange(x[0], x[1]).setRichTextValue(b.build()); } catch (e) {} });
       // روابط الإيصالات بلون الروابط
       rows.forEach(function (row, i) { row.forEach(function (v, j) { if (typeof v === 'string' && /^=HYPERLINK\(/i.test(v)) sh.getRange(i + 1, j + 1).setFontColor('#1565c0').setFontLine('underline'); }); });
-      for (var c = 1; c <= W; c++) { var mx = 6; rows.forEach(function (row, i) { if (st[i] === 'head' || st[i] === 'body') { var v = String(row[c - 1] && typeof row[c - 1] === 'object' ? row[c - 1].t : row[c - 1] || ''); if (/^=HYPERLINK/i.test(v)) v = 'فتح الإيصال  '; mx = Math.max(mx, Math.min(v.length, 45)); } }); sh.setColumnWidth(c, Math.round(mx * 7.5 + 18)); }
+      // عرض الأعمدة حسب محتواها فقط (تُستثنى الخلايا المدمجة عبر عدة أعمدة مثل «الإجمالي» و«مجموع الشهر»)
+      var spanned = {}; (sd.merges || []).forEach(function (m) { if (m[3] > 1) for (var y = 0; y < m[2]; y++) for (var x = 0; x < m[3]; x++) spanned[(m[0] + y) + ':' + (m[1] + x)] = 1; });
+      for (var c = 1; c <= W; c++) { var mx = 2, hd = 0;
+        rows.forEach(function (row, i) { if ((st[i] === 'head' || st[i] === 'body') && !spanned[(i + 1) + ':' + c]) { var v = String(row[c - 1] && typeof row[c - 1] === 'object' ? row[c - 1].t : row[c - 1] == null ? '' : row[c - 1]); if (/^=HYPERLINK/i.test(v)) v = 'فتح الإيصال  ';
+          var L = Math.max.apply(null, v.split('\n').map(function (z) { return z.length; }).concat([0])); if (st[i] === 'head') hd = Math.max(hd, L); mx = Math.max(mx, Math.min(L, 40)); } });
+        mx = Math.max(mx, Math.min(hd, 14)); // العنوان الطويل يُلف على سطرين
+        sh.setColumnWidth(c, Math.max(34, Math.round(mx * 7.2 + 16))); }
       var hi = st.indexOf('head'); if (hi >= 0 && hi < 8) sh.setFrozenRows(hi + 1);
     });
     var tmp = ssE.getSheetByName('_tmp_'); if (tmp && ssE.getSheets().length > 1) ssE.deleteSheet(tmp);

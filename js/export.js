@@ -126,7 +126,7 @@ async function exportReportExcel(root, name) {
     sn = sn.replace(/[\[\]\*\?\/\\:]/g, ' ').trim().slice(0, 28) || 'تقرير'; let k = 2, base = sn; while (used.has(sn)) sn = (base.slice(0, 25) + ' ' + k++); used.add(sn);
     const ws = wb.addWorksheet(sn, { views: [{ rightToLeft: true, showGridLines: false }], pageSetup: { orientation: EXP_OR === 'p' ? 'portrait' : 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: .3, right: .3, top: .4, bottom: .4, header: .2, footer: .2 } } });
     const tables = $$('table', rep); const W = Math.max(6, ...tables.map(gridCols));
-    const widths = new Array(W + 1).fill(8); let r = 1;
+    const widths = new Array(W + 1).fill(4); let r = 1;
     const full = (text, st = {}) => {
       if (!text) return; ws.mergeCells(r, 1, r, W); const c = ws.getCell(r, 1); c.value = text;
       c.alignment = { horizontal: st.align || 'right', vertical: 'middle', wrapText: true, readingOrder: 'rtl' };
@@ -165,7 +165,7 @@ async function exportReportExcel(root, name) {
             cell.alignment = { horizontal: 'center', vertical: 'bottom', wrapText: true }; cell.font = { name: 'Tajawal', size: 10.5, underline: true, color: { argb: 'FF1565C0' } };
           } else if (lnk) { cell.value = { text: v || '🧾 فتح الإيصال', hyperlink: lnk }; cell.font = Object.assign({}, cell.font, { underline: true, color: { argb: 'FF1565C0' } }); }
           const lines = v.split('\n'); const longest = Math.max(...lines.map(l => l.length));
-          if (cs === 1) widths[c] = Math.max(widths[c] || 8, Math.min(longest + 2, head ? 22 : 42));
+          if (cs === 1) widths[c] = Math.max(widths[c] || 4, Math.min(longest + 2, head ? 16 : 42));
           maxLines = Math.max(maxLines, lines.length + (longest > 42 ? Math.floor(longest / 42) : 0));
           c += cs;
         });
@@ -193,7 +193,7 @@ async function exportReportExcel(root, name) {
       const t = cellText(el); if (t) full(t.slice(0, 1500));
     };
     [...rep.children].forEach(walk);
-    for (let i = 1; i <= W; i++) ws.getColumn(i).width = widths[i] || 8;
+    for (let i = 1; i <= W; i++) ws.getColumn(i).width = Math.max(4.5, widths[i] || 4);
     ws.headerFooter.oddFooter = '&C' + (S.settings.complexName || '') + ' — صفحة &P من &N';
   });
   const buf = await wb.xlsx.writeBuffer();
