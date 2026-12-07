@@ -499,3 +499,4 @@ body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
   .rec-swipe .modal-f{padding:8px 10px;gap:6px;flex-wrap:wrap}
   .rec-swipe .modal-f .btn{padding:9px 10px;font-size:15px}
 }
+.upd-top{display:none!important}@media (max-width:860px){.upd-top{display:inline-flex!important}}

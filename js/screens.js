@@ -27,7 +27,7 @@ function shell(active) {
     <div class="main">
       ${isLocal() ? `<div class="mode-banner no-print">💾 يعمل التطبيق الآن على هذا الجهاز فقط. ليصل المعلمون وأولياء الأمور من أجهزتهم ${window.DEFAULT_SERVER ? '<button class="btn sm" style="margin:4px 6px 0" onclick="reconnectServer()">🔗 الربط بخادم المجمع الآن</button>' : '<a href="#/settings/server">اربطه بالخادم من هنا</a>'}</div>` : ''}
       ${viewingArchive() ? `<div class="mode-banner no-print" style="background:#e4ecfb;color:#24427e">🔒 تعرض الآن بيانات العام الدراسي <b>${esc(S.viewYear)}</b> (مغلق — للعرض والتقارير فقط) <a href="#" id="back-year" style="color:#24427e">↩️ العودة للعام الحالي ${esc(curYear())}</a></div>` : ''}
-      <div class="topbar"><div><h1>${esc(st.programName)} <button class="chip gold" id="year-chip" style="border:0;cursor:pointer;font-size:14px;vertical-align:middle">📅 ${esc(S.viewYear || curYear())}${viewingArchive() ? ' 🔒' : ''}</button></h1><div class="who">${S.me ? '👤 ' + esc(S.me.name) + ' · ' : ''}<span id="sync-st"></span></div></div>
+      <div class="topbar"><div><h1>${esc(st.programName)} <button class="chip gold" id="year-chip" style="border:0;cursor:pointer;font-size:14px;vertical-align:middle">📅 ${esc(S.viewYear || curYear())}${viewingArchive() ? ' 🔒' : ''}</button><button class="chip upd-top" onclick="updateDialog()" title="تحديث التطبيق" style="border:0;cursor:pointer;font-size:15px;vertical-align:middle;margin-inline-start:4px">🔄</button></h1><div class="who">${S.me ? '👤 ' + esc(S.me.name) + ' · ' : ''}<span id="sync-st"></span></div></div>
         ${fsBtn()}<div class="logos"><img src="${logoR()}" alt="جمعية تعلم"><img src="${logoL()}" alt="مجمع ابن تيمية"></div></div>
       <div class="content" id="view"></div>
     </div>
@@ -39,7 +39,7 @@ function bindShell() {
   const yc = $('#year-chip'); if (yc) yc.onclick = yearDialog;
   const by = $('#back-year'); if (by) by.onclick = e => { e.preventDefault(); S.viewYear = ''; render(); };
   const lo = $('#logout-lnk'); if (lo) lo.onclick = async e => { e.preventDefault(); if (isLocal()) { location.hash = '#/settings/server'; return; } if (await confirmBox('تسجيل الخروج من التطبيق؟', 'خروج')) { S.me = null; S.token = null; saveSession(); render(); } };
-  const mo = $('#more-lnk'); if (mo) mo.onclick = e => { e.preventDefault(); const m = modal({ title: 'القائمة', body: `<div class="grid g3">${NAV().map(n => `<a class="btn light" style="flex-direction:column;padding:14px" href="#/${n.k}"><span style="font-size:27.5px">${n.ic}</span>${n.t}</a>`).join('')}</div>`, foot: false }); $$('a', m.body).forEach(a => a.addEventListener('click', () => m.close())); };
+  const mo = $('#more-lnk'); if (mo) mo.onclick = e => { e.preventDefault(); const m = modal({ title: 'القائمة', body: `<div class="row" style="gap:8px;margin-bottom:10px"><a class="btn gold" style="flex:1" href="#" onclick="event.preventDefault();updateDialog()">🔄 تحديث التطبيق</a>${isStandalone() ? '' : `<a class="btn light" style="flex:1" href="#" onclick="event.preventDefault();installNow()">📲 تثبيت التطبيق</a>`}</div><div class="grid g3">${NAV().map(n => `<a class="btn light" style="flex-direction:column;padding:14px" href="#/${n.k}"><span style="font-size:27.5px">${n.ic}</span>${n.t}</a>`).join('')}</div>`, foot: false }); $$('a', m.body).forEach(a => a.addEventListener('click', () => m.close())); };
 }
 
 /* ——— إحصاءات الطالب ——— */
