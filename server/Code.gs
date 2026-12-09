@@ -668,6 +668,7 @@ function portalCfg_() {
     items: (c.items && c.items.length) ? c.items : d.items,
     roles: Object.assign({}, d.roles, c.roles || {}),
     userApps: c.userApps || {},
+    manage: c.manage || {},
     news: c.news || []
   };
   PORTAL_SYS_.forEach(function (s) { if (!o.items.some(function (x) { return x.id === s.id; })) { var n = {}; for (var k in s) n[k] = s[k]; n.sec = 'apps'; n.on = true; n.sys = true; o.items.push(n); } });
@@ -708,7 +709,8 @@ function portalClean_(c, old) {
   var secs = (c.sections || []).slice(0, 12).filter(function (s) { return s && s.id; }).map(function (s) { return { id: portalStr_(s.id, 40), n: portalStr_(s.n, 60) || 'قسم' }; });
   if (!secs.length) secs = old.sections;
   var news = (c.news || []).slice(0, 40).filter(function (x) { return x && x.id && (x.t || x.b); }).map(function (x) { return { id: portalStr_(x.id, 40), t: portalStr_(x.t, 120), b: portalStr_(x.b, 1500), lvl: ['info', 'ok', 'warn'].indexOf(x.lvl) >= 0 ? x.lvl : 'info', roles: keepRoles_(x.roles), until: portalStr_(x.until, 10), on: x.on !== false, at: +x.at || Date.now() }; });
-  return { info: info, sections: secs, items: items, roles: roles, userApps: ua, news: news };
+  var mg = {}; Object.keys(c.manage || {}).slice(0, 50).forEach(function (k) { if (known.indexOf(k) >= 0 && Array.isArray(c.manage[k])) mg[k] = c.manage[k].filter(function (x) { return typeof x === 'string'; }).slice(0, 500); });
+  return { info: info, sections: secs, items: items, roles: roles, userApps: ua, manage: mg, news: news };
 }
 function keepRoles_(l) { return (Array.isArray(l) ? l : []).filter(function (k) { return PORTAL_ROLES_.indexOf(k) >= 0; }); }
 function portalWrite_(cfg) {
@@ -724,6 +726,10 @@ function portalRoute_(a, r, me) {
       items: cfg.items.filter(function (x) { return x.on !== false && mine.indexOf(x.id) >= 0; }),
       news: cfg.news.filter(function (n) { return n.on !== false && (!n.until || n.until >= today) && (!n.roles || !n.roles.length || n.roles.indexOf(me.role) >= 0); }).sort(function (x, y) { return (y.at || 0) - (x.at || 0); }),
       admin: me.role === 'admin' };
+  }
+  if (a === 'portalCan') { // هل يملك المستخدم صلاحية الإدارة (الحذف والإضافة والتعديل) داخل تطبيق معيّن؟
+    var app = String(r.app || ''), lst = (cfg.manage || {})[app] || [];
+    return { ok: true, can: me.role === 'admin' || lst.indexOf(me.id) >= 0, me: portalUserOut_(me) };
   }
   if (me.role !== 'admin') return { ok: false, error: 'إعدادات البوابة للمدير فقط' };
   if (a === 'portalAdmin') return { ok: true, cfg: cfg, users: readAll_('users').map(portalUserOut_) };
@@ -744,14 +750,17 @@ function portalRoute_(a, r, me) {
     o.name = name; o.username = un; o.role = role; o.active = x.active !== false; o.phone = portalStr_(x.phone, 30).trim(); o.updatedAt = Date.now();
     if (pw) o.passHash = hash_(pwNorm_(pw));
     upsert_('users', [o]);
-    if ('apps' in x) { if (Array.isArray(x.apps)) cfg.userApps[o.id] = x.apps; else delete cfg.userApps[o.id]; portalWrite_(portalClean_(cfg, cfg)); }
+    if ('apps' in x) { if (Array.isArray(x.apps)) cfg.userApps[o.id] = x.apps; else delete cfg.userApps[o.id]; }
+    if (Array.isArray(x.manage)) { cfg.manage = cfg.manage || {}; cfg.items.forEach(function (it) { var l = (cfg.manage[it.id] || []).filter(function (id) { return id !== o.id; }); if (x.manage.indexOf(it.id) >= 0 && o.role !== 'admin') l.push(o.id); if (l.length) cfg.manage[it.id] = l; else delete cfg.manage[it.id]; }); }
+    if ('apps' in x || Array.isArray(x.manage)) portalWrite_(portalClean_(cfg, cfg));
     return { ok: true, user: portalUserOut_(o), cfg: PORTAL_C_ };
   }
   if (a === 'portalDelUser') {
     if (r.id === me.id) return { ok: false, error: 'لا يمكنك حذف حسابك' };
     var sh = sheet_('users'), last = sh.getLastRow();
     if (last >= 2) { var ids = sh.getRange(2, 1, last - 1, 1).getValues().map(function (v) { return String(v[0]); }); for (var i = ids.length - 1; i >= 0; i--) if (ids[i] === r.id) sh.deleteRow(i + 2); }
-    if (cfg.userApps[r.id]) { delete cfg.userApps[r.id]; portalWrite_(cfg); }
+    var mch = false; Object.keys(cfg.manage || {}).forEach(function (k) { var l = cfg.manage[k].filter(function (id) { return id !== r.id; }); if (l.length !== cfg.manage[k].length) { mch = true; if (l.length) cfg.manage[k] = l; else delete cfg.manage[k]; } });
+    if (cfg.userApps[r.id] || mch) { delete cfg.userApps[r.id]; portalWrite_(cfg); }
     return { ok: true };
   }
   return { ok: false, error: 'طلب غير معروف' };
