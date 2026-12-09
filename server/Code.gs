@@ -179,6 +179,8 @@ function route_(r) {
     return { ok: true, token: tok, user: stripSecrets_([admin])[0] };
   }
 
+  if (a === 'portalPublic') { var pc0 = portalCfg_(); return { ok: true, info: pc0.info }; } // اسم البوابة ووصفها لصفحة الدخول
+
   if (a === 'login') {
     // يقبل الأرقام العربية (٠١٢) والفارسية، والمسافات، والأحرف الكبيرة والصغيرة، ورقم الجوال بصيغة 966 أو +966
     var nd = function (v) { return String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 1776; }).replace(/\s+/g, '').toLowerCase(); };
@@ -189,6 +191,7 @@ function route_(r) {
     if (!u) return { ok: false, error: 'اسم المستخدم غير موجود — تأكد منه أو اطلبه من الإدارة' };
     var pw = String(r.password == null ? '' : r.password);
     if (u.passHash !== hash_(pw) && u.passHash !== hash_(nd(pw)) && u.passHash !== hash_(pw.trim())) return { ok: false, error: 'كلمة المرور غير صحيحة' };
+    if (r.app !== 'portal' && !portalOk_(u, 'halaqat')) return { ok: false, error: PORTAL_NO_HALAQAT_ };
     var t = Utilities.getUuid();
     PropertiesService.getScriptProperties().setProperty('S_' + t, u.id);
     return { ok: true, token: t, user: stripSecrets_([u])[0] };
@@ -198,6 +201,7 @@ function route_(r) {
     var k = String(r.k || '').trim();
     var uk = k.length >= 16 ? readAll_('users').filter(function (x) { return x.loginKey && x.loginKey === k && x.active !== false; })[0] : null;
     if (!uk) return { ok: false, error: 'رابط الدخول غير صالح أو تم تجديده — اطلب رابطاً جديداً من الإدارة' };
+    if (!portalOk_(uk, 'halaqat')) return { ok: false, error: PORTAL_NO_HALAQAT_ };
     var tk2 = Utilities.getUuid();
     PropertiesService.getScriptProperties().setProperty('S_' + tk2, uk.id);
     return { ok: true, token: tk2, user: stripSecrets_([uk])[0] };
@@ -254,6 +258,10 @@ function route_(r) {
   // ——— يتطلب دخولاً ———
   var me = session_(r.token);
   if (!me) return { ok: false, error: 'انتهت الجلسة، سجّل الدخول من جديد', auth: false };
+
+  // ——— البوابة: الإعدادات والمستخدمون والصلاحيات ———
+  if (/^portal/.test(a)) return portalRoute_(a, r, me);
+  if (a !== 'hasSecret' && !portalOk_(me, 'halaqat')) return { ok: false, error: PORTAL_NO_HALAQAT_, auth: false };
 
   if (a === 'sync') {
     var data = {};
@@ -627,4 +635,124 @@ function perm_(me, k) {
   var r = (st.perms || {})[me.role]; if (r && k in r) return !!r[k];
   var d = PERM_DEF_[me.role] || {}; if (k in d) return !!d[k];
   return me.role === 'supervisor';
+}
+
+/* ——— بوابة مجمع ابن تيمية: الإعدادات والمستخدمون والصلاحيات ———
+   تُحفظ في ورقة settings بالمعرّف portal (منفصلة عن إعدادات الحلقات main حتى لا يكتب أحدهما فوق الآخر) */
+var PORTAL_NO_HALAQAT_ = 'ليست لديك صلاحية الدخول إلى «متابعة الحلقات» — راجع إدارة المجمع';
+var PORTAL_ROLES_ = ['admin', 'supervisor', 'teacher', 'staff']; // staff = موظف (حساب للبوابة فقط)
+var PORTAL_SYS_ = [
+  { id: 'halaqat', n: 'متابعة الحلقات', d: 'الطلاب والحلقات والحفظ والنورانية وأولياء الأمور', e: '📗', c: '#0e6b5c', u: 'https://halaqat-ibntaymiyah.pages.dev/' },
+  { id: 'hodoor', n: 'الحضور والانصراف', d: 'تسجيل حضور وانصراف المعلمين والموظفين', e: '🕒', c: '#2f6fd1', u: 'https://hodoor-ibntaymiyah.pages.dev/' },
+  { id: 'ishraf', n: 'المتابعة الإشرافية', d: 'زيارات وتقارير الإشراف على الحلقات والمعلمين', e: '📋', c: '#8a4fd1', u: 'https://ibntymyah-ishraf.pages.dev/' },
+  { id: 'masrofat', n: 'المصروفات', d: 'الفواتير والمصروفات والتقارير', e: '💰', c: '#c7771a', u: 'https://masrofat-ibntaymiyah.pages.dev/' },
+  { id: 'rawda', n: 'روضة الدروس', d: 'البرنامج التعليمي التفاعلي للأطفال', e: '🧸', c: '#d94b6a', u: 'https://rawda-alduroos.pages.dev/' }
+];
+function portalDefault_() {
+  var all = PORTAL_SYS_.map(function (x) { return x.id; });
+  return {
+    info: { title: 'بوابة مجمع ابن تيمية القرآني', sub: 'كل تطبيقات المجمع في مكان واحد', footer: 'جمعية تعلّم · مجمع ابن تيمية القرآني', about: '', phone: '', wa: '', map: '', hours: '', email: '' },
+    sections: [{ id: 'apps', n: 'تطبيقات المجمع' }, { id: 'links', n: 'روابط مهمة' }, { id: 'files', n: 'ملفات ونماذج' }],
+    items: PORTAL_SYS_.map(function (x) { var o = {}; for (var k in x) o[k] = x[k]; o.sec = 'apps'; o.on = true; o.sys = true; return o; }),
+    roles: { admin: all.slice(), supervisor: all.slice(), teacher: ['halaqat', 'hodoor', 'rawda'], staff: [] },
+    userApps: {},
+    news: []
+  };
+}
+function portalCfg_() {
+  var row = readAll_('settings').filter(function (x) { return x.id === 'portal'; })[0];
+  var c = (row && row.cfg) || {}, d = portalDefault_();
+  var o = {
+    info: Object.assign({}, d.info, c.info || {}),
+    sections: (c.sections && c.sections.length) ? c.sections : d.sections,
+    items: (c.items && c.items.length) ? c.items : d.items,
+    roles: Object.assign({}, d.roles, c.roles || {}),
+    userApps: c.userApps || {},
+    news: c.news || []
+  };
+  PORTAL_SYS_.forEach(function (s) { if (!o.items.some(function (x) { return x.id === s.id; })) { var n = {}; for (var k in s) n[k] = s[k]; n.sec = 'apps'; n.on = true; n.sys = true; o.items.push(n); } });
+  return o;
+}
+var PORTAL_C_ = null;
+function portalApps_(u, cfg) {
+  cfg = cfg || PORTAL_C_ || (PORTAL_C_ = portalCfg_());
+  if (!u) return [];
+  var role = u.role || 'teacher';
+  if (role === 'admin') return cfg.items.map(function (x) { return x.id; });
+  var ov = cfg.userApps[u.id];
+  var list = Array.isArray(ov) ? ov : (cfg.roles[role] || []);
+  if (role === 'staff' || PORTAL_ROLES_.indexOf(role) < 0) list = list.filter(function (id) { return id !== 'halaqat'; }); // الموظف لا يدخل الحلقات أبداً
+  return list;
+}
+function portalOk_(u, id) { return portalApps_(u).indexOf(id) >= 0; }
+function portalNormUser_(v) {
+  v = String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 1776; }).replace(/\s+/g, '').toLowerCase();
+  if (/^\+?9665\d{8}$/.test(v)) v = '0' + v.replace(/^\+?966/, ''); if (/^5\d{8}$/.test(v)) v = '0' + v; return v;
+}
+function portalStr_(v, n) { return String(v == null ? '' : v).slice(0, n || 300); }
+function portalUserOut_(u) { return { id: u.id, name: u.name || '', username: u.username || '', role: u.role || 'teacher', active: u.active !== false, phone: u.phone || '', hasPass: !!u.passHash, updatedAt: u.updatedAt || 0 }; }
+function portalClean_(c, old) {
+  var ids = {}, items = [];
+  (c.items || []).slice(0, 80).forEach(function (x) {
+    if (!x || !x.id || ids[x.id]) return; ids[x.id] = 1;
+    var sys = PORTAL_SYS_.some(function (s) { return s.id === x.id; });
+    items.push({ id: portalStr_(x.id, 40), n: portalStr_(x.n, 80) || 'بدون اسم', d: portalStr_(x.d, 200), e: portalStr_(x.e, 8), img: portalStr_(x.img, 400), c: /^#[0-9a-f]{3,8}$/i.test(x.c || '') ? x.c : '#0e6b5c', u: portalStr_(x.u, 600), sec: portalStr_(x.sec, 40) || 'apps', on: x.on !== false, tab: !!x.tab, sys: sys });
+  });
+  PORTAL_SYS_.forEach(function (s) { if (!ids[s.id]) { var o = old.items.filter(function (x) { return x.id === s.id; })[0]; if (o) items.push(o); } }); // تطبيقات المجمع الأساسية لا تُحذف (تُخفى فقط)
+  var known = items.map(function (x) { return x.id; });
+  var keep = function (l) { return (Array.isArray(l) ? l : []).filter(function (id) { return known.indexOf(id) >= 0; }); };
+  var roles = {}; PORTAL_ROLES_.forEach(function (k) { roles[k] = keep((c.roles || {})[k]); });
+  roles.admin = known.slice(); roles.staff = roles.staff.filter(function (id) { return id !== 'halaqat'; });
+  var ua = {}; Object.keys(c.userApps || {}).slice(0, 500).forEach(function (k) { if (Array.isArray(c.userApps[k])) ua[k] = keep(c.userApps[k]); });
+  var info = {}; Object.keys(old.info).forEach(function (k) { info[k] = portalStr_((c.info || {})[k] != null ? c.info[k] : old.info[k], k === 'about' ? 1500 : 300); });
+  var secs = (c.sections || []).slice(0, 12).filter(function (s) { return s && s.id; }).map(function (s) { return { id: portalStr_(s.id, 40), n: portalStr_(s.n, 60) || 'قسم' }; });
+  if (!secs.length) secs = old.sections;
+  var news = (c.news || []).slice(0, 40).filter(function (x) { return x && x.id && (x.t || x.b); }).map(function (x) { return { id: portalStr_(x.id, 40), t: portalStr_(x.t, 120), b: portalStr_(x.b, 1500), lvl: ['info', 'ok', 'warn'].indexOf(x.lvl) >= 0 ? x.lvl : 'info', roles: keepRoles_(x.roles), until: portalStr_(x.until, 10), on: x.on !== false, at: +x.at || Date.now() }; });
+  return { info: info, sections: secs, items: items, roles: roles, userApps: ua, news: news };
+}
+function keepRoles_(l) { return (Array.isArray(l) ? l : []).filter(function (k) { return PORTAL_ROLES_.indexOf(k) >= 0; }); }
+function portalWrite_(cfg) {
+  var s = JSON.stringify(cfg);
+  if (s.length > 45000) throw new Error('الإعدادات كبيرة جداً — قلّل الإعلانات أو النصوص الطويلة');
+  upsert_('settings', [{ id: 'portal', cfg: cfg, updatedAt: Date.now() }]); PORTAL_C_ = cfg;
+}
+function portalRoute_(a, r, me) {
+  var cfg = portalCfg_(); PORTAL_C_ = cfg;
+  if (a === 'portalHome') { // ما يظهر للمستخدم في البوابة حسب صلاحياته
+    var mine = portalApps_(me, cfg), today = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd');
+    return { ok: true, me: portalUserOut_(me), info: cfg.info, sections: cfg.sections,
+      items: cfg.items.filter(function (x) { return x.on !== false && mine.indexOf(x.id) >= 0; }),
+      news: cfg.news.filter(function (n) { return n.on !== false && (!n.until || n.until >= today) && (!n.roles || !n.roles.length || n.roles.indexOf(me.role) >= 0); }).sort(function (x, y) { return (y.at || 0) - (x.at || 0); }),
+      admin: me.role === 'admin' };
+  }
+  if (me.role !== 'admin') return { ok: false, error: 'إعدادات البوابة للمدير فقط' };
+  if (a === 'portalAdmin') return { ok: true, cfg: cfg, users: readAll_('users').map(portalUserOut_) };
+  if (a === 'portalSave') { var nc = portalClean_(r.cfg || {}, cfg); portalWrite_(nc); return { ok: true, cfg: nc }; }
+  if (a === 'portalUser') { // إضافة/تعديل مستخدم (نفس حسابات «متابعة الحلقات»)
+    var x = r.user || {}, all = readAll_('users');
+    var name = portalStr_(x.name, 80).trim(); if (!name) return { ok: false, error: 'اكتب الاسم' };
+    var role = PORTAL_ROLES_.indexOf(x.role) >= 0 ? x.role : 'teacher';
+    var o = x.id ? all.filter(function (u) { return u.id === x.id; })[0] : null;
+    if (x.id && !o) return { ok: false, error: 'المستخدم غير موجود' };
+    var un = portalStr_(x.username, 60).trim();
+    if (un && all.some(function (u) { return u.id !== x.id && u.username && portalNormUser_(u.username) === portalNormUser_(un); })) return { ok: false, error: 'اسم المستخدم «' + un + '» مستخدم لشخص آخر' };
+    var pw = String(x.password == null ? '' : x.password);
+    if (un && !pw && !(o && o.passHash)) return { ok: false, error: 'اكتب كلمة المرور' };
+    if (o && o.id === me.id && (role !== 'admin' || x.active === false)) return { ok: false, error: 'لا يمكنك إلغاء صلاحية المدير أو إيقاف حسابك أنت' };
+    if (!o) o = { id: 'u' + Utilities.getUuid().replace(/-/g, '').slice(0, 10) };
+    delete o._row;
+    o.name = name; o.username = un; o.role = role; o.active = x.active !== false; o.phone = portalStr_(x.phone, 30).trim(); o.updatedAt = Date.now();
+    if (pw) o.passHash = hash_(pwNorm_(pw));
+    upsert_('users', [o]);
+    if ('apps' in x) { if (Array.isArray(x.apps)) cfg.userApps[o.id] = x.apps; else delete cfg.userApps[o.id]; portalWrite_(portalClean_(cfg, cfg)); }
+    return { ok: true, user: portalUserOut_(o), cfg: PORTAL_C_ };
+  }
+  if (a === 'portalDelUser') {
+    if (r.id === me.id) return { ok: false, error: 'لا يمكنك حذف حسابك' };
+    var sh = sheet_('users'), last = sh.getLastRow();
+    if (last >= 2) { var ids = sh.getRange(2, 1, last - 1, 1).getValues().map(function (v) { return String(v[0]); }); for (var i = ids.length - 1; i >= 0; i--) if (ids[i] === r.id) sh.deleteRow(i + 2); }
+    if (cfg.userApps[r.id]) { delete cfg.userApps[r.id]; portalWrite_(cfg); }
+    return { ok: true };
+  }
+  return { ok: false, error: 'طلب غير معروف' };
 }
