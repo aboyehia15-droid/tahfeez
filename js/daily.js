@@ -372,7 +372,8 @@ function recordEditor(s, date, opt) {
   const saveStay = () => { doSave(); snap = JSON.stringify(r); savedAny = true; drawBody(); syncAtt && syncAtt(); snap = JSON.stringify(r);
     const b = $('[data-save]', m.el); if (b) { b.textContent = '✔️ تم الحفظ'; clearTimeout(b._t); b._t = setTimeout(() => b.textContent = '💾 حفظ', 1600); } };
   const realClose = m.close.bind(m);
-  const finish = () => { realClose(); if (savedAny && !opt) render(); };
+  document.body.classList.add('rec-open');
+  const finish = () => { realClose(); if (!$('#modal-root #eb')) document.body.classList.remove('rec-open'); if (savedAny && !opt) render(); };
   m.close = async force => {
     if (force !== true && dirty()) {
       const ans = await new Promise(res => { const q = modal({ title: '⚠️ تغييرات لم تُحفظ', body: '<p style="font-size:18px">سجّلت بيانات لم تُحفظ بعد لهذا الطالب. ماذا تريد؟</p>', foot: '<button class="btn" data-a="save">💾 حفظ وخروج</button><button class="btn ghost" data-a="drop" style="color:var(--red)">خروج بدون حفظ</button><button class="btn light" data-a="back">↩️ رجوع للطالب</button>', onClose: () => res('back') });
@@ -453,7 +454,7 @@ function setupSwipe(body, eb) {
     // ارتفاع ثابت بقدر الشاشة (لأجهزة لا تدعم وحدات dvh) حتى تظهر صفحات المواد دائماً
     const md = $('.modal', bg); const fit = () => { if (md && document.body.contains(md)) md.style.height = window.innerHeight + 'px'; }; fit();
     window.addEventListener('resize', fit); if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
-    swipeStrip(body, eb); });
+    swipeStrip(body, eb); recFocus(bg, body); });
   eb._tops = {};
   const curIdx = () => { const L = visSecs(eb); if (!L.length) return -1; const r0 = eb.getBoundingClientRect(); let best = 0, bd = 1e9; L.forEach((x, i) => { const d = Math.abs(x.getBoundingClientRect().left - r0.left); if (d < bd) { bd = d; best = i; } }); return best; };
   let t = null;
@@ -464,10 +465,11 @@ function setupSwipe(body, eb) {
 }
 function swipeStrip(body, eb, reset) {
   const strip = $('.pg-strip', body); if (!strip) return; const L = visSecs(eb);
-  if (L.length <= 1) { strip.innerHTML = ''; strip.style.display = 'none'; return; } strip.style.display = '';
-  strip.innerHTML = `<button type="button" class="pg-nav" data-pgo="-1" title="السابق">▶</button><div class="pg-tabs">${L.map((x, i) => `<button type="button" data-pg="${i}">${esc(secLabel(x))}</button>`).join('')}</div><span class="pg-n"></span><button type="button" class="pg-nav" data-pgo="1" title="التالي">◀</button>`;
+  const sb = $('.subj-bar', body) ? '<button type="button" class="pg-subj" title="اختيار المادة">📚</button>' : '';
+  if (L.length <= 1) { strip.innerHTML = sb; strip.style.display = sb ? '' : 'none'; strip.onclick = e => { if (e.target.closest('.pg-subj')) $('.subj-bar', body).classList.toggle('mini'); }; return; } strip.style.display = '';
+  strip.innerHTML = `${sb}<button type="button" class="pg-nav" data-pgo="-1" title="السابق">▶</button><div class="pg-tabs">${L.map((x, i) => `<button type="button" data-pg="${i}">${esc(secLabel(x))}</button>`).join('')}</div><span class="pg-n"></span><button type="button" class="pg-nav" data-pgo="1" title="التالي">◀</button>`;
   const go = i => { const L2 = visSecs(eb); i = Math.max(0, Math.min(L2.length - 1, i)); L2[i].scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' }); eb._cur = secKey(L2[i]); markStrip(body, eb, i); };
-  strip.onclick = e => { const b = e.target.closest('[data-pg],[data-pgo]'); if (!b) return; if (b.dataset.pg) go(+b.dataset.pg); else { const L2 = visSecs(eb); const i = Math.max(0, L2.findIndex(x => secKey(x) === eb._cur)); go(i + +b.dataset.pgo); } };
+  strip.onclick = e => { if (e.target.closest('.pg-subj')) return $('.subj-bar', body).classList.toggle('mini'); const b = e.target.closest('[data-pg],[data-pgo]'); if (!b) return; if (b.dataset.pg) go(+b.dataset.pg); else { const L2 = visSecs(eb); const i = Math.max(0, L2.findIndex(x => secKey(x) === eb._cur)); go(i + +b.dataset.pgo); } };
   const i = reset ? 0 : Math.max(0, L.findIndex(x => secKey(x) === eb._cur)); if (reset) eb._cur = secKey(L[0]); markStrip(body, eb, i);
 }
 function markStrip(body, eb, i) {
@@ -475,4 +477,16 @@ function markStrip(body, eb, i) {
   $$('[data-pg]', strip).forEach(b => b.classList.toggle('on', +b.dataset.pg === i));
   const on = $(`[data-pg="${i}"]`, strip); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   const n = $('.pg-n', strip); if (n) n.textContent = (i + 1) + '/' + L.length;
+}
+
+/* ——— وضع التركيز على الجوال والتابلت: رأس من سطر واحد، الحضور والإدخال الصوتي في صف واحد،
+   زر المواد داخل شريط الصفحات، وأزرار الحفظ في صف واحد — لتبقى صفحة المادة بأكبر مساحة ——— */
+function recFocus(bg, body) {
+  const att = $('#eatt', body), mic = $('[data-mic="all"]', body);
+  if (att && mic) { mic.classList.add('mic-all-ic'); mic.innerHTML = '🎤'; mic.title = 'إدخال صوتي لكل المواد'; att.appendChild(mic); att.closest('.sec').classList.add('att-row'); }
+  const strip = $('.pg-strip', body), bar = $('.subj-bar', body);
+  if (strip && bar) swipeStrip(body, $('#eb', body));
+  const lbl = { save: '💾 حفظ', next: '◀ التالي', saveexit: '✔️ خروج', wa: '💬', del: '🗑️' };
+  Object.keys(lbl).forEach(k => { const x = $(`.modal-f [data-${k}]`, bg); if (x) { x.title = x.textContent.trim(); x.textContent = lbl[k]; x.classList.add('f-' + k); } });
+  const f = $('.modal-f', bg); if (f) f.classList.add('rec-foot');
 }

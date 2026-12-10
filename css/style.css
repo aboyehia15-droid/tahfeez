@@ -501,3 +501,30 @@ body:has(#rc-alert:not(.on-page)) .side{top:50px;height:calc(100vh - 50px)}
   .rec-swipe .modal-f .btn{padding:9px 10px;font-size:15px}
 }
 .upd-top{display:none!important}@media (max-width:860px){.upd-top{display:inline-flex!important}}
+/* ===== وضع التركيز عند تسجيل طالب: لا أزرار عائمة ولا أشرطة فوق الصفحة ===== */
+body.rec-open #vfab,body.rec-open #rc-alert,body.rec-open #ibt-portal-bar,body.rec-open .bottom-nav,body.rec-open #inst-bar,body.rec-open .install-bar,body.rec-open #vbubble{display:none!important}
+@media (max-width:760px), (pointer:coarse) and (max-width:1400px), (hover:none) and (max-width:1400px){
+  .rec-swipe .modal-h{padding:6px 10px;min-height:0}
+  .rec-swipe .modal-h h3{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;line-height:1.5}
+  .rec-swipe .modal-h h3 .small{font-size:12px}
+  .rec-swipe .att-row{padding:4px 6px!important;margin-bottom:4px!important;border-radius:12px}
+  .rec-swipe .att-row>.sec-h{display:none}
+  .rec-swipe .att-row .att{display:flex;gap:4px;flex-wrap:nowrap;margin:0}
+  .rec-swipe .att-row .att button{flex:1;padding:6px 2px!important;font-size:14px!important;min-width:0;border-radius:10px}
+  .rec-swipe .mic-all-ic{flex:0 0 40px!important;padding:6px 0!important;font-size:18px!important}
+  .rec-swipe .voice-text{margin:2px 0;font-size:13px}
+  .rec-swipe .subj-bar.mini{display:none}
+  .rec-swipe .subj-bar:not(.mini){margin-bottom:4px}
+  .rec-swipe .pg-subj{border:0;background:#fdf3d6;width:34px;height:30px;border-radius:10px;font-size:16px;flex:0 0 auto;cursor:pointer}
+  .rec-swipe .pg-strip{margin-bottom:4px}
+  .rec-swipe .pg-tabs button{padding:4px 10px;font-size:13px}
+  .rec-swipe #eb>.sec{padding:10px 12px}
+  .rec-swipe #eb>.sec>.sec-h{font-size:16px;margin-bottom:6px}
+  .rec-swipe #eb>.sec>.sec-h .mic,.rec-swipe #eb>.sec>.sec-h button{transform:scale(.85)}
+  .rec-swipe .int-mini{padding:4px 8px!important;margin-bottom:4px!important}.rec-swipe .int-mini>summary{font-size:13px;margin:0}
+  .rec-swipe .rec-foot{display:flex;flex-wrap:nowrap!important;gap:5px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+  .rec-swipe .rec-foot .btn{flex:1 1 0;min-width:0;padding:10px 4px!important;font-size:14px!important;white-space:nowrap;margin:0}
+  .rec-swipe .rec-foot .f-wa,.rec-swipe .rec-foot .f-del{flex:0 0 42px}
+}
+body.rec-open #ibt-portal-sp{display:none!important}
+@media (max-width:760px){.rec-swipe .pg-n{display:none}}
