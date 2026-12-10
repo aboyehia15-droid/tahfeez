@@ -88,6 +88,8 @@ function viewDaily(v, sub) {
   };
   $('#absWa').onclick = () => waCompose('absent', list.filter(s => (getRec(s.id, DAY.date) || {}).att === 'a'), { date: DAY.date });
   $('#dailyWa').onclick = () => waCompose('daily', list.filter(s => { const r = getRec(s.id, DAY.date); return r && r.att && r.att !== 'a'; }), { date: DAY.date }, '📤 تقارير يوم ' + fmtDate(DAY.date));
+  // الجوال والتابلت: قائمة الطلاب الجانبية تظهر من بداية فتح المتابعة اليومية
+  if (isSwipe() && !DAY._dr && list.length && !$('#modal-root .modal-bg')) { DAY._dr = true; setTimeout(() => dailyDrawer(classes), 60); }
 }
 function newRec(s, date) { return { id: recId(s.id, date || DAY.date), studentId: s.id, classId: s.classId, date: date || DAY.date }; }
 
@@ -564,4 +566,26 @@ function focusUI(o) {
   const sv = $('.modal-f [data-save]', bg); if (sv) sv.textContent = '💾 حفظ';
   const nx = $('.modal-f [data-next]', bg); if (nx) nx.textContent = 'التالي ◀';
   $('.modal-f', bg).classList.add('rec-foot');
+}
+
+/* ——— قائمة الطلاب الجانبية لصفحة المتابعة اليومية ——— */
+function dailyDrawer(classes) {
+  $$('.stu-drawer.daily-dr').forEach(x => x.remove());
+  const dr = document.createElement('div'); dr.className = 'stu-drawer daily-dr'; dr.style.position = 'fixed'; dr.style.zIndex = '90';
+  const draw = q => {
+    const list = studentsOfClass(DAY.cls);
+    const st = x => { const rr = getRec(x.id, DAY.date); if (!rr) return '<span class="sd-st">○</span>'; return rr.att === 'a' ? '<span class="sd-st a">غ</span>' : rr.att === 'e' ? '<span class="sd-st e">م</span>' : '<span class="sd-st ok">✓</span>'; };
+    const done = list.filter(x => getRec(x.id, DAY.date)).length;
+    dr.innerHTML = `<div class="sd-panel"><div class="sd-h"><b>📖 المتابعة اليومية</b><button type="button" class="fx-hb" data-sdx>✕</button></div>
+      <div class="sd-sub">${classes.length > 1 ? `<select class="inp" data-sdc>${classes.map(c => `<option value="${c.id}" ${c.id === DAY.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : `<b>${esc((byId('classes', DAY.cls) || {}).name || '')}</b>`}
+        <div class="small muted">${fmtDate(DAY.date)} · سُجّل ${done} من ${list.length}</div></div>
+      <input class="inp sd-q" placeholder="🔎 بحث…" value="${esc(q || '')}"><div class="sd-list">${list.filter(x => !q || VN(x.name).includes(VN(q))).map(x => `<button type="button" class="sd-it" data-sid="${x.id}">${st(x)}<span>${esc(x.name)}</span></button>`).join('') || '<div class="small muted" style="padding:12px">لا يوجد طلاب</div>'}</div></div>`;
+    const qi = $('.sd-q', dr); qi.oninput = e => { draw(e.target.value); const n = $('.sd-q', dr); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    const cs = $('[data-sdc]', dr); if (cs) cs.onchange = e => { DAY.cls = e.target.value; render(); draw(''); };
+  };
+  draw('');
+  document.body.appendChild(dr); requestAnimationFrame(() => dr.classList.add('open'));
+  const close = () => { dr.classList.remove('open'); setTimeout(() => dr.remove(), 250); };
+  dr.addEventListener('click', e => { if (e.target === dr || e.target.closest('[data-sdx]')) return close();
+    const it = e.target.closest('[data-sid]'); if (!it) return; close(); const st = byId('students', it.dataset.sid); if (st) recordEditor(st, DAY.date); });
 }

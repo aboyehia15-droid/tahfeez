@@ -565,3 +565,5 @@ body.rec-open #ibt-portal-sp{display:none!important}
   .sd-st.ok{background:#2e7d32;color:#fff}.sd-st.a{background:#c62828;color:#fff}.sd-st.e{background:#1565c0;color:#fff}
   .fx-acts{display:grid;gap:8px}.fx-act{display:flex;align-items:center;gap:12px;border:1px solid #e3ebe9;background:#fff;border-radius:12px;padding:12px 14px;font-size:16px;cursor:pointer;font-family:inherit;text-align:right}.fx-act span{font-size:22px}
 }
+.sd-sub{padding:8px 12px 0;display:grid;gap:4px}.sd-sub select{width:100%}
+@media (min-width:761px) and (hover:hover){.daily-dr{display:none!important}}
