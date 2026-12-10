@@ -528,3 +528,40 @@ body.rec-open #vfab,body.rec-open #rc-alert,body.rec-open #ibt-portal-bar,body.r
 }
 body.rec-open #ibt-portal-sp{display:none!important}
 @media (max-width:760px){.rec-swipe .pg-n{display:none}}
+/* ===== ✨ طي اختيار الآيات بعد تحديدها + ملاحظة المعلم لكل مادة ===== */
+.sec.qs-picked [data-rp],.sec.qs-picked [data-extra],.sec.qs-picked .q-mem,.sec.qs-picked .q-last,.sec.qs-picked .voice-text{display:none!important}
+.qs-sum:empty{display:none}
+.qs-sum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(135deg,#e8f4f1,#f6fbf9);border:1px solid #cfe5df;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.qs-sum .qs-t{font-weight:800;font-size:18px;color:#0f5c55;flex:1;min-width:0;line-height:1.5}
+.qs-sum .qs-edit{border:0;background:#fff;color:#0f5c55;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px #0001;font-family:inherit}
+.tnote{margin-top:12px}.tnote textarea{width:100%;min-height:52px;resize:vertical;background:#fffdf5;border:1px dashed #e7d7a6;border-radius:12px;font-size:15px;line-height:1.6}
+.tnote textarea:focus{background:#fff;border-style:solid}
+/* ===== ✨ واجهة التسجيل المركّزة على الجوال والتابلت ===== */
+@media (max-width:760px), (pointer:coarse) and (max-width:1400px), (hover:none) and (max-width:1400px){
+  .fx .modal-h{display:flex;align-items:center;gap:6px;padding:6px 8px;background:linear-gradient(135deg,#0f5c55,#14806f);color:#fff;border:0}
+  .fx .modal-h h3{flex:1;color:#fff;cursor:pointer;font-size:17px;text-align:center}.fx .modal-h h3 .muted,.fx .modal-h h3 .small{color:#d7efe9!important}
+  .fx .modal-h [data-close]{color:#fff;background:#ffffff22;border:0}
+  .fx-hb{border:0;background:#ffffff22;color:#fff;width:36px;height:36px;border-radius:10px;font-size:19px;cursor:pointer;flex:0 0 auto;font-family:inherit}
+  .sd-panel .fx-hb{background:#f0f5f4;color:#37474f}
+  .fx .fx-hide,.fx .pg-subj,.fx .pg-nav,.fx .att-row>.sec-h,.fx #eb .sec-h .rec-b{display:none!important}
+  .fx .fx-att{display:block;padding:0!important;background:none;border:0;box-shadow:none;margin-bottom:6px!important}
+  .fx .att-sum{width:100%;display:flex;justify-content:space-between;align-items:center;border:1px solid #d6e5e1;background:#fff;border-radius:12px;padding:9px 14px;font-size:16px;font-weight:700;color:#263238;cursor:pointer;font-family:inherit}
+  .fx .fx-att .att{display:none!important}
+  .fx .fx-att.open .att{display:flex!important;margin-top:6px;gap:6px}
+  .fx .fx-att.open .att button{flex:1;padding:10px 4px!important}
+  .fx .pg-strip{justify-content:center}
+  .fx .rec-foot{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 10px #0001}
+  .fx .rec-foot .btn{flex:1;padding:12px 6px!important;font-size:16px!important}
+  .stu-drawer{position:absolute;inset:0;z-index:5;background:#0005;opacity:0;pointer-events:none;transition:opacity .2s}
+  .stu-drawer.open{opacity:1;pointer-events:auto}
+  .sd-panel{position:absolute;top:0;bottom:0;right:0;width:min(82vw,340px);background:#fff;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease;box-shadow:-4px 0 18px #0003}
+  .stu-drawer.open .sd-panel{transform:none}
+  .sd-h{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid #e3ebe9}.sd-h b{flex:1;font-size:17px;color:#0f5c55}
+  .sd-q{margin:8px 10px;width:auto}
+  .sd-list{flex:1;overflow:auto;padding:4px 6px 20px}
+  .sd-it{display:flex;align-items:center;gap:10px;width:100%;text-align:right;border:0;background:none;padding:12px 10px;border-radius:12px;font-size:16px;cursor:pointer;font-family:inherit;color:#263238}
+  .sd-it.on{background:#e8f4f1;font-weight:800;color:#0f5c55}
+  .sd-st{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:#eef2f1;color:#90a4ae;flex:0 0 auto}
+  .sd-st.ok{background:#2e7d32;color:#fff}.sd-st.a{background:#c62828;color:#fff}.sd-st.e{background:#1565c0;color:#fff}
+  .fx-acts{display:grid;gap:8px}.fx-act{display:flex;align-items:center;gap:12px;border:1px solid #e3ebe9;background:#fff;border-radius:12px;padding:12px 14px;font-size:16px;cursor:pointer;font-family:inherit;text-align:right}.fx-act span{font-size:22px}
+}

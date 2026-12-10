@@ -40,6 +40,7 @@ function dailySummaryText(r) {
   Object.keys(r.curRev || {}).forEach(cid => { const c = curById(cid); if (c) L.push('🔁 مراجعة ' + c.name + ': ' + curRevText(cid, r.curRev[cid]) + (r.curRev[cid].grade ? ' — ' + gradeLabel(r.curRev[cid].grade) : '')); });
   (r.zad || []).forEach(z => { const c = zadCurriculum().find(c => c.id === z.cat); L.push('🌸 ' + (c ? c.name : '') + ': ' + z.item + (z.grade ? ' — ' + gradeLabel(z.grade) : '')); });
   const errs = (r.errors || []).filter(e => !e.fixed); if (errs.length) L.push('✏️ أخطاء تحتاج مراجعة: ' + errs.length);
+  Object.entries(r.tnotes || {}).forEach(([k, t]) => { if (t) L.push('📝 ملاحظة ' + (SEC_LBL[k] ? SEC_LBL[k].replace(/^\S+\s/, '') : k.startsWith('cur:') ? ((curById(k.slice(4)) || {}).name || '') : k) + ': ' + t); });
   if (r.note) L.push('📝 ' + r.note);
   return L.join('\n');
 }
@@ -121,10 +122,10 @@ function recordEditor(s, date, opt) {
       const lh = lastRec(s.id, date, 'hifz'), lr = lastRec(s.id, date, 'review'), lf = lastRec(s.id, date, 'far');
       const sugH = lh ? suggestNext(lastSeg(lh.hifz), s.direction || S.settings.directionDefault) : null;
       const memo = memorizedSet(allRecsOf(s.id).filter(x => x.date < date)); const prog = surahProgress(memo);
-      const memChips = k => { const done = JUZ_LIST.flatMap(j => j.surahs).filter(n => prog[n - 1] > 0); return done.length ? `<div class="small" style="margin:6px 0"><span class="muted">${k === 'hifz' ? 'السور المحفوظة سابقاً:' : 'اختر من محفوظه:'}</span> ${done.map(n => `<button type="button" class="chip ${prog[n - 1] >= 1 ? '' : 'gold'}" style="border:0;cursor:pointer;margin:2px" data-msur="${k}|${n}" title="${Math.round(prog[n - 1] * 100)}%">${Q.names[n - 1]}${prog[n - 1] < 1 ? ' ½' : ''}</button>`).join('')}</div>` : ''; };
-      h += sec('hifz', '📖 الحفظ الجديد', `${lh ? `<div class="small muted" style="margin-bottom:6px">آخر حفظ (${fmtDate(lh.date, false)}): <b>${segText(lh.hifz)}</b> ${gradeChip(lh.hifz.grade)}${sugH && !(hasSeg(r.hifz)) ? ` <button class="btn sm gold" data-sug="hifz">↩️ متابعة: ${Q.rangeText(sugH)}</button>` : ''}</div>` : ''}<div data-rp="hifz"></div>${memChips('hifz')}<div class="voice-text" data-vt="hifz" hidden></div><div style="margin-top:8px">${gradeButtons((r.hifz || {}).grade, 'hifz')}</div><div data-ab="hifz"></div>`, true);
-      h += sec('review', '🔁 المراجعة القريبة', `${lr ? `<div class="small muted" style="margin-bottom:6px">آخر مراجعة (${fmtDate(lr.date, false)}): <b>${segText(lr.review)}</b>${!(hasSeg(r.review)) ? ` <button class="btn sm light" data-sug="review">↩️ نفس المقطع</button>` : ''}${lh && !(hasSeg(r.review)) ? ` <button class="btn sm light" data-sug="review-h">📖 مراجعة آخر حفظ</button>` : ''}</div>` : ''}<div data-rp="review"></div>${memChips('review')}<div class="voice-text" data-vt="review" hidden></div><div style="margin-top:8px">${gradeButtons((r.review || {}).grade, 'review')}</div><div data-ab="review"></div>`, true);
-      h += sec('far', '🕰️ المراجعة البعيدة', `${lf ? `<div class="small muted" style="margin-bottom:6px">آخر مراجعة بعيدة (${fmtDate(lf.date, false)}): <b>${segText(lf.far)}</b>${!(hasSeg(r.far)) ? ` <button class="btn sm light" data-sug="far">↩️ ما بعدها</button>` : ''}</div>` : ''}<div data-rp="far"></div>${memChips('far')}<div class="voice-text" data-vt="far" hidden></div><div style="margin-top:8px">${gradeButtons((r.far || {}).grade, 'far')}</div><div data-ab="far"></div>`, true);
+      const memChips = k => { const done = JUZ_LIST.flatMap(j => j.surahs).filter(n => prog[n - 1] > 0); return done.length ? `<div class="small q-mem" style="margin:6px 0"><span class="muted">${k === 'hifz' ? 'السور المحفوظة سابقاً:' : 'اختر من محفوظه:'}</span> ${done.map(n => `<button type="button" class="chip ${prog[n - 1] >= 1 ? '' : 'gold'}" style="border:0;cursor:pointer;margin:2px" data-msur="${k}|${n}" title="${Math.round(prog[n - 1] * 100)}%">${Q.names[n - 1]}${prog[n - 1] < 1 ? ' ½' : ''}</button>`).join('')}</div>` : ''; };
+      h += sec('hifz', '📖 الحفظ الجديد', `${lh ? `<div class="small muted q-last" style="margin-bottom:6px">آخر حفظ (${fmtDate(lh.date, false)}): <b>${segText(lh.hifz)}</b> ${gradeChip(lh.hifz.grade)}${sugH && !(hasSeg(r.hifz)) ? ` <button class="btn sm gold" data-sug="hifz">↩️ متابعة: ${Q.rangeText(sugH)}</button>` : ''}</div>` : ''}<div data-rp="hifz"></div>${memChips('hifz')}<div class="voice-text" data-vt="hifz" hidden></div><div style="margin-top:8px">${gradeButtons((r.hifz || {}).grade, 'hifz')}</div><div data-ab="hifz"></div>`, true);
+      h += sec('review', '🔁 المراجعة القريبة', `${lr ? `<div class="small muted q-last" style="margin-bottom:6px">آخر مراجعة (${fmtDate(lr.date, false)}): <b>${segText(lr.review)}</b>${!(hasSeg(r.review)) ? ` <button class="btn sm light" data-sug="review">↩️ نفس المقطع</button>` : ''}${lh && !(hasSeg(r.review)) ? ` <button class="btn sm light" data-sug="review-h">📖 مراجعة آخر حفظ</button>` : ''}</div>` : ''}<div data-rp="review"></div>${memChips('review')}<div class="voice-text" data-vt="review" hidden></div><div style="margin-top:8px">${gradeButtons((r.review || {}).grade, 'review')}</div><div data-ab="review"></div>`, true);
+      h += sec('far', '🕰️ المراجعة البعيدة', `${lf ? `<div class="small muted q-last" style="margin-bottom:6px">آخر مراجعة بعيدة (${fmtDate(lf.date, false)}): <b>${segText(lf.far)}</b>${!(hasSeg(r.far)) ? ` <button class="btn sm light" data-sug="far">↩️ ما بعدها</button>` : ''}</div>` : ''}<div data-rp="far"></div>${memChips('far')}<div class="voice-text" data-vt="far" hidden></div><div style="margin-top:8px">${gradeButtons((r.far || {}).grade, 'far')}</div><div data-ab="far"></div>`, true);
     }
     if (subj.includes('noor')) {
       const ln = lastRec(s.id, date, 'noor'); r.noor = r.noor || {};
@@ -139,6 +140,7 @@ function recordEditor(s, date, opt) {
       r.zadRev = r.zadRev || { items: [] };
       h += sec('zadRev', '🔁 مراجعة زاد الطفل', `<div class="small muted" style="margin-bottom:6px">اختر ما راجعه الطالب من الآداب والأذكار والأحاديث…</div><div data-mrev="zad"></div><div style="margin-top:8px">${gradeButtons(r.zadRev.grade, 'zadRev')}</div>`, true);
     }
+    r.curRev = r.curRev || {}; r.cur = r.cur || {};
     window.DAILY_MEDIA = r.media; window.DAILY_REV = r.curRev; subj.filter(isCur).forEach(cid => { h += curEditorHTML(cid, r.cur[cid], s.id, date); });
     h += `<div class="sec" id="sec-media"><div class="sec-h">🎙️ تسجيل عام<span class="sp"></span>${recButtons('')}</div><div id="emedia">${mediaListHTML(r.media, true, '') || '<div class="small muted">لكل مادة زرّا 🎙️ و🎥 في رأسها لتسجيل تسميعها، وهنا تسجيل عام لليوم. اختر «إرسال لولي الأمر» ليظهر في صفحة ابنه تحت المادة.</div>'}</div></div>`;
     h += sec('note', '📝 ملاحظات المعلم', `${f.behavior ? `<div class="row" style="margin-bottom:8px"><span>السلوك والانضباط:</span><span id="beh">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-b="${n}" style="border:0;background:none;font-size:30px;cursor:pointer;color:${(r.behavior || 0) >= n ? '#e2b93b' : '#ddd'}">★</button>`).join('')}</span></div>` : ''}<textarea class="inp" id="enote" placeholder="ملاحظة تظهر لولي الأمر في صفحة الطالب">${esc(r.note || '')}</textarea>
@@ -156,6 +158,7 @@ function recordEditor(s, date, opt) {
     const mR = (key, groups, cur, onCh) => { const hh = $(`[data-mrev="${key}"]`, eb); if (hh) hh.appendChild(multiDrop(groups, cur, 'الدروس', onCh)); };
     if (r.noorRev) mR('noor', [{ name: '', items: NOORANIA.map((l, i) => ({ key: String(i + 1), t: (i + 1) + '. ' + l.title.replace(/^الدرس\s*\S+\s*-?\s*/, '') })) }], (r.noorRev.lessons || []).map(String), k => r.noorRev.lessons = k.map(Number));
     if (r.zadRev) mR('zad', zadCurriculum().map(c => ({ name: c.icon + ' ' + c.name, items: c.items.map(it => ({ key: c.id + '|' + it, t: it })) })), r.zadRev.items || [], k => r.zadRev.items = k);
+    r.curRev = r.curRev || {}; r.cur = r.cur || {}; r.zad = r.zad || [];
     subj.filter(isCur).forEach(cid => { r.curRev[cid] = r.curRev[cid] || { lessons: [] }; mR(cid, [{ name: '', items: curById(cid).lessons.map((l, i) => ({ key: String(i + 1), t: (i + 1) + '. ' + l.t })) }], (r.curRev[cid].lessons || []).map(String), k => r.curRev[cid].lessons = k.map(Number)); });
     bindGrades(eb, (name, g) => {
       if (name === 'noorRev') { r.noorRev.grade = g; return; }
@@ -166,8 +169,29 @@ function recordEditor(s, date, opt) {
       else if (name === 'noor') r.noor.grade = g;
       else if (name.startsWith('zad|')) { const [, cat, item] = name.split('|'); const z = r.zad.find(z => z.cat === cat && z.item === item); if (z) z.grade = g; }
     });
+    afterDraw();
   };
   /* ——— 🎤 تطبيق الكلام على المواد ——— */
+  /* ——— بعد رسم الصفحات: ملاحظة المعلم لكل مادة، وطي اختيار الآيات بعد تحديدها ——— */
+  const qOpen = new Set();
+  function afterDraw() {
+    r.tnotes = r.tnotes || {};
+    $$('#eb > .sec', body).forEach(sc => { const k = sc.id ? sc.id.replace(/^sec-/, '') : sc.dataset.cur ? 'cur:' + sc.dataset.cur : '';
+      if (!k || ['media', 'note', 'absent'].includes(k) || $('.tnote', sc)) return;
+      const lbl = (SEC_LBL[k] || (sc.dataset.cur ? ((curById(sc.dataset.cur) || {}).name || '') : '')).replace(/^\S+\s/, '');
+      const d = document.createElement('div'); d.className = 'tnote'; d.innerHTML = `<textarea class="inp" rows="2" data-tn="${k}" placeholder="📝 ملاحظة المعلم على ${esc(lbl)}…">${esc(r.tnotes[k] || '')}</textarea>`; sc.appendChild(d); });
+    ['hifz', 'review', 'far'].forEach(k => {
+      const sc = $('#sec-' + k, body); if (!sc) return; const host = $(`[data-rp="${k}"]`, sc);
+      const picked = hasSeg(r[k]) && !qOpen.has(k); sc.classList.toggle('qs-picked', picked);
+      let sm = $('.qs-sum', sc); if (!sm) { sm = document.createElement('div'); sm.className = 'qs-sum'; (host || sc.firstElementChild).before(sm); }
+      sm.innerHTML = picked ? `<span class="qs-t">${esc(segText(r[k]))}</span>${r[k].pages ? `<span class="pages-badge">${num(Math.round((+r[k].pages + (r[k].extra || []).reduce((a, g) => a + (+g.pages || 0), 0)) * 100) / 100)} وجه</span>` : ''}<button type="button" class="qs-edit" data-qedit="${k}">✏️ تعديل الآيات</button>` : '';
+      if (host && !host._qs) { host._qs = 1;
+        host.addEventListener('change', e => { const kk = e.target.dataset && e.target.dataset.k; if (kk === 'a2') { qOpen.delete(k); setTimeout(afterDraw, 0); } else if (kk) qOpen.add(k); });
+        host.addEventListener('click', e => { if (e.target.closest('[data-whole]')) { qOpen.delete(k); setTimeout(afterDraw, 0); } else if (e.target.closest('[data-juz],[data-clear]')) { qOpen.add(k); } }); }
+    });
+  }
+  body.addEventListener('click', e => { const b = e.target.closest('[data-qedit]'); if (b) { qOpen.add(b.dataset.qedit); afterDraw(); } });
+  body.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.tn) { r.tnotes = r.tnotes || {}; r.tnotes[t.dataset.tn] = t.value; } });
   function syncAtt() { $$('#eatt button', body).forEach(x => x.classList.toggle('on', x.dataset.att === r.att)); }
   function voiceApply(k, txt) {
     const g = parseGradeSpeech(txt); const nums = lessonNums(txt); const n = VN(txt); const out = [];
@@ -363,6 +387,7 @@ function recordEditor(s, date, opt) {
     Object.values(r.cur || {}).forEach(x => { if (x && x.extra) { x.extra = x.extra.filter(e => e.lesson); if (!x.lesson && x.extra.length) Object.assign(x, x.extra.shift()); if (!x.extra.length) delete x.extra; } });
     if (r.att === 'a' || r.att === 'e') { delete r.hifz; delete r.review; delete r.far; delete r.noor; delete r.noorRev; delete r.zadRev; delete r.curRev; r.zad = []; r.cur = {}; }
     Object.keys(r.cur || {}).forEach(k => { if (!r.cur[k] || !r.cur[k].lesson) delete r.cur[k]; });
+    if (r.tnotes) { Object.keys(r.tnotes).forEach(k => { if (!String(r.tnotes[k] || '').trim()) delete r.tnotes[k]; }); if (!Object.keys(r.tnotes).length) delete r.tnotes; }
     if (opt) { opt.onSave(r); return; }
     save('records', r); toast('✔️ تم الحفظ');
   };
@@ -386,6 +411,7 @@ function recordEditor(s, date, opt) {
   $('[data-save]', m.el).onclick = () => saveStay();
   const nx = $('[data-next]', m.el); if (nx) nx.onclick = () => { doSave(); savedAny = true; m.close(true); if (opt) opt.openNext && opt.openNext(next); else recordEditor(next, date); };
   const sx = $('[data-saveexit]', m.el); if (sx) sx.onclick = () => { doSave(); savedAny = true; m.close(true); };
+  if (isSwipe()) setTimeout(() => focusUI({ m, body, list, s, date, opt, dirty, doSave: () => { doSave(); savedAny = true; } }), 0);
   if (opt) { // وضع المتابعة الداخلية: يُحفظ في المتابعة الداخلية لا في سجل الطالب
     const dl2 = $('[data-del]', m.el); if (dl2) dl2.onclick = () => { opt.onDelete && opt.onDelete(); m.close(true); };
     return;
@@ -454,7 +480,7 @@ function setupSwipe(body, eb) {
     // ارتفاع ثابت بقدر الشاشة (لأجهزة لا تدعم وحدات dvh) حتى تظهر صفحات المواد دائماً
     const md = $('.modal', bg); const fit = () => { if (md && document.body.contains(md)) md.style.height = window.innerHeight + 'px'; }; fit();
     window.addEventListener('resize', fit); if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
-    swipeStrip(body, eb); recFocus(bg, body); });
+    swipeStrip(body, eb); });
   eb._tops = {};
   const curIdx = () => { const L = visSecs(eb); if (!L.length) return -1; const r0 = eb.getBoundingClientRect(); let best = 0, bd = 1e9; L.forEach((x, i) => { const d = Math.abs(x.getBoundingClientRect().left - r0.left); if (d < bd) { bd = d; best = i; } }); return best; };
   let t = null;
@@ -489,4 +515,53 @@ function recFocus(bg, body) {
   const lbl = { save: '💾 حفظ', next: '◀ التالي', saveexit: '✔️ خروج', wa: '💬', del: '🗑️' };
   Object.keys(lbl).forEach(k => { const x = $(`.modal-f [data-${k}]`, bg); if (x) { x.title = x.textContent.trim(); x.textContent = lbl[k]; x.classList.add('f-' + k); } });
   const f = $('.modal-f', bg); if (f) f.classList.add('rec-foot');
+}
+
+/* ===================== ✨ واجهة التسجيل المركّزة (الجوال والتابلت) =====================
+   ☰ قائمة الطلاب جانبية تختفي بعد الاختيار · اسم الطالب في الأعلى · الحضور قائمة منسدلة
+   · كل ما سوى ذلك في قائمة ⋯ · أسفل الشاشة: حفظ والتالي فقط. */
+function focusUI(o) {
+  const { m, body, list, s, date, opt } = o; const bg = m.el; if (!bg.classList.contains('rec-swipe')) bg.classList.add('rec-swipe');
+  bg.classList.add('fx');
+  const head = $('.modal-h', bg), h3 = $('h3', head);
+  // ☰ الطلاب
+  const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'fx-hb'; sb.innerHTML = '☰'; sb.title = 'الطلاب'; head.prepend(sb);
+  const more = document.createElement('button'); more.type = 'button'; more.className = 'fx-hb'; more.innerHTML = '⋯'; more.title = 'المزيد'; const x = $('[data-close]', head); head.insertBefore(more, x);
+  h3.classList.add('fx-name'); h3.title = 'تغيير الطالب';
+  const dr = document.createElement('div'); dr.className = 'stu-drawer'; dr.innerHTML = `<div class="sd-panel"><div class="sd-h"><b>👦 الطلاب</b><span class="small muted">${list.length}</span><button type="button" class="fx-hb" data-sdx>✕</button></div><input class="inp sd-q" placeholder="🔎 بحث…"><div class="sd-list"></div></div>`;
+  bg.appendChild(dr);
+  const stat = st => { if (opt) return ''; const rr = getRec(st.id, date); if (!rr) return '<span class="sd-st">○</span>'; return rr.att === 'a' ? '<span class="sd-st a">غ</span>' : rr.att === 'e' ? '<span class="sd-st e">م</span>' : '<span class="sd-st ok">✓</span>'; };
+  const drawList = q => { $('.sd-list', dr).innerHTML = list.filter(st => !q || VN(st.name).includes(VN(q))).map(st => `<button type="button" class="sd-it ${st.id === s.id ? 'on' : ''}" data-sid="${st.id}">${stat(st)}<span>${esc(st.name)}</span></button>`).join(''); };
+  drawList('');
+  const openDr = () => { dr.classList.add('open'); const on = $('.sd-it.on', dr); if (on) on.scrollIntoView({ block: 'center' }); };
+  sb.onclick = openDr; h3.onclick = openDr;
+  $('.sd-q', dr).oninput = e => drawList(e.target.value);
+  dr.onclick = e => { if (e.target === dr || e.target.closest('[data-sdx]')) return dr.classList.remove('open');
+    const it = e.target.closest('[data-sid]'); if (!it) return; dr.classList.remove('open'); if (it.dataset.sid === s.id) return;
+    const st = list.find(z => z.id === it.dataset.sid); if (o.dirty()) o.doSave(); m.close(true);
+    if (opt) opt.openNext && opt.openNext(st); else recordEditor(st, date); };
+  // الحضور: قائمة منسدلة
+  const att = $('#eatt', body); const row = att && att.closest('.sec');
+  if (att && row) { row.classList.add('att-row', 'fx-att');
+    const sum = document.createElement('button'); sum.type = 'button'; sum.className = 'att-sum'; row.prepend(sum);
+    const ATTL = { p: '✅ حاضر', a: '❌ غائب', l: '⏰ متأخر', e: 'ℹ️ مستأذن' };
+    const upd = () => { const on = $('button.on', att); sum.innerHTML = `${ATTL[on ? on.dataset.att : 'p'] || 'الحضور'} <span class="muted">▾</span>`; };
+    upd(); sum.onclick = () => row.classList.toggle('open');
+    att.addEventListener('click', e => { if (e.target.closest('[data-att]')) setTimeout(() => { row.classList.remove('open'); upd(); }, 30); });
+    const mic = $('[data-mic="all"]', body); if (mic) mic.classList.add('fx-hide'); }
+  // ⋯ المزيد: كل الأزرار الأخرى
+  const acts = [['🎤', 'إدخال صوتي لكل المواد', () => { const b = $('[data-mic="all"]', body); b && b.click(); }],
+    ['📚', 'اختيار المادة', () => { const b = $('.subj-bar', body); if (b) b.classList.remove('mini'); }],
+    ['🎙️', 'تسجيل صوتي لهذه الصفحة', () => recCur('audio')], ['🎥', 'تسجيل فيديو لهذه الصفحة', () => recCur('video')],
+    ['✔️', 'حفظ وخروج', () => { const b = $('.modal-f [data-saveexit]', bg); b && b.click(); }],
+    ...(opt ? [] : [['💬', 'إرسال تقرير اليوم لولي الأمر', () => { const b = $('.modal-f [data-wa]', bg); b && b.click(); }]]),
+    ...($('.modal-f [data-del]', bg) ? [['🗑️', 'حذف تسجيل اليوم', () => $('.modal-f [data-del]', bg).click()]] : [])];
+  const recCur = kind => { const eb = $('#eb', body); const L = visSecs(eb); const cur = L.find(z => secKey(z) === eb._cur) || L[0]; const b = cur && $(`[data-rec="${kind}"]`, cur); if (b) b.click(); else toast('لا يوجد تسجيل لهذه الصفحة — استخدم «تسجيل عام» في صفحة التسجيل'); };
+  more.onclick = () => { const mm = modal({ title: 'المزيد', body: `<div class="fx-acts">${acts.map((a, i) => `<button type="button" class="fx-act" data-i="${i}"><span>${a[0]}</span>${a[1]}</button>`).join('')}</div>`, foot: false });
+    mm.el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; mm.close(); acts[+b.dataset.i][2](); }); };
+  // أسفل الشاشة: حفظ والتالي فقط
+  $$('.modal-f [data-saveexit], .modal-f [data-wa], .modal-f [data-del]', bg).forEach(b => b.classList.add('fx-hide'));
+  const sv = $('.modal-f [data-save]', bg); if (sv) sv.textContent = '💾 حفظ';
+  const nx = $('.modal-f [data-next]', bg); if (nx) nx.textContent = 'التالي ◀';
+  $('.modal-f', bg).classList.add('rec-foot');
 }

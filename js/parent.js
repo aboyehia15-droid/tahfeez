@@ -109,7 +109,8 @@ function drawParent(root, s) {
 function parentDay(r, subj) {
   const gc = g => PF('grade') ? gradeChip(g) : '';
   const note = r.note && PF('note') ? `<div style="background:#fffbea;border-radius:10px;padding:6px 10px;margin-top:4px">📝 <b>ملاحظة المعلم:</b> ${esc(r.note)}</div>` : '';
-  if (r.att === 'a') return '<div class="ln"><span class="chip red">غائب</span></div>' + (note ? `<div class="ln">${note}</div>` : '');
+  const tns = PF('note') ? Object.entries(r.tnotes || {}).filter(([, t]) => t).map(([k, t]) => `<div style="background:#fffbea;border-radius:10px;padding:6px 10px;margin-top:4px">📝 <b>ملاحظة المعلم على ${esc(SEC_LBL[k] ? SEC_LBL[k].replace(/^\S+\s/, '') : k.startsWith('cur:') ? ((curById(k.slice(4)) || {}).name || '') : k)}:</b> ${esc(t)}</div>`).join('') : '';
+  if (r.att === 'a') return '<div class="ln"><span class="chip red">غائب</span></div>' + (note ? `<div class="ln">${note}${typeof tns === 'string' ? tns : ''}</div>` : '');
   if (r.att === 'e') return '<div class="ln"><span class="chip blue">مستأذن</span></div>';
   /* أخطاء كل مادة تظهر تحتها مباشرة */
   const ERR = recErrs(r);
