@@ -168,7 +168,7 @@ function route_(r) {
   if (a === 'bootstrap') { // إنشاء أول مدير ونقل البيانات المحلية
     if (readAll_('users').length > 0) return { ok: false, error: 'يوجد مستخدمون مسبقاً، سجّل الدخول' };
     var admin = r.admin;
-    admin.passHash = hash_(admin.password); delete admin.password;
+    vaultSelf_(admin, admin.password); admin.passHash = hash_(admin.password); delete admin.password;
     admin.role = 'admin'; admin.active = true;
     upsert_('users', [admin]);
     if (r.data) Object.keys(r.data).forEach(function (t) {
@@ -178,6 +178,8 @@ function route_(r) {
     PropertiesService.getScriptProperties().setProperty('S_' + tok, admin.id);
     return { ok: true, token: tok, user: stripSecrets_([admin])[0] };
   }
+
+  if (a === 'vaultPut') { try { vaultPut_(r, false); } catch (e) {} return { ok: true }; } // التطبيقات الأخرى تُبلغ بيانات الدخول (كتابة فقط)
 
   if (a === 'portalPublic') { var pc0 = portalCfg_(); return { ok: true, info: pc0.info }; } // اسم البوابة ووصفها لصفحة الدخول
 
@@ -191,6 +193,7 @@ function route_(r) {
     if (!u) return { ok: false, error: 'اسم المستخدم غير موجود — تأكد منه أو اطلبه من الإدارة' };
     var pw = String(r.password == null ? '' : r.password);
     if (u.passHash !== hash_(pw) && u.passHash !== hash_(nd(pw)) && u.passHash !== hash_(pw.trim())) return { ok: false, error: 'كلمة المرور غير صحيحة' };
+    vaultSelf_(u, pw);
     if (r.app !== 'portal' && !portalOk_(u, 'halaqat')) return { ok: false, error: PORTAL_NO_HALAQAT_ };
     var t = Utilities.getUuid();
     PropertiesService.getScriptProperties().setProperty('S_' + t, u.id);
@@ -315,7 +318,7 @@ function route_(r) {
       var old = readAll_('users');
       rows.forEach(function (u) {
         var o = old.filter(function (x) { return x.id === u.id; })[0];
-        if (u.password) { u.passHash = hash_(pwNorm_(u.password)); delete u.password; } // تُحفظ موحّدة: أرقام إنجليزية، بلا مسافات، أحرف صغيرة
+        if (u.password) { vaultSelf_(u, u.password); u.passHash = hash_(pwNorm_(u.password)); delete u.password; } // تُحفظ موحّدة: أرقام إنجليزية، بلا مسافات، أحرف صغيرة
         else if (o) u.passHash = o.passHash;
         if (o && o.loginKey && !u.loginKey) u.loginKey = o.loginKey; // رابط الدخول المباشر يبقى كما هو
       });
@@ -656,6 +659,7 @@ function portalDefault_() {
     items: PORTAL_SYS_.map(function (x) { var o = {}; for (var k in x) o[k] = x[k]; o.sec = 'apps'; o.on = true; o.sys = true; return o; }),
     roles: { admin: all.slice(), supervisor: all.slice(), teacher: ['halaqat', 'hodoor', 'rawda'], staff: [] },
     userApps: {},
+    credMgr: [],
     news: []
   };
 }
@@ -669,6 +673,7 @@ function portalCfg_() {
     roles: Object.assign({}, d.roles, c.roles || {}),
     userApps: c.userApps || {},
     manage: c.manage || {},
+    credMgr: Array.isArray(c.credMgr) ? c.credMgr : [],
     news: c.news || []
   };
   PORTAL_SYS_.forEach(function (s) { if (!o.items.some(function (x) { return x.id === s.id; })) { var n = {}; for (var k in s) n[k] = s[k]; n.sec = 'apps'; n.on = true; n.sys = true; o.items.push(n); } });
@@ -710,7 +715,8 @@ function portalClean_(c, old) {
   if (!secs.length) secs = old.sections;
   var news = (c.news || []).slice(0, 40).filter(function (x) { return x && x.id && (x.t || x.b); }).map(function (x) { return { id: portalStr_(x.id, 40), t: portalStr_(x.t, 120), b: portalStr_(x.b, 1500), lvl: ['info', 'ok', 'warn'].indexOf(x.lvl) >= 0 ? x.lvl : 'info', roles: keepRoles_(x.roles), until: portalStr_(x.until, 10), on: x.on !== false, at: +x.at || Date.now() }; });
   var mg = {}; Object.keys(c.manage || {}).slice(0, 50).forEach(function (k) { if (known.indexOf(k) >= 0 && Array.isArray(c.manage[k])) mg[k] = c.manage[k].filter(function (x) { return typeof x === 'string'; }).slice(0, 500); });
-  return { info: info, sections: secs, items: items, roles: roles, userApps: ua, manage: mg, news: news };
+  var cm = (Array.isArray(c.credMgr) ? c.credMgr : (old.credMgr || [])).filter(function (x) { return typeof x === 'string'; }).slice(0, 50);
+  return { info: info, sections: secs, items: items, roles: roles, userApps: ua, manage: mg, credMgr: cm, news: news };
 }
 function keepRoles_(l) { return (Array.isArray(l) ? l : []).filter(function (k) { return PORTAL_ROLES_.indexOf(k) >= 0; }); }
 function portalWrite_(cfg) {
@@ -725,14 +731,19 @@ function portalRoute_(a, r, me) {
     return { ok: true, me: portalUserOut_(me), info: cfg.info, sections: cfg.sections,
       items: cfg.items.filter(function (x) { return x.on !== false && mine.indexOf(x.id) >= 0; }),
       news: cfg.news.filter(function (n) { return n.on !== false && (!n.until || n.until >= today) && (!n.roles || !n.roles.length || n.roles.indexOf(me.role) >= 0); }).sort(function (x, y) { return (y.at || 0) - (x.at || 0); }),
-      admin: me.role === 'admin' };
+      admin: me.role === 'admin', creds: portalCreds_(me, cfg) };
   }
   if (a === 'portalCan') { // هل يملك المستخدم صلاحية الإدارة (الحذف والإضافة والتعديل) داخل تطبيق معيّن؟
     var app = String(r.app || ''), lst = (cfg.manage || {})[app] || [];
     return { ok: true, can: me.role === 'admin' || lst.indexOf(me.id) >= 0, me: portalUserOut_(me) };
   }
-  if (me.role !== 'admin') return { ok: false, error: 'إعدادات البوابة للمدير فقط' };
-  if (a === 'portalAdmin') return { ok: true, cfg: cfg, users: readAll_('users').map(portalUserOut_) };
+  if (me.role !== 'admin') {
+    if (!portalCreds_(me, cfg)) return { ok: false, error: 'إعدادات البوابة للمدير فقط' };
+    return portalCredsRoute_(a, r, me, cfg); // مشرف أعطاه المدير صلاحية بيانات الدخول
+  }
+  if (a === 'portalAdmin') { var vm = vaultMap_(); return { ok: true, cfg: cfg, users: readAll_('users').map(function (u) { var o = portalUserOut_(u), v = vm['halaqat|' + u.id]; if (v && vaultValid_(u, v.pw)) { o.pw = v.pw; o.pwAt = v.at; } return o; }) }; }
+  if (a === 'portalVault') return { ok: true, list: vaultList_(), apps: VAULT_APPS_ };
+  if (a === 'portalVaultDel') { vaultDel_(r.key); return { ok: true }; }
   if (a === 'portalSave') { var nc = portalClean_(r.cfg || {}, cfg); portalWrite_(nc); return { ok: true, cfg: nc }; }
   if (a === 'portalUser') { // إضافة/تعديل مستخدم (نفس حسابات «متابعة الحلقات»)
     var x = r.user || {}, all = readAll_('users');
@@ -748,8 +759,9 @@ function portalRoute_(a, r, me) {
     if (!o) o = { id: 'u' + Utilities.getUuid().replace(/-/g, '').slice(0, 10) };
     delete o._row;
     o.name = name; o.username = un; o.role = role; o.active = x.active !== false; o.phone = portalStr_(x.phone, 30).trim(); o.updatedAt = Date.now();
-    if (pw) o.passHash = hash_(pwNorm_(pw));
+    if (pw) { o.passHash = hash_(pwNorm_(pw)); vaultSelf_(o, pw); }
     upsert_('users', [o]);
+    if ('credMgr' in x) { var cl = cfg.credMgr.filter(function (k) { return k !== o.id; }); if (x.credMgr && role !== 'admin') cl.push(o.id); cfg.credMgr = cl; if (!('apps' in x)) portalWrite_(portalClean_(cfg, cfg)); }
     if ('apps' in x) { if (Array.isArray(x.apps)) cfg.userApps[o.id] = x.apps; else delete cfg.userApps[o.id]; }
     if (Array.isArray(x.manage)) { cfg.manage = cfg.manage || {}; cfg.items.forEach(function (it) { var l = (cfg.manage[it.id] || []).filter(function (id) { return id !== o.id; }); if (x.manage.indexOf(it.id) >= 0 && o.role !== 'admin') l.push(o.id); if (l.length) cfg.manage[it.id] = l; else delete cfg.manage[it.id]; }); }
     if ('apps' in x || Array.isArray(x.manage)) portalWrite_(portalClean_(cfg, cfg));
@@ -764,4 +776,87 @@ function portalRoute_(a, r, me) {
     return { ok: true };
   }
   return { ok: false, error: 'طلب غير معروف' };
+}
+
+
+/* ——— دفتر بيانات الدخول (للمدير فقط) ———
+   نسخة قابلة للعرض من كلمات المرور والرموز لكل التطبيقات، مشفّرة داخل ورقة مخفية بمفتاح في خصائص السكربت.
+   تُسجَّل عند الدخول الناجح أو عند تعيين كلمة مرور. لا تُعرض إلا للمدير من إعدادات البوابة. */
+var VAULT_APPS_ = { halaqat: 'البوابة والحلقات والروضة', hodoor: 'الحضور والانصراف', masrofat: 'المصروفات', ishraf: 'المتابعة الإشرافية' };
+var VAULT_SH_ = 'دفتر_الدخول';
+function vaultSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(VAULT_SH_);
+  if (!sh) { sh = ss.insertSheet(VAULT_SH_); sh.getRange(1, 1, 1, 4).setValues([['key', 'app', 'data', 'at']]); try { sh.hideSheet(); } catch (e) {} }
+  return sh;
+}
+function vaultK_() { var p = PropertiesService.getScriptProperties(), k = p.getProperty('VAULT_K'); if (!k) { k = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('VAULT_K', k); } return k; }
+function vaultXor_(bytes, salt) {
+  var k = vaultK_(), out = [], blk = [];
+  for (var i = 0; i < bytes.length; i++) { if (i % 32 === 0) blk = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, k + '|' + salt + '|' + (i / 32), Utilities.Charset.UTF_8); var b = (bytes[i] ^ blk[i % 32]) & 255; out.push(b > 127 ? b - 256 : b); }
+  return out;
+}
+function vaultEnc_(obj, salt) { return Utilities.base64Encode(vaultXor_(Utilities.newBlob(JSON.stringify(obj)).getBytes(), salt)); }
+function vaultDec_(s, salt) { try { return JSON.parse(Utilities.newBlob(vaultXor_(Utilities.base64Decode(s), salt)).getDataAsString()); } catch (e) { return null; } }
+function vaultRows_() { var sh = vaultSheet_(), n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, 4).getValues(); }
+function vaultPut_(e, trusted) {
+  var app = String(e.app || ''); if (!VAULT_APPS_[app]) return;
+  if (app === 'halaqat' && !trusted) return; // حسابات البوابة تُسجَّل من الخادم نفسه فقط
+  var pw = portalStr_(e.pw, 80); if (!pw) return;
+  var login = portalStr_(e.login, 80).trim(), uid = portalStr_(e.uid, 60).trim(), name = portalStr_(e.name, 80).trim();
+  if (!uid && !login && !name) return;
+  var key = app + '|' + (uid || portalNormUser_(login || name));
+  var rec = { app: app, uid: uid, name: name, login: login, pw: pw, role: portalStr_(e.role, 40), at: Date.now() };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var sh = vaultSheet_(), rows = vaultRows_(), at = new Date();
+    for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === key) {
+      var old = vaultDec_(String(rows[i][2]), key) || {};
+      if (!rec.name) rec.name = old.name || ''; if (!rec.login) rec.login = old.login || ''; if (!rec.role) rec.role = old.role || '';
+      if (old.pw === rec.pw && old.name === rec.name && old.login === rec.login && old.role === rec.role) return; // لا تغيير
+      sh.getRange(i + 2, 3, 1, 2).setValues([[vaultEnc_(rec, key), at]]); return;
+    }
+    if (rows.length > 3000) return;
+    sh.getRange(rows.length + 2, 1, 1, 4).setValues([[key, app, vaultEnc_(rec, key), at]]);
+  } finally { lock.releaseLock(); }
+}
+function vaultSelf_(u, pw) { try { if (u && pw) vaultPut_({ app: 'halaqat', uid: u.id, name: u.name, login: u.username, role: u.role, pw: String(pw).trim() }, true); } catch (e) {} }
+function vaultValid_(u, pw) { if (!u || !u.passHash || !pw) return false; return u.passHash === hash_(pwNorm_(pw)) || u.passHash === hash_(pw) || u.passHash === hash_(String(pw).trim()); }
+function vaultMap_() { var m = {}; vaultRows_().forEach(function (r) { var k = String(r[0]), v = vaultDec_(String(r[2]), k); if (v) { v.key = k; m[k] = v; } }); return m; }
+function vaultList_() {
+  var m = vaultMap_(), out = [], users = readAll_('users'), seen = {};
+  users.forEach(function (u) { // كل حسابات البوابة تظهر، ومعها كلمة المرور إن عُرفت وما زالت صحيحة
+    var v = m['halaqat|' + u.id]; seen['halaqat|' + u.id] = 1;
+    var ok = v && vaultValid_(u, v.pw);
+    out.push({ key: 'halaqat|' + u.id, app: 'halaqat', uid: u.id, name: u.name || '', login: u.username || '', role: u.role || '', phone: u.phone || '', active: u.active !== false, pw: ok ? v.pw : '', at: ok ? v.at : 0, state: !u.username ? 'nologin' : !u.passHash ? 'nopass' : ok ? 'ok' : (v ? 'changed' : 'unknown') });
+  });
+  Object.keys(m).forEach(function (k) { if (seen[k] || m[k].app === 'halaqat') return; var v = m[k]; out.push({ key: k, app: v.app, uid: v.uid, name: v.name, login: v.login, role: v.role, pw: v.pw, at: v.at, state: 'ok' }); });
+  return out;
+}
+function vaultDel_(key) {
+  var sh = vaultSheet_(), rows = vaultRows_();
+  for (var i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === String(key)) sh.deleteRow(i + 2);
+}
+
+/* صلاحية «بيانات الدخول» لغير المدير (يعطيها المدير لمن يشاء): يرى ويغيّر أسماء الدخول وكلمات المرور لغير المديرين فقط */
+var VAULT_ADMIN_ROLES_ = ['admin', 'إدارة', 'مدير النظام'];
+function portalCreds_(u, cfg) { if (!u || u.active === false) return false; if (u.role === 'admin') return true; return (cfg.credMgr || []).indexOf(u.id) >= 0; }
+function portalCredsRoute_(a, r, me, cfg) {
+  if (a === 'portalAdmin') {
+    var vm = vaultMap_();
+    var users = readAll_('users').filter(function (u) { return u.role !== 'admin'; }).map(function (u) { var o = portalUserOut_(u), v = vm['halaqat|' + u.id]; if (v && vaultValid_(u, v.pw)) { o.pw = v.pw; o.pwAt = v.at; } return o; });
+    return { ok: true, limited: true, cfg: { info: cfg.info, sections: cfg.sections, items: cfg.items, roles: cfg.roles, userApps: {}, manage: {}, credMgr: [], news: [] }, users: users };
+  }
+  if (a === 'portalVault') return { ok: true, apps: VAULT_APPS_, list: vaultList_().map(function (x) { if (VAULT_ADMIN_ROLES_.indexOf(x.role) >= 0) { x.pw = ''; x.state = 'hidden'; } return x; }) };
+  if (a === 'portalVaultDel') { vaultDel_(r.key); return { ok: true }; }
+  if (a === 'portalUser') { // تغيير اسم الدخول و/أو كلمة المرور فقط
+    var x = r.user || {}, all = readAll_('users'), o = all.filter(function (u) { return u.id === x.id; })[0];
+    if (!o) return { ok: false, error: 'المستخدم غير موجود' };
+    if (o.role === 'admin') return { ok: false, error: 'لا يمكنك تغيير بيانات دخول المدير' };
+    var un = portalStr_(x.username, 60).trim(), pw = String(x.password == null ? '' : x.password);
+    if (un && all.some(function (u) { return u.id !== o.id && u.username && portalNormUser_(u.username) === portalNormUser_(un); })) return { ok: false, error: 'اسم المستخدم «' + un + '» مستخدم لشخص آخر' };
+    delete o._row; if (un) o.username = un; if (pw) { o.passHash = hash_(pwNorm_(pw)); vaultSelf_(o, pw); } o.updatedAt = Date.now();
+    upsert_('users', [o]);
+    return { ok: true, user: portalUserOut_(o) };
+  }
+  return { ok: false, error: 'هذه الصلاحية لبيانات الدخول فقط' };
 }
