@@ -400,6 +400,10 @@ function route_(r) {
         mx = Math.max(mx, Math.min(hd, 14)); // العنوان الطويل يُلف على سطرين
         sh.setColumnWidth(c, Math.max(34, Math.round(mx * 7.2 + 16))); }
       var hi = st.indexOf('head'); if (hi >= 0 && hi < 8) sh.setFrozenRows(hi + 1);
+      // صور الإيصالات داخل الخلايا (تظهر مباشرة في الملف لأي شخص يفتحه)
+      rich.forEach(function (x) { var fid = x[2].img; if (!fid || !/^[\w-]{10,}$/.test(fid)) return;
+        try { sh.getRange(x[0], x[1]).setFormula('=IMAGE("https://drive.google.com/thumbnail?id=' + fid + '&sz=w800")');
+          if (sh.getRowHeight(x[0]) < 170) sh.setRowHeight(x[0], 170); if (sh.getColumnWidth(x[1]) < 140) sh.setColumnWidth(x[1], 140); } catch (e) {} });
     });
     var tmp = ssE.getSheetByName('_tmp_'); if (tmp && ssE.getSheets().length > 1) ssE.deleteSheet(tmp);
     if (!reused) { var fE = DriveApp.getFileById(ssE.getId()); subFolder_('exports').addFile(fE); try { DriveApp.getRootFolder().removeFile(fE); } catch (e) {} }
@@ -427,12 +431,12 @@ function route_(r) {
     if (!out) return { ok: false };
     try { var js = JSON.parse(String(out).replace(/^[\s\S]*?\{/, '{').replace(/\}[^}]*$/, '}')); return { ok: true, layout: js.layout, veil: js.veil || 0 }; } catch (e) { return { ok: false }; }
   }
-  if (a === 'receiptThumbs') { // صور مصغرة للإيصالات (للتقارير والتصدير) — للإدارة فقط
-    if (me.role !== 'admin' && me.role !== 'supervisor') return { ok: false, error: 'للإدارة فقط' };
+  if (a === 'receiptThumbs') { // صور الإيصالات (للتقارير والتصدير) — للإدارة ومن له صلاحية الرسوم
+    if (me.role !== 'admin' && me.role !== 'supervisor' && !perm_(me, 'fees')) return { ok: false, error: 'ليست لديك صلاحية الرسوم' };
     var outT = {};
-    (r.ids || []).slice(0, 40).forEach(function (id) {
+    (r.ids || []).slice(0, 15).forEach(function (id) {
       try { var fT = DriveApp.getFileById(id), t = null; try { t = fT.getThumbnail(); } catch (e) {}
-        if (!t || t.getBytes().length < 100) { var bT = fT.getBlob(); if (/^image\//.test(bT.getContentType()) && bT.getBytes().length < 700000) t = bT; }
+        var bT = fT.getBlob(); if (/^image\/(png|jpe?g|gif|webp)/.test(bT.getContentType()) && bT.getBytes().length < 3000000) t = bT; // الصورة الأصلية بوضوح كامل (تُصغَّر في الجهاز)
         if (t) outT[id] = 'data:' + (t.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(t.getBytes());
       } catch (e) {}
     });

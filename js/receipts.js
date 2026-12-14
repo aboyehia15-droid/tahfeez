@@ -150,12 +150,16 @@ function rcpThumb(p) {
   if (!f) return p.receiptUrl ? `<a href="${esc(p.receiptUrl)}" target="_blank">📎</a>` : '<span class="rcp-none">—</span>';
   return `<img class="rcp-th" data-link="${esc(rcpUrl(p))}" data-f="${f}" data-u="${esc(p.receiptUrl || '')}" data-n="${esc((byId('students', p.studentId) || {}).name || '')}" alt="🧾" title="${num(p.amount)} — ${fmtDate(p.date, false)}" width="70" height="90"${RTH[f] ? ` src="${RTH[f]}"` : ''}>`;
 }
+/* تصغير الصورة إلى عرض مناسب (JPEG) ليبقى ملف Excel خفيفاً وواضحاً */
+function shrinkImg(src, max) { return new Promise(res => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); if (k >= 1 && /^data:image\/(png|jpe?g)/.test(src)) return res(src);
+  const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); try { res(c.toDataURL('image/jpeg', 0.82)); } catch (e) { res(src); } };
+  im.onerror = () => res(src); im.src = src; }); }
 async function fillRcpThumbs(root) {
   if (!root) return;
   const imgs = $$('img.rcp-th', root); const need = [...new Set(imgs.filter(i => !RTH[i.dataset.f]).map(i => i.dataset.f))];
-  if (need.length && !isLocal() && S.me && ['admin', 'supervisor'].includes(S.me.role)) {
-    for (let i = 0; i < need.length; i += 30) {
-      try { const r = await api('receiptThumbs', { ids: need.slice(i, i + 30) }); if (r.ok) Object.assign(RTH, r.items || {}); } catch (e) {}
+  if (need.length && !isLocal() && S.me && (['admin', 'supervisor'].includes(S.me.role) || can('fees'))) {
+    for (let i = 0; i < need.length; i += 15) {
+      try { const r = await api('receiptThumbs', { ids: need.slice(i, i + 15) }); if (r.ok) for (const [k, v] of Object.entries(r.items || {})) RTH[k] = await shrinkImg(v, 700); } catch (e) {}
     }
   }
   imgs.forEach(im => { if (RTH[im.dataset.f]) im.src = RTH[im.dataset.f]; else im.classList.add('rcp-miss'); });

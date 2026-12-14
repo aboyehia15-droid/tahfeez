@@ -98,6 +98,7 @@ async function imgB64(src) {
 }
 function gridCols(t) { let mx = 0; $$('tr', t).forEach(tr => { let n = 0; $$('th,td', tr).forEach(c => n += +(c.getAttribute('colspan') || 1)); mx = Math.max(mx, n); }); return mx; }
 /* نص الخلية مع روابطها (كل إيصال رابط مستقل داخل الخلية نفسها في Google Sheets) */
+function imgDim(src) { return new Promise(res => { const im = new Image(); im.onload = () => res({ w: im.width || 4, h: im.height || 5 }); im.onerror = () => res({ w: 4, h: 5 }); im.src = src; }); }
 function richCell(td) {
   if (!td.querySelector('a[href^="http"], img.rcp-th[data-link]')) return cellText(td);
   let t = '', links = [];
@@ -116,6 +117,7 @@ function cellText(el) { return (el.innerText || el.textContent || '').replace(/�
 async function exportReportExcel(root, name) {
   toast('⏳ جاري إنشاء ملف Excel…', 3000);
   try { await loadScript(EXCELJS_URL); } catch (e) { return toast('تعذر تحميل أداة Excel — تحقق من الإنترنت وأعد المحاولة'); }
+  const IMDIM = new Map(); for (const im of $$('img.rcp-th[src^="data:"]', root)) { const sr = im.getAttribute('src'); if (!IMDIM.has(sr)) IMDIM.set(sr, await imgDim(sr)); }
   const wb = new ExcelJS.Workbook(); wb.creator = S.settings.complexName || ''; wb.created = new Date();
   const lr = await imgB64(logoR()), ll = await imgB64(logoL());
   const imgR = lr ? wb.addImage({ base64: lr, extension: /png/.test(lr.slice(0, 30)) ? 'png' : 'jpeg' }) : null;
@@ -160,8 +162,9 @@ async function exportReportExcel(root, name) {
           if (th) { // صورة الإيصال + رابط «فتح الإيصال» تحتها (يبقى الرابط فعّالاً في Google Sheets)
             const src = th.getAttribute('src') || '';
             if (/^data:image\/(png|jpe?g|gif)/.test(src)) { const ext = /png/.test(src.slice(0, 20)) ? 'png' : /gif/.test(src.slice(0, 20)) ? 'gif' : 'jpeg';
-              ws.addImage(wb.addImage({ base64: src, extension: ext }), { tl: { col: c - 1 + 0.2, row: r - 1 + 0.05 }, ext: { width: 64, height: 80 }, editAs: 'oneCell' }); maxLines = Math.max(maxLines, 7); }
-            widths[c] = Math.max(widths[c] || 8, 15);
+              const dim = IMDIM.get(src) || { w: 4, h: 5 }; const H = 150, Wd = Math.max(60, Math.min(150, Math.round(H * dim.w / dim.h)));
+              ws.addImage(wb.addImage({ base64: src, extension: ext }), Object.assign({ tl: { col: c - 1 + 0.08, row: r - 1 + 0.03 }, ext: { width: Wd, height: H }, editAs: 'oneCell' }, lnk ? { hyperlinks: { hyperlink: lnk, tooltip: 'فتح الإيصال بالحجم الكامل' } } : {})); maxLines = Math.max(maxLines, 12); }
+            widths[c] = Math.max(widths[c] || 8, 24);
             cell.value = lnk ? { text: '🧾 فتح الإيصال', hyperlink: lnk } : '';
             cell.alignment = { horizontal: 'center', vertical: 'bottom', wrapText: true }; cell.font = { name: 'Tajawal', size: 10.5, underline: true, color: { argb: 'FF1565C0' } };
           } else if (lnk) { cell.value = { text: v || '🧾 فتح الإيصال', hyperlink: lnk }; cell.font = Object.assign({}, cell.font, { underline: true, color: { argb: 'FF1565C0' } }); }
@@ -264,6 +267,7 @@ async function exportReportGSheet(root, name, gs) {
       $$('tr', t).forEach((tr, ri) => { const row = new Array(W).fill(''); let c = 0; const isHead = tr.parentElement.tagName === 'THEAD' || [...tr.children].every(x => x.tagName === 'TH');
         $$('th,td', tr).forEach(td => { while (occ.has(ri + ':' + c)) c++; const rs = +(td.getAttribute('rowspan') || 1), cs = +(td.getAttribute('colspan') || 1);
           let v = richCell(td);
+          const rims = $$('img.rcp-th[data-f]', td); if (rims.length === 1 && v && typeof v === 'object') v.img = rims[0].dataset.f; // صورة الإيصال داخل الخلية
           if (typeof v === 'string' && /^=/.test(v)) v = "'" + v;
           if (c < W) row[c] = v;
           for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) if (y || x) occ.add((ri + y) + ':' + (c + x));
