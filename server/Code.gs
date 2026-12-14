@@ -46,6 +46,10 @@ function subFolder_(name) {
   props.setProperty(key, f.getId()); return f;
 }
 
+function shareRcp_(file) { // رابط عرض وتحميل يفتح من أي جهاز دون تسجيل دخول
+  try { if (file.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+}
+
 function receiptsFolder_() {
   var props = PropertiesService.getScriptProperties();
   var id = props.getProperty('RECEIPTS_FOLDER');
@@ -434,6 +438,12 @@ function route_(r) {
     });
     return { ok: true, items: outT };
   }
+  if (a === 'shareReceipts') { // إتاحة إيصالات السداد للعرض والتحميل لمن لديه الرابط (للإدارة ومن له صلاحية الرسوم)
+    if (me.role !== 'admin' && me.role !== 'supervisor' && !perm_(me, 'fees')) return { ok: false, error: 'ليست لديك صلاحية الرسوم' };
+    var doneS = [];
+    (r.ids || []).slice(0, 200).forEach(function (id) { try { shareRcp_(DriveApp.getFileById(String(id))); doneS.push(id); } catch (e) {} });
+    return { ok: true, done: doneS };
+  }
   if (a === 'receiptFile') { // عرض صورة الإيصال الخاصة للإدارة فقط
     if (me.role !== 'admin' && me.role !== 'supervisor') return { ok: false, error: 'للإدارة فقط' };
     try { var bf = DriveApp.getFileById(r.fileId).getBlob(); return { ok: true, mime: bf.getContentType(), data: Utilities.base64Encode(bf.getBytes()) }; }
@@ -578,7 +588,7 @@ function parentReceipt_(a, r) {
     if (!r.data || String(r.data).length > 12e6) return { ok: false, error: 'الملف كبير جداً — صوّر الإيصال فقط أو ارفع لقطة شاشة' };
     var bytes = Utilities.base64Decode(r.data);
     var hash = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes).map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
-    var file = subFolder_('receipts-in').createFile(Utilities.newBlob(bytes, r.mime || 'image/jpeg', stu.name + ' — ' + (r.name || 'إيصال'))); // خاص: لا يُشارك برابط
+    var file = subFolder_('receipts-in').createFile(Utilities.newBlob(bytes, r.mime || 'image/jpeg', stu.name + ' — ' + (r.name || 'إيصال'))); // يُتاح برابط عرض وتحميل (طلب الإدارة) لفتحه من ملف Excel/Sheets
     var f = {};
     var isPdf = /pdf/.test(r.mime || '');
     var txt = claude_([isPdf ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: r.data } } : { type: 'image', source: { type: 'base64', media_type: r.mime || 'image/jpeg', data: r.data } },
@@ -586,6 +596,7 @@ function parentReceipt_(a, r) {
     if (txt) { try { f = JSON.parse((txt.match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch (e) { f = {}; } }
     f.amount = +digits_(String(f.amount || '').split('.')[0]) ? +String(f.amount).replace(/[^\d.]/g, '') : '';
     var sibs = siblingsOf_(stu, all).map(function (x) { return { id: x.id, name: x.name }; });
+    shareRcp_(file);
     return { ok: true, fileId: file.getId(), hash: hash, fields: f, ai: !!txt, siblings: sibs, warnings: txt ? receiptChecks_(f, hash) : [] };
   }
   // parentReceiptSubmit

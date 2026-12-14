@@ -84,6 +84,7 @@ function receiptsInbox(box) {
 function approveReceipt(x) {
   const ids = [];
   (x.alloc || []).forEach(q => { const p = { id: uid('p'), studentId: q.studentId, amount: q.amount, date: x.date || todayISO(), method: 'تحويل بنكي', note: 'إيصال ولي الأمر' + (x.payer ? ' — من ' + x.payer + (x.relation && x.relation !== 'ولي الأمر نفسه' ? ' (' + x.relation + ')' : '') : '') + (x.ref ? ' — عملية ' + x.ref : ''), ref: x.ref || '', payer: x.payer || '', relation: x.relation || '', fromBank: x.fromBank || '', receiptId: x.id, receiptFileId: x.fileId || '', approvedBy: S.me ? S.me.name : '', receipt: T('payments').length + 1 }; save('payments', p); ids.push(p.id); });
+  if (x.fileId) shareRcpFiles([x.fileId]);
   x.status = 'approved'; x.approvedBy = S.me ? S.me.name : ''; x.approvedAt = Date.now(); x.paymentIds = ids; x.updatedAt = Date.now(); save('receipts', x);
 }
 function notifyReceipt(x) {
@@ -98,7 +99,10 @@ async function showReceiptImage(x) {
   if (!x || !x.fileId) return toast('لا يوجد ملف');
   const m = modal({ title: '🧾 إيصال ' + esc(x.studentName || ''), wide: true, body: '<div class="empty">⏳ جاري التحميل…</div>' });
   try { const r = await api('receiptFile', { fileId: x.fileId }); if (!r.ok) throw new Error(r.error); const src = `data:${r.mime};base64,${r.data}`;
-    m.body.innerHTML = /pdf/.test(r.mime) ? `<iframe src="${src}" style="width:100%;height:70vh;border:0"></iframe>` : `<img src="${src}" style="max-width:100%;border-radius:10px;display:block;margin:auto">`; }
+    const fn = 'إيصال ' + (x.studentName || '') + (/pdf/.test(r.mime) ? '.pdf' : '.jpg'); const link = 'https://drive.google.com/file/d/' + x.fileId + '/view';
+    m.body.innerHTML = `<div class="row" style="justify-content:center;gap:8px;margin-bottom:10px"><a class="btn sm light" href="${src}" download="${esc(fn)}">⬇️ تحميل الإيصال</a><button type="button" class="btn sm light" data-cplink>🔗 نسخ رابط الإيصال</button></div>`
+      + (/pdf/.test(r.mime) ? `<iframe src="${src}" style="width:100%;height:70vh;border:0"></iframe>` : `<img src="${src}" style="max-width:100%;border-radius:10px;display:block;margin:auto">`);
+    $('[data-cplink]', m.body).onclick = async () => { await shareRcpFiles([x.fileId]); try { await navigator.clipboard.writeText(link); toast('✅ نُسخ الرابط — يفتح من أي جهاز'); } catch (e) { prompt('انسخ الرابط:', link); } }; }
   catch (er) { m.body.innerHTML = '<div class="empty">⚠️ ' + esc(er.message) + '</div>'; }
 }
 function bankSettingsDialog() {

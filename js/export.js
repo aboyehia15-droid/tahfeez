@@ -80,6 +80,7 @@ function exportMenu(getRoot, name, gs) {
     const ra = e.target.closest('[data-rall]'); if (ra) { $$(`[data-g="${ra.dataset.rall}"][data-row]`, m.el).forEach(c => c.checked = ra.dataset.v === '1'); return; }
     const b = e.target.closest('[data-x]'); if (!b) return;
     const sel = readExportSel(m.el, root0, name); const orv = ($('[name="exp-or"]:checked', m.el) || {}).value || 'auto'; try { localStorage.setItem(expKey(name) + '_or', orv); } catch (e) {} m.close();
+    if ($('img.rcp-th[data-f]', root0)) await shareRcpFiles($$('img.rcp-th[data-f]', root0).map(im => im.dataset.f));
     if ($('img.rcp-th', root0) && sel.parts.rimg !== false) { toast('⏳ تجهيز صور الإيصالات…', 2500); await fillRcpThumbs(root0); }
     const root = applyExportSel(root0, sel);
     if (!root.textContent.trim()) return toast('لم يبق شيء للتصدير — اختر بعض الأجزاء');
@@ -288,4 +289,16 @@ async function exportReportGSheet(root, name, gs) {
     const m = modal({ title: '🟩 تم إنشاء ملف Google Sheets', body: `<p>${gs && gs.title ? `حُفظ في ملف العام الدراسي «<b>${esc(gs.title)}</b>» — ${r.reused ? 'حُدِّثت ورقة «' + esc(sheets.length === 1 ? sheets[0].name : 'الكشف') + '» داخله' : 'أُنشئ الملف'}` : 'حُفظ الملف'} في Google Drive الخاص بالمجمع (مجلد «التصدير»). روابط الإيصالات فيه فعّالة: اضغط على «🧾 فتح الإيصال» لفتح الإيصال.</p><a class="btn block" href="${esc(r.url)}" target="_blank">📂 فتح الملف</a>`, foot: false });
     try { window.open(r.url, '_blank'); } catch (e) {}
   } catch (e) { toast('⚠️ ' + e.message); }
+}
+
+/* 🔗 إتاحة روابط الإيصالات للعرض والتحميل من أي جهاز (لمن يصله ملف Excel أو Google Sheets) */
+async function shareRcpFiles(ids) {
+  if (isLocal() || !navigator.onLine) return;
+  let done = {}; try { done = JSON.parse(localStorage.getItem('tz_rcp_shared') || '{}'); } catch (e) {}
+  const need = [...new Set(ids.filter(f => f && !done[f]))]; if (!need.length) return;
+  toast('⏳ تجهيز روابط الإيصالات…', 4000);
+  for (let i = 0; i < need.length; i += 150) {
+    try { const r = await api('shareReceipts', { ids: need.slice(i, i + 150) }); if (r && r.ok) (r.done || []).forEach(f => done[f] = 1); } catch (e) { console.warn(e); }
+  }
+  try { localStorage.setItem('tz_rcp_shared', JSON.stringify(done)); } catch (e) {}
 }
