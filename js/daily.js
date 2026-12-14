@@ -204,7 +204,7 @@ function recordEditor(s, date, opt) {
       else if (g && hasSeg(r[k])) r[k].grade = g; else if (!g) return { ok: false, msg: 'لم أتعرف على اسم السورة' };
       if (g) out.push(gradeLabel(g)); return { ok: true, msg: out.join(' — ') };
     }
-    if (k === 'noor') { const p = parseNoorSpeech(txt); r.noor = r.noor || {}; if (p) { if (p.lesson && p.lesson != r.noor.lesson) { delete r.noor.items; delete r.noor.from; delete r.noor.to; delete r.noor.lf; delete r.noor.lt; } Object.assign(r.noor, p); if (p.from) delete r.noor.items; if (r.noor.lf && r.noor.lesson) { const N = noorLineCount(r.noor.lesson); r.noor.lf = Math.min(r.noor.lf, N); r.noor.lt = Math.min(r.noor.lt || r.noor.lf, N); } if (p.lesson && !p.from && !p.lf && !(r.noor.items || []).length) { r.noor.from = 1; r.noor.to = NOORANIA[p.lesson - 1].items.length; delete r.noor.items; } out.push('الدرس ' + r.noor.lesson + (r.noor.lf ? ' — ' + noorLinesText(r.noor) : '')); } if (g) { r.noor.grade = g; out.push(gradeLabel(g)); } return p || g ? { ok: true, msg: out.join(' — ') } : { ok: false, msg: 'قل مثلاً: الدرس الرابع من السطر الأول إلى السطر الخامس ممتاز' }; }
+    if (k === 'noor') { const p = parseNoorSpeech(txt); r.noor = r.noor || {}; if (p) { if (p.lesson && p.lesson != r.noor.lesson) { delete r.noor.items; delete r.noor.from; delete r.noor.to; delete r.noor.lf; delete r.noor.lt; } Object.assign(r.noor, p); if (p.from) delete r.noor.items; if (r.noor.lf && r.noor.lesson) { const [N0, N] = noorLineRange(r.noor.lesson); r.noor.lf = Math.max(N0, Math.min(r.noor.lf, N)); r.noor.lt = Math.min(r.noor.lt || r.noor.lf, N); } if (p.lesson && !p.from && !p.lf && !(r.noor.items || []).length) { r.noor.from = 1; r.noor.to = NOORANIA[p.lesson - 1].items.length; delete r.noor.items; } out.push('الدرس ' + r.noor.lesson + (r.noor.lf ? ' — ' + noorLinesText(r.noor) : '')); } if (g) { r.noor.grade = g; out.push(gradeLabel(g)); } return p || g ? { ok: true, msg: out.join(' — ') } : { ok: false, msg: 'قل مثلاً: الدرس الرابع من السطر الأول إلى السطر الخامس ممتاز' }; }
     if (k === 'noorRev') { r.noorRev = r.noorRev || { lessons: [] }; const ls = nums.filter(x => x >= 1 && x <= NOORANIA.length); if (ls.length) r.noorRev.lessons = [...new Set((r.noorRev.lessons || []).concat(ls))]; if (g) r.noorRev.grade = g; return ls.length || g ? { ok: true, msg: (ls.length ? 'الدروس: ' + ls.join('، ') : '') + (g ? ' — ' + gradeLabel(g) : '') } : { ok: false, msg: 'قل أرقام الدروس' }; }
     if (k === 'zad' || k === 'zadRev') {
       const all = zadCurriculum().flatMap(c => c.items.map(it => ({ cat: c.id, item: it })));
@@ -454,11 +454,12 @@ function recordEditor(s, date, opt) {
 /* 📏 سطور القاعدة النورانية: من السطر … إلى السطر … (مثل الآيات في القرآن) — مع بقاء تحديد الكلمات */
 const NOOR_MAX_LINES = 60;
 /* عدد سطور كل درس في كتاب القاعدة النورانية (بترتيب الدروس في التطبيق؛ الدرس الثامن قسمان: المد واللين ويشتركان في سطوره) */
-const NOOR_LINES = [6, 22, 4, 11, 11, 9, 5, 20, 20, 18, 8, 35, 10, 13, 7, 4, 4, 15];
-const noorLineCount = lesson => (S.settings.noorLines || {})[lesson] || NOOR_LINES[lesson - 1] || NOOR_MAX_LINES;
+const NOOR_LINES = [6, 22, 4, 11, 11, 9, 5, 12, [13, 20], 18, 8, 35, 10, 13, 7, 4, 4, 15]; // الدرس الثامن: المد 1–12 واللين 13–20
+const noorLineRange = lesson => { const v = NOOR_LINES[lesson - 1] || NOOR_MAX_LINES; return Array.isArray(v) ? v : [1, v]; };
+const noorLineCount = lesson => noorLineRange(lesson)[1];
 function noorLinesHTML(g, key) {
-  const opts = sel => `<option value="">—</option>` + Array.from({ length: Math.max(noorLineCount(g.lesson), g.lt || 0) }, (_, k) => `<option value="${k + 1}" ${sel == k + 1 ? 'selected' : ''}>${k + 1}</option>`).join('');
-  return `<div class="noor-lines"><b>📏 السطور</b><span class="small muted">(${noorLineCount(g.lesson)})</span><span>من</span><select class="inp" data-nln="${key}|f" >${opts(g.lf)}</select><span>إلى</span><select class="inp" data-nln="${key}|t" >${opts(g.lt)}</select></div>`;
+  const opts = sel => `<option value="">—</option>` + (() => { const [a, b] = noorLineRange(g.lesson); const lo = Math.min(a, g.lf || a), hi = Math.max(b, g.lt || 0); return Array.from({ length: hi - lo + 1 }, (_, k) => k + lo); })().map(n => `<option value="${n}" ${sel == n ? 'selected' : ''}>${n}</option>`).join('');
+  return `<div class="noor-lines"><b>📏 السطور</b><span class="small muted">(${noorLineRange(g.lesson).join('–')})</span><span>من</span><select class="inp" data-nln="${key}|f" >${opts(g.lf)}</select><span>إلى</span><select class="inp" data-nln="${key}|t" >${opts(g.lt)}</select></div>`;
 }
 function noorLinesText(g) { return g && g.lf ? (g.lt && g.lt !== g.lf ? 'السطر ' + g.lf + '–' + g.lt : 'السطر ' + g.lf) : ''; }
 function noorExtrasHTML(n) {
