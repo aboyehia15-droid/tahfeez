@@ -104,12 +104,14 @@ function parseNoorSpeech(text) {
   const m = t.match(/الدرس\s*(\d+)/) || t.match(/درس\s*(\d+)/);
   const nums = (t.match(/\d+/g) || []).map(Number);
   const r = {};
-  if (m) { r.lesson = +m[1]; nums.splice(nums.indexOf(+m[1]), 1); }
-  else if (/الاخير/.test(t)) r.lesson = NOORANIA.length;
-  if (/سطر|سطور|اسطر|أسطر/.test(t)) { // 📏 السطور: «من السطر الأول إلى السطر الخامس»
+  if (m) { const n = +m[1]; nums.splice(nums.indexOf(n), 1); r.lesson = n <= 8 ? n : Math.min(n + 1, NOORANIA.length); } // رقم الدرس في الكتاب → ترتيبه في التطبيق (الثامن قسمان)
+  if (/الاخير|الأخير/.test(t) && !/(اخر|آخر)\s*(ال)?سطر/.test(t)) r.lesson = NOORANIA.length;
+  if (/اللين/.test(t) && (!r.lesson || r.lesson === 8)) r.lesson = 9;
+  if (!/بند|بنود|كلم/.test(t) && nums.length) { // الأرقام تعني السطور مباشرة (قل «البند» لتحديد الكلمات) // 📏 السطور: «من السطر الأول إلى السطر الخامس»
     if (nums.length >= 2) { r.lf = Math.min(nums[0], nums[1]); r.lt = Math.max(nums[0], nums[1]); }
-    else if (nums.length === 1) { if (/(الى|الي|إلى|حتى)\s*(ال)?سطر/.test(t) && !/من\s*(ال)?سطر/.test(t)) { r.lf = 1; r.lt = nums[0]; } else r.lf = r.lt = nums[0]; }
+    else if (nums.length === 1) { if (/(الى|الي|إلى|حتى)\s*(ال)?(سطر\s*)?\d/.test(t) && !/من\s*(ال)?(سطر\s*)?\d/.test(t)) { r.lf = 1; r.lt = nums[0]; } else r.lf = r.lt = nums[0]; }
     if (r.lf && /(الى|الي|إلى|حتى)\s*(اخر|آخر)\s*(ال)?(درس|سطر)/.test(t)) r.lt = 999;
+    if (r.lesson === 8 && r.lf >= 13) r.lesson = 9; // سطور اللين في الدرس الثامن
     return r.lesson || r.lf ? r : null;
   }
   if (nums.length >= 2) { r.from = nums[0]; r.to = nums[1]; } else if (nums.length === 1) { r.from = 1; r.to = nums[0]; }

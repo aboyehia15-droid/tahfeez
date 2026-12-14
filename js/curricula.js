@@ -222,7 +222,7 @@ function numsText(a) { a = [...new Set(a)].sort((x, y) => x - y); const out = []
 function noorText(n, long) { return noorSegs(n).map(g => { const ln = g.lf ? (g.lt && g.lt !== g.lf ? 'السطر ' + g.lf + '–' + g.lt : 'السطر ' + g.lf) : '';
   const it = g.items && g.items.length && g.items.length !== (g.to - g.from + 1) ? numsText(g.items) : g.from ? (g.to && g.to !== g.from ? g.from + '–' + g.to : String(g.from)) : '';
   const parts = [ln, it ? (ln ? 'البند ' + it : it) : ''].filter(Boolean);
-  return (long ? NOORANIA[g.lesson - 1].title : 'د' + g.lesson) + (parts.length ? ' (' + parts.join('، ') + ')' : ''); }).join(' + '); }
+  return (long ? NOORANIA[g.lesson - 1].title : 'د' + (g.lesson <= 8 ? g.lesson : g.lesson === 9 ? '8 اللين' : g.lesson - 1)) + (parts.length ? ' (' + parts.join('، ') + ')' : ''); }).join(' + '); }
 function noorRevText(rv) { return rv && (rv.lessons || []).length ? rv.lessons.map(n => 'الدرس ' + n).join('، ') : ''; }
 function zadRevText(rv) { return rv && (rv.items || []).length ? rv.items.map(k => k.split('|').slice(1).join('|')).join('، ') : ''; }
 
