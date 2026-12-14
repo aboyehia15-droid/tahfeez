@@ -106,6 +106,11 @@ function parseNoorSpeech(text) {
   const r = {};
   if (m) { r.lesson = +m[1]; nums.splice(nums.indexOf(+m[1]), 1); }
   else if (/الاخير/.test(t)) r.lesson = NOORANIA.length;
+  if (/سطر|سطور|اسطر|أسطر/.test(t)) { // 📏 السطور: «من السطر الأول إلى السطر الخامس»
+    if (nums.length >= 2) { r.lf = Math.min(nums[0], nums[1]); r.lt = Math.max(nums[0], nums[1]); }
+    else if (nums.length === 1) { if (/(الى|الي|إلى|حتى)\s*(ال)?سطر/.test(t) && !/من\s*(ال)?سطر/.test(t)) { r.lf = 1; r.lt = nums[0]; } else r.lf = r.lt = nums[0]; }
+    return r.lesson || r.lf ? r : null;
+  }
   if (nums.length >= 2) { r.from = nums[0]; r.to = nums[1]; } else if (nums.length === 1) { r.from = 1; r.to = nums[0]; }
   return r.lesson || r.from ? r : null;
 }

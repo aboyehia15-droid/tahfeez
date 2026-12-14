@@ -219,7 +219,10 @@ function autoEnableCurricula() {
 /* ——— نصوص دروس النورانية الإضافية والمراجعات ——— */
 const noorSegs = n => n && n.lesson ? [n].concat((n.extra || []).filter(e => e.lesson)) : [];
 function numsText(a) { a = [...new Set(a)].sort((x, y) => x - y); const out = []; for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? a[i] + '–' + a[j] : String(a[i])); i = j; } return out.join('، '); }
-function noorText(n, long) { return noorSegs(n).map(g => (long ? NOORANIA[g.lesson - 1].title : 'د' + g.lesson) + (g.items && g.items.length && g.items.length !== (g.to - g.from + 1) ? ' (' + numsText(g.items) + ')' : g.from ? ' (' + g.from + '–' + g.to + ')' : '')).join(' + '); }
+function noorText(n, long) { return noorSegs(n).map(g => { const ln = g.lf ? (g.lt && g.lt !== g.lf ? 'السطر ' + g.lf + '–' + g.lt : 'السطر ' + g.lf) : '';
+  const it = g.items && g.items.length && g.items.length !== (g.to - g.from + 1) ? numsText(g.items) : g.from ? (g.to && g.to !== g.from ? g.from + '–' + g.to : String(g.from)) : '';
+  const parts = [ln, it ? (ln ? 'البند ' + it : it) : ''].filter(Boolean);
+  return (long ? NOORANIA[g.lesson - 1].title : 'د' + g.lesson) + (parts.length ? ' (' + parts.join('، ') + ')' : ''); }).join(' + '); }
 function noorRevText(rv) { return rv && (rv.lessons || []).length ? rv.lessons.map(n => 'الدرس ' + n).join('، ') : ''; }
 function zadRevText(rv) { return rv && (rv.items || []).length ? rv.items.map(k => k.split('|').slice(1).join('|')).join('، ') : ''; }
 
