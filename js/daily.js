@@ -95,6 +95,7 @@ function newRec(s, date) { return { id: recId(s.id, date || DAY.date), studentId
 
 /* ——— محرر سجل الطالب اليومي ——— */
 function recordEditor(s, date, opt) {
+  PICK.mode = {}; PICK.und = {};
   if (!opt && date !== todayISO() && !can('dailyPast')) { toast('🔒 صلاحيتك التسجيل لليوم فقط'); date = todayISO(); }
   const c = classOf(s); const subj = opt && opt.subj && opt.subj.length ? opt.subj : classSubjects(c); const f = features();
   const orig = opt ? opt.rec : getRec(s.id, date);
@@ -265,17 +266,43 @@ function recordEditor(s, date, opt) {
   function drawNoor() {
     const host = $('#nitems', eb); if (!host) return;
     const L = r.noor.lesson ? NOORANIA[r.noor.lesson - 1] : null;
-    if (!L) { host.innerHTML = '<span class="small muted">اختر الدرس ثم اضغط على أول بند وآخر بند قرأه الطالب، واضغط مطولاً (أو مرتين) على البند الذي أخطأ فيه.</span>'; return; }
-    const from = r.noor.from || 0, to = r.noor.to || 0; const errs = r.errors.filter(e => e.sub === 'noor' && e.lesson == r.noor.lesson);
-    host.innerHTML = `<div class="row small" style="margin-bottom:6px"><span class="chip gold">${esc(L.title)}</span>${from ? `<span class="chip">من ${from} إلى ${to} (${Math.abs(to - from) + 1} بند)</span>` : '<span class="muted">اضغط أول بند ثم آخر بند</span>'}<button type="button" class="btn sm ghost" id="nall">الدرس كاملاً</button><label class="row"><input type="checkbox" id="nerrmode" ${host._errMode ? 'checked' : ''}> وضع تحديد الأخطاء</label></div>
-      <div class="noor-items">${L.items.map((it, i) => { const n = i + 1; const inR = from && n >= Math.min(from, to) && n <= Math.max(from, to); const er = errs.find(e => e.item === n); return `<button type="button" data-n="${n}" class="${er ? 'err' : inR ? 'in' : ''}" title="${n}">${esc(it)}</button>`; }).join('')}</div>`;
-    $('#nall', host).onclick = () => { r.noor.from = 1; r.noor.to = L.items.length; drawNoor(); };
-    $('#nerrmode', host).onchange = e => { host._errMode = e.target.checked; };
-    let pressT;
-    const toggleErr = n => { const ex = r.errors.find(e => e.sub === 'noor' && e.lesson == r.noor.lesson && e.item === n); if (ex) r.errors = r.errors.filter(e => e !== ex); else r.errors.push({ id: uid('e'), sub: 'noor', lesson: r.noor.lesson, item: n, word: L.items[n - 1], type: 'خطأ في الحرف', note: '' }); drawNoor(); drawErrs(); };
-    $('.noor-items', host).onclick = e => { const b = e.target.closest('button'); if (!b) return; const n = +b.dataset.n; if (host._errMode || b._long) { b._long = false; if (host._errMode) toggleErr(n); return; } if (!r.noor.from || (r.noor.from && r.noor.to && r.noor._picked)) { r.noor.from = n; r.noor.to = n; r.noor._picked = false; } else { r.noor.to = n; r.noor._picked = true; } drawNoor(); };
-    $('.noor-items', host).ondblclick = e => { const b = e.target.closest('button'); if (b) toggleErr(+b.dataset.n); };
-    $$('.noor-items button', host).forEach(b => { b.addEventListener('touchstart', () => { pressT = setTimeout(() => { b._long = true; toggleErr(+b.dataset.n); }, 550); }, { passive: true }); b.addEventListener('touchend', () => clearTimeout(pressT)); });
+    if (!L) { host.innerHTML = '<span class="small muted">اختر الدرس، ثم اضغط على البنود التي درسها الطالب ✔️، وبدّل إلى «الأخطاء» لتحديد ما أخطأ فيه ✖️.</span>'; return; }
+    if (!r.noor.items) { const a = Math.min(r.noor.from || 0, r.noor.to || 0), b = Math.max(r.noor.from || 0, r.noor.to || 0); r.noor.items = a ? Array.from({ length: b - a + 1 }, (_, k) => a + k) : []; }
+    const items = new Set(r.noor.items); const errs = r.errors.filter(e => e.sub === 'noor' && e.lesson == r.noor.lesson && e.item != null);
+    const mode = PICK.mode.noor || 'study';
+    host.innerHTML = `<div class="row small" style="margin-bottom:6px"><span class="chip gold">${esc(L.title)}</span></div>${pickBarHTML('noor', [...items].filter(n => !errs.some(e => e.item === n)).length, errs.length, L.items.length, mode)}
+      <div class="noor-items pk-${mode}">${L.items.map((it, k) => { const n = k + 1; const er = errs.some(e => e.item === n); return `<button type="button" data-n="${n}" class="${er ? 'err' : items.has(n) ? 'in' : ''}" title="${n}">${esc(it)}</button>`; }).join('')}</div>`;
+    $('.noor-items', host).onclick = e => { const b = e.target.closest('button'); if (!b) return; const n = +b.dataset.n; pickSnap('noor');
+      const ex = r.errors.find(x => x.sub === 'noor' && x.lesson == r.noor.lesson && x.item === n);
+      if (mode === 'err') { if (ex) r.errors = r.errors.filter(x => x !== ex); else { r.errors.push({ id: uid('e'), sub: 'noor', lesson: r.noor.lesson, item: n, word: L.items[n - 1], type: 'خطأ في الحرف', note: '' }); if (!r.noor.items.includes(n)) r.noor.items.push(n); } }
+      else if (ex) r.errors = r.errors.filter(x => x !== ex);
+      else r.noor.items = r.noor.items.includes(n) ? r.noor.items.filter(v => v !== n) : r.noor.items.concat([n]);
+      noorRange(); drawNoor(); drawErrs(); };
+  }
+  function noorRange() { const it = (r.noor.items || []).slice().sort((a, b) => a - b); r.noor.items = it; if (it.length) { r.noor.from = it[0]; r.noor.to = it[it.length - 1]; } else { delete r.noor.from; delete r.noor.to; } }
+  /* لقطات للتراجع عن آخر تحديد (لكل مادة على حدة) */
+  function pickSnap(key) { const st = PICK.und[key] = PICK.und[key] || [];
+    if (key === 'noor') st.push(JSON.stringify({ items: r.noor.items || [], errs: r.errors.filter(e => e.sub === 'noor' && e.lesson == r.noor.lesson) }));
+    else { const x = r.cur[key.slice(4)] || {}; st.push(JSON.stringify({ items: x.items || [], errs: x.errs || [] })); }
+    if (st.length > 40) st.shift(); }
+  function pickAction(key, a) {
+    if (a === 'study' || a === 'err') { PICK.mode[key] = a; return drawBody(); }
+    if (a === 'undo') { const st = PICK.und[key] || []; const sp = st.pop(); if (!sp) return; const v = JSON.parse(sp);
+      if (key === 'noor') { r.noor.items = v.items; r.errors = r.errors.filter(e => !(e.sub === 'noor' && e.lesson == r.noor.lesson)).concat(v.errs); noorRange(); }
+      else { const x = r.cur[key.slice(4)]; x.items = v.items; x.errs = v.errs; }
+      return drawBody(); }
+    pickSnap(key);
+    if (key === 'noor') { const N = NOORANIA[r.noor.lesson - 1].items.length;
+      if (a === 'all') r.noor.items = Array.from({ length: N }, (_, k) => k + 1);
+      if (a === 'clr') { r.noor.items = []; r.errors = r.errors.filter(e => !(e.sub === 'noor' && e.lesson == r.noor.lesson)); }
+      if (a === 'between') { const it = r.noor.items; const lo = Math.min(...it), hi = Math.max(...it); r.noor.items = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k); }
+      noorRange();
+    } else { const cid = key.slice(4); const x = r.cur[cid]; const N = curById(cid).lessons[x.lesson - 1].items.length; x.items = x.items || []; x.errs = x.errs || [];
+      if (a === 'all') x.items = Array.from({ length: N }, (_, k) => k).filter(k => !x.errs.includes(k));
+      if (a === 'clr') { x.items = []; x.errs = []; }
+      if (a === 'between') { const all = x.items.concat(x.errs); const lo = Math.min(...all), hi = Math.max(...all); x.items = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k).filter(k => !x.errs.includes(k)); }
+    }
+    drawBody();
   }
   function syncCurErrs() {
     r.errors = r.errors || [];
@@ -367,12 +394,12 @@ function recordEditor(s, date, opt) {
     const cxi = t.closest('[data-cxi]'); if (cxi) { const [cid, i, j] = cxi.dataset.cxi.split('|'); const e = r.cur[cid].extra[+i]; const jj = +j; e.items = e.items.includes(jj) ? e.items.filter(v => v !== jj) : e.items.concat([jj]); drawBody(); return; }
     const ms = t.closest('[data-msur]'); if (ms) { const [k, n] = ms.dataset.msur.split('|'); const sn = +n; $(`[data-rp="${k}"]`, eb)._rp.set({ s1: sn, a1: 1, s2: sn, a2: Q.count(sn) }); return; }
     const cs = t.closest('[data-csug]'); if (cs) { r.cur[cs.dataset.csug] = curSuggest(s.id, date, cs.dataset.csug); drawBody(); return; }
-    const ca = t.closest('[data-call]'); if (ca) { const cid = ca.dataset.call; const x = r.cur[cid]; x.items = curById(cid).lessons[x.lesson - 1].items.map((_, i) => i); x.errs = []; drawBody(); return; }
-    const ci = t.closest('[data-citem]'); if (ci) { const [cid, i] = ci.dataset.citem.split('|'); const idx = +i; const x = r.cur[cid]; x.items = x.items || []; x.errs = x.errs || []; const errMode = $(`[data-cerr="${cid}"]`, eb) && $(`[data-cerr="${cid}"]`, eb).checked; const now = Date.now(); const dbl = ci._t && now - ci._t < 400;
-      if (errMode || dbl) { x.items = x.items.filter(v => v !== idx); x.errs = x.errs.includes(idx) && !dbl ? x.errs.filter(v => v !== idx) : x.errs.filter(v => v !== idx).concat([idx]); }
+    const pa = t.closest('[data-pa]'); if (pa) { pickAction(pa.dataset.pk, pa.dataset.pa); return; }
+    const ci = t.closest('[data-citem]'); if (ci) { const [cid, i] = ci.dataset.citem.split('|'); const idx = +i; const x = r.cur[cid]; x.items = x.items || []; x.errs = x.errs || []; pickSnap('cur:' + cid);
+      if ((PICK.mode['cur:' + cid] || 'study') === 'err') { if (x.errs.includes(idx)) x.errs = x.errs.filter(v => v !== idx); else { x.errs = x.errs.concat([idx]); x.items = x.items.filter(v => v !== idx); } }
       else if (x.errs.includes(idx)) x.errs = x.errs.filter(v => v !== idx);
       else x.items = x.items.includes(idx) ? x.items.filter(v => v !== idx) : x.items.concat([idx]);
-      const keepErr = errMode; drawBody(); const nb = $(`[data-citem="${cid}|${idx}"]`, eb); if (nb) nb._t = dbl ? 0 : now; if (keepErr) $(`[data-cerr="${cid}"]`, eb).checked = true; return; }
+      drawBody(); return; }
     const zd = t.closest('[data-zdel]'); if (zd) { const [cat, ...it] = zd.dataset.zdel.split('|'); r.zad = r.zad.filter(z => !(z.cat === cat && z.item === it.join('|'))); drawBody(); return; }
     const bh = t.closest('[data-b]'); if (bh) { r.behavior = r.behavior == +bh.dataset.b ? 0 : +bh.dataset.b; $$('#beh button', eb).forEach(b => b.style.color = (r.behavior || 0) >= +b.dataset.b ? '#e2b93b' : '#ddd'); return; }
     const qn = t.closest('[data-qn]'); if (qn) { r.note = (r.note ? r.note + ' — ' : '') + qn.dataset.qn; $('#enote', eb).value = r.note; return; }
@@ -588,4 +615,17 @@ function dailyDrawer(classes) {
   const close = () => { dr.classList.remove('open'); setTimeout(() => dr.remove(), 250); };
   dr.addEventListener('click', e => { if (e.target === dr || e.target.closest('[data-sdx]')) return close();
     const it = e.target.closest('[data-sid]'); if (!it) return; close(); const st = byId('students', it.dataset.sid); if (st) recordEditor(st, DAY.date); });
+}
+
+/* ===================== ✔️ أداة تحديد ما درسه الطالب (النورانية والمناهج) =====================
+   وضعان واضحان: «✔️ ما درسه» و«✖️ الأخطاء» — الضغط مرة يحدد والضغط مرة أخرى يلغي التحديد،
+   مع: تحديد الكل، ما بينها (يملأ الفراغ بين أول وآخر بند)، مسح، و↶ تراجع عن آخر خطوة. */
+const PICK = { mode: {}, und: {} };
+function pickBarHTML(key, nIn, nErr, total, mode) {
+  const und = (PICK.und[key] || []).length;
+  return `<div class="pick-bar">
+    <div class="pk-seg"><button type="button" class="${mode !== 'err' ? 'on' : ''}" data-pk="${key}" data-pa="study">✔️ ما درسه</button><button type="button" class="${mode === 'err' ? 'on err' : ''}" data-pk="${key}" data-pa="err">✖️ الأخطاء</button></div>
+    <div class="pk-acts"><button type="button" data-pk="${key}" data-pa="all" title="تحديد كل البنود">الكل</button>${nIn + nErr >= 2 ? `<button type="button" data-pk="${key}" data-pa="between" title="تحديد ما بين أول بند وآخر بند">↔️ ما بينها</button>` : ''}<button type="button" data-pk="${key}" data-pa="clr" title="إلغاء كل التحديد" ${nIn + nErr ? '' : 'disabled'}>مسح</button><button type="button" data-pk="${key}" data-pa="undo" title="تراجع عن آخر خطوة" ${und ? '' : 'disabled'}>↶ تراجع</button></div>
+    <div class="pk-count">✔️ ${nIn}${total ? ' من ' + total : ''}${nErr ? ` · <span style="color:#c62828">✖️ ${nErr}</span>` : ''}</div>
+    <div class="pk-hint small muted">${mode === 'err' ? 'اضغط على البند الذي أخطأ فيه الطالب، واضغط مرة أخرى للإلغاء.' : 'اضغط على البند الذي درسه الطالب، واضغط مرة أخرى للإلغاء.'}</div></div>`;
 }

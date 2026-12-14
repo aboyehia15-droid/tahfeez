@@ -42,9 +42,8 @@ function curEditorHTML(cid, x, sid, date) {
   return `<div class="sec" data-cur="${cid}"><div class="sec-h"><span>${c.icon}</span>${esc(c.name)}<span class="sp"></span>${recButtons(cid)}${voiceOn() ? `<button type="button" class="mic" data-mic="cur:${cid}" title="إدخال صوتي: قل رقم الدرس أو اسمه والتقدير">🎤</button>` : ''}${c.book ? `<span class="small muted">📘 ${esc(c.book.replace('.pdf', ''))}</span>` : ''}</div>
     ${prev ? `<div class="small muted" style="margin-bottom:6px">آخر تسجيل (${fmtDate(prev.date, false)}): <b>${esc((c.lessons[prev.cur[cid].lesson - 1] || {}).t || '')}</b> ${gradeChip(prev.cur[cid].grade)}${!x.lesson ? ` <button type="button" class="btn sm gold" data-csug="${cid}">↩️ متابعة</button>` : ''}</div>` : ''}
     <select class="inp" data-cles="${cid}"><option value="">— اختر الدرس —</option>${c.lessons.map((l, i) => `<option value="${i + 1}" ${x.lesson == i + 1 ? 'selected' : ''}>${i + 1}. ${esc(l.t)}${l.p ? ' (ص ' + l.p + ')' : ''}</option>`).join('')}</select>
-    ${L ? `<div class="small muted" style="margin:8px 0 4px">اضغط على ما أتقنه الطالب ✔️ — وضاعف الضغط (أو فعّل وضع الأخطاء) على ما أخطأ فيه ✖️</div>
-      <div class="row" style="margin-bottom:6px"><button type="button" class="btn sm ghost" data-call="${cid}">✔️ الكل</button><label class="row small"><input type="checkbox" data-cerr="${cid}"> وضع تحديد الأخطاء</label></div>
-      <div class="noor-items">${L.items.map((it, i) => `<button type="button" data-citem="${cid}|${i}" class="${(x.errs || []).includes(i) ? 'err' : (x.items || []).includes(i) ? 'in' : ''}" style="font-family:Tajawal;font-size:16px">${(x.errs || []).includes(i) ? '✖️ ' : (x.items || []).includes(i) ? '✔️ ' : ''}${esc(it)}</button>`).join('')}</div>` : ''}
+    ${L ? `<div style="margin-top:8px">${pickBarHTML('cur:' + cid, (x.items || []).length, (x.errs || []).length, L.items.length, PICK.mode['cur:' + cid] || 'study')}</div>
+      <div class="noor-items pk-${PICK.mode['cur:' + cid] || 'study'}">${L.items.map((it, i) => `<button type="button" data-citem="${cid}|${i}" class="${(x.errs || []).includes(i) ? 'err' : (x.items || []).includes(i) ? 'in' : ''}" style="font-family:Tajawal;font-size:16px">${(x.errs || []).includes(i) ? '✖️ ' : (x.items || []).includes(i) ? '✔️ ' : ''}${esc(it)}</button>`).join('')}</div>` : ''}
     ${(x.extra || []).map((e, i) => { const EL = e.lesson ? c.lessons[e.lesson - 1] : null; return `<div class="seg-box"><div class="row small"><b>➕ درس ${i + 2}</b><span style="flex:1"></span><button type="button" class="btn sm ghost" data-cxr="${cid}|${i}">✕ حذف</button></div>
       <select class="inp" data-cxl="${cid}|${i}"><option value="">— اختر الدرس —</option>${c.lessons.map((l, j) => `<option value="${j + 1}" ${e.lesson == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(l.t)}</option>`).join('')}</select>
       ${EL ? `<div class="noor-items" style="margin-top:6px">${EL.items.map((it, j) => `<button type="button" data-cxi="${cid}|${i}|${j}" class="${(e.items || []).includes(j) ? 'in' : ''}" style="font-family:Tajawal;font-size:15px">${(e.items || []).includes(j) ? '✔️ ' : ''}${esc(it)}</button>`).join('')}</div>` : ''}</div>`; }).join('')}
@@ -219,7 +218,8 @@ function autoEnableCurricula() {
 
 /* ——— نصوص دروس النورانية الإضافية والمراجعات ——— */
 const noorSegs = n => n && n.lesson ? [n].concat((n.extra || []).filter(e => e.lesson)) : [];
-function noorText(n, long) { return noorSegs(n).map(g => (long ? NOORANIA[g.lesson - 1].title : 'د' + g.lesson) + (g.from ? ' (' + g.from + '–' + g.to + ')' : '')).join(' + '); }
+function numsText(a) { a = [...new Set(a)].sort((x, y) => x - y); const out = []; for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? a[i] + '–' + a[j] : String(a[i])); i = j; } return out.join('، '); }
+function noorText(n, long) { return noorSegs(n).map(g => (long ? NOORANIA[g.lesson - 1].title : 'د' + g.lesson) + (g.items && g.items.length && g.items.length !== (g.to - g.from + 1) ? ' (' + numsText(g.items) + ')' : g.from ? ' (' + g.from + '–' + g.to + ')' : '')).join(' + '); }
 function noorRevText(rv) { return rv && (rv.lessons || []).length ? rv.lessons.map(n => 'الدرس ' + n).join('، ') : ''; }
 function zadRevText(rv) { return rv && (rv.items || []).length ? rv.items.map(k => k.split('|').slice(1).join('|')).join('، ') : ''; }
 
