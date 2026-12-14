@@ -109,6 +109,7 @@ function parseNoorSpeech(text) {
   if (/سطر|سطور|اسطر|أسطر/.test(t)) { // 📏 السطور: «من السطر الأول إلى السطر الخامس»
     if (nums.length >= 2) { r.lf = Math.min(nums[0], nums[1]); r.lt = Math.max(nums[0], nums[1]); }
     else if (nums.length === 1) { if (/(الى|الي|إلى|حتى)\s*(ال)?سطر/.test(t) && !/من\s*(ال)?سطر/.test(t)) { r.lf = 1; r.lt = nums[0]; } else r.lf = r.lt = nums[0]; }
+    if (r.lf && /(الى|الي|إلى|حتى)\s*(اخر|آخر)\s*(ال)?(درس|سطر)/.test(t)) r.lt = 999;
     return r.lesson || r.lf ? r : null;
   }
   if (nums.length >= 2) { r.from = nums[0]; r.to = nums[1]; } else if (nums.length === 1) { r.from = 1; r.to = nums[0]; }
