@@ -23,10 +23,10 @@ function rcaRing() {
 // المتصفح لا يسمح بالصوت قبل أول لمسة — نجهّزه عند أول لمسة
 document.addEventListener('pointerdown', () => { try { if (!RCA.audio) RCA.audio = new (window.AudioContext || window.webkitAudioContext)(); if (RCA.audio.state === 'suspended') RCA.audio.resume(); } catch (e) {} }, { once: true });
 
-async function rcaSysNotify(n, names) {
+async function rcaSysNotify(n, names, title) {
   if (!rcaCfg().sys || !('Notification' in window) || Notification.permission !== 'granted') return;
   try { const reg = await navigator.serviceWorker.ready;
-    reg.showNotification('🔔 ' + n + ' إيصال سداد بانتظار اعتمادك', { body: (names || []).join('، ') || 'افتح التطبيق: الرسوم ← الإيصالات', tag: 'tz-receipts', renotify: true, requireInteraction: true, icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', data: { url: location.href.split('#')[0] + '#/fees/receipts' } });
+    reg.showNotification(title || ('🔔 ' + n + ' إيصال سداد بانتظار اعتمادك'), { body: (names || []).join('، ') || 'افتح التطبيق: الرسوم ← الإيصالات', tag: 'tz-receipts', renotify: true, requireInteraction: true, icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', data: { url: location.href.split('#')[0] + '#/fees/receipts' } });
   } catch (e) {}
 }
 async function rcaCloseSys() { try { const reg = await navigator.serviceWorker.ready; (await reg.getNotifications({ tag: 'tz-receipts' })).forEach(n => n.close()); } catch (e) {} }
@@ -46,8 +46,10 @@ function rcaBar() {
 async function rcaPoll(first) {
   if (!rcaOn() || document.hidden && !first) return rcaBar();
   let n = rcaPending().length, lastTs = Math.max(0, ...rcaPending().map(x => x.createdAt || 0)), names = [];
-  try { const r = await api('pendingReceipts', {}); if (r && r.ok) { names = r.names || []; if (r.count !== n || (r.last || 0) > lastTs) { await pull(true); if (!$('.modal-bg')) render(); } n = r.count; lastTs = r.last || lastTs; } } catch (e) {}
+  try { const r = await api('pendingReceipts', {}); if (r && r.ok) { names = r.names || []; RCA.newest = r.newest || null; if (r.count !== n || (r.last || 0) > lastTs) { await pull(true); if (!$('.modal-bg')) render(); } n = r.count; lastTs = r.last || lastTs; } } catch (e) {}
   const seen = +(localStorage.getItem('tz_rca_seen') || 0);
+  // إيصال جديد اعتُمد تلقائياً (لا ينتظر): رنّة وإشعار مرة واحدة
+  if (RCA.newest && RCA.newest.status !== 'pending' && RCA.newest.ts > seen && RCA.newest.ts > Date.now() - 6 * 3600e3 && RCA.newest.ts > lastTs) { const w = RCA.newest; rcaRing(); rcaSysNotify(0, [w.name + (w.amount ? ' — ' + w.amount : '') + ' · رفعه: ' + w.by], '✅ إيصال سداد جديد (اعتُمد تلقائياً)'); localStorage.setItem('tz_rca_seen', String(w.ts)); toast('✅ إيصال جديد: ' + w.name + (w.amount ? ' — ' + w.amount : '') + ' (اعتُمد تلقائياً)', 6000); }
   if (n && lastTs > seen) { rcaRing(); rcaSysNotify(n, names); localStorage.setItem('tz_rca_seen', String(lastTs)); RCA.remind = Date.now(); }
   else if (n && rcaCfg().every > 0 && Date.now() - RCA.remind > rcaCfg().every * 60000 && !(RCA.mutedUntil > Date.now())) { if (RCA.remind) { rcaRing(); rcaSysNotify(n, names); } RCA.remind = Date.now(); }
   rcaBar();
@@ -66,9 +68,10 @@ function rcAlertSettings() {
     <label class="row" style="margin:6px 0"><input type="checkbox" id="ra-sys" ${c.sys ? 'checked' : ''}> 📲 إشعار على الجهاز (يبقى ظاهراً حتى تفتحه)</label>
     ${'Notification' in window ? (Notification.permission === 'granted' ? '<div class="small" style="color:var(--green,#2e7d32)">✔️ إشعارات الجهاز مفعّلة على هذا الجهاز</div>' : Notification.permission === 'denied' ? '<div class="small" style="color:var(--red)">⛔ الإشعارات ممنوعة في إعدادات المتصفح لهذا الموقع — فعّلها من إعدادات المتصفح</div>' : '<button class="btn sm light" id="ra-perm">📲 السماح بإشعارات الجهاز</button>') : '<div class="small muted">هذا المتصفح لا يدعم إشعارات الجهاز</div>'}
     <hr><label class="row" style="margin:6px 0"><input type="checkbox" id="ra-wa" ${S.settings.receiptNotifyWA !== false ? 'checked' : ''}> 💬 رسالة واتساب للإدارة بكل إيصال جديد <span class="small muted">(تعمل إذا كان مزود الواتساب التلقائي مُعدّاً في الإعدادات)</span></label>
-    <div class="field"><label>رقم واتساب الإدارة لاستقبال التنبيه</label><input class="inp" id="ra-ph" dir="ltr" value="${esc(S.settings.receiptNotifyPhone || S.settings.payWhats || '')}"></div>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="ra-staff" ${S.settings.receiptNotifyStaff !== false ? 'checked' : ''}> 👥 إرسال التنبيه أيضاً لجوال المدير وكل المشرفين <span class="small muted">(الجوال المسجّل في «الفصول والمعلمون»)</span></label>
+    <div class="field"><label>رقم (أو أرقام) واتساب إضافية لاستقبال التنبيه — افصل بينها بفاصلة</label><input class="inp" id="ra-ph" dir="ltr" value="${esc(S.settings.receiptNotifyPhone || S.settings.payWhats || '')}"></div>
     <button class="btn sm light" id="ra-test">🔔 تجربة الرنّة والإشعار</button>`, foot: '<button class="btn" data-ok>💾 حفظ</button>' });
   const el = m.el; const p = $('#ra-perm', el); if (p) p.onclick = () => Notification.requestPermission().then(() => { m.close(); rcAlertSettings(); });
   $('#ra-test', el).onclick = () => { rcaRing(); rcaSysNotify(1, ['تجربة التنبيه']); };
-  $('[data-ok]', el).onclick = () => { saveSettings({ receiptAlert: { sound: $('#ra-snd', el).checked, every: +$('#ra-ev', el).value, sys: $('#ra-sys', el).checked }, receiptNotifyWA: $('#ra-wa', el).checked, receiptNotifyPhone: $('#ra-ph', el).value.trim() }); m.close(); toast('✔️ حُفظت إعدادات التنبيه'); };
+  $('[data-ok]', el).onclick = () => { saveSettings({ receiptAlert: { sound: $('#ra-snd', el).checked, every: +$('#ra-ev', el).value, sys: $('#ra-sys', el).checked }, receiptNotifyWA: $('#ra-wa', el).checked, receiptNotifyStaff: $('#ra-staff', el).checked, receiptNotifyPhone: $('#ra-ph', el).value.trim() }); m.close(); toast('✔️ حُفظت إعدادات التنبيه'); };
 }

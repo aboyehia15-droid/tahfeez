@@ -520,7 +520,9 @@ function route_(r) {
   if (a === 'pendingReceipts') { // فحص سريع لعدد الإيصالات المنتظرة (لإشعار الإدارة)
     if (!perm_(me, 'receipts')) return { ok: true, count: 0 };
     var pend = readAll_('receipts').filter(function (x) { return x.status === 'pending'; });
-    return { ok: true, count: pend.length, last: pend.reduce(function (m, x) { return Math.max(m, x.createdAt || 0); }, 0), names: pend.slice(-5).map(function (x) { return x.studentName + ' (' + (x.amount || '') + ')'; }) };
+    var allR = readAll_('receipts'); var nw = allR.reduce(function (m, x) { return (x.createdAt || 0) > (m.createdAt || 0) ? x : m; }, {});
+    return { ok: true, count: pend.length, last: pend.reduce(function (m, x) { return Math.max(m, x.createdAt || 0); }, 0), names: pend.slice(-5).map(function (x) { return x.studentName + ' (' + (x.amount || '') + ')'; }),
+      newest: nw.createdAt ? { ts: nw.createdAt, name: nw.studentName, amount: nw.amount || '', status: nw.status, by: nw.uploadedBy || 'ولي الأمر' } : null };
   }
   if (a === 'sendWA') { // إرسال تلقائي عبر مزود واتساب (اختياري)
     var st4 = settings_();
@@ -616,27 +618,36 @@ function parentReceipt_(a, r) {
     if (f2.amount && Math.abs(total - f2.amount) > 0.5) W.push('مجموع التوزيع على الأبناء (' + total + ') لا يساوي مبلغ الإيصال (' + f2.amount + ')');
     var rc = { id: 'rc' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), studentId: stu.id, classId: stu.classId, studentName: stu.name, guardianName: stu.guardianName || '', guardianPhone: stu.guardianPhone || '',
       amount: f2.amount, date: f2.date, payer: f2.payer, relation: f2.relation, fromBank: f2.fromBank, ref: f2.ref, toLast4: digits_(f2.toAccount).slice(-4), note: f2.note,
-      alloc: alloc, fileId: String(r.fileId || ''), hash: String(r.hash || ''), warnings: W, aiRead: !!r.ai, status: 'pending', createdAt: Date.now(), updatedAt: Date.now() };
+      alloc: alloc, fileId: String(r.fileId || ''), hash: String(r.hash || ''), warnings: W, aiRead: !!r.ai, status: 'pending', uploadedBy: String(r.by || '').slice(0, 60) || 'ولي الأمر', createdAt: Date.now(), updatedAt: Date.now() };
     var st = settings_();
     if (st.receiptAuto && !W.length) { // اعتماد تلقائي للإيصال السليم
       var pays = alloc.map(function (q) { return { id: 'p' + Utilities.getUuid().replace(/-/g, '').slice(0, 12), studentId: q.studentId, amount: q.amount, date: f2.date || new Date().toISOString().slice(0, 10), method: 'تحويل بنكي', note: 'إيصال ولي الأمر' + (f2.ref ? ' — عملية ' + f2.ref : ''), ref: f2.ref, payer: f2.payer, relation: f2.relation, fromBank: f2.fromBank, receiptId: rc.id, receiptFileId: rc.fileId, approvedBy: 'تلقائي', updatedAt: Date.now() }; });
       upsert_('payments', pays); rc.status = 'approved'; rc.approvedBy = 'تلقائي'; rc.approvedAt = Date.now(); rc.paymentIds = pays.map(function (p) { return p.id; });
     }
     upsert_('receipts', [rc]);
-    if (rc.status === 'pending') try { notifyAdminReceipt_(st, rc); } catch (e) {}
+    try { notifyAdminReceipt_(st, rc); } catch (e) {} // إشعار واتساب للإدارة والمشرفين بكل إيصال جديد
     return { ok: true, status: rc.status, warnings: W };
   } finally { lock.releaseLock(); }
 }
 /* إشعار واتساب للإدارة بإيصال جديد ينتظر الاعتماد (إن كان مزود الواتساب مُعداً) */
 function notifyAdminReceipt_(st, rc) {
   if (st.receiptNotifyWA === false) return;
-  var to = digits_(st.receiptNotifyPhone || st.payWhats || ''); if (!to) return;
   var inst = PropertiesService.getScriptProperties().getProperty('WA_INSTANCE') || st.waInstance;
   var tk = PropertiesService.getScriptProperties().getProperty('WA_TOKEN') || st.waToken;
   if (!inst || !tk) return;
-  if (/^05/.test(to)) to = '966' + to.slice(1);
-  var body = '🔔 إيصال سداد جديد بانتظار اعتمادك\nالطالب: ' + rc.studentName + '\nالمبلغ: ' + (rc.amount || '—') + ' ريال' + (rc.warnings && rc.warnings.length ? '\n⚠️ ' + rc.warnings.join(' — ') : '') + '\nللاعتماد افتح التطبيق: الرسوم ← الإيصالات';
-  UrlFetchApp.fetch('https://api.ultramsg.com/' + inst + '/messages/chat', { method: 'post', muteHttpExceptions: true, payload: { token: tk, to: to, body: body } });
+  // المستلمون: رقم (أو أرقام) الإدارة في الإعدادات + جوالات المدير والمشرفين
+  var nums = String(st.receiptNotifyPhone || st.payWhats || '').split(/[,،\s]+/);
+  if (st.receiptNotifyStaff !== false) readAll_('users').forEach(function (u) { if ((u.role === 'admin' || u.role === 'supervisor') && u.active !== false && u.phone && u.rcpNotify !== false) nums.push(u.phone); });
+  var seen = {}; var to = nums.map(function (x) { x = digits_(x); if (/^05/.test(x)) x = '966' + x.slice(1); else if (/^5\d{8}$/.test(x)) x = '966' + x; return x; }).filter(function (x) { if (x.length < 9 || seen[x]) return false; seen[x] = 1; return true; });
+  if (!to.length) return;
+  var cls = rc.classId ? (readAll_('classes').filter(function (c) { return c.id === rc.classId; })[0] || {}).name : '';
+  var body = (rc.status === 'pending' ? '🔔 إيصال سداد جديد بانتظار الاعتماد' : '✅ إيصال سداد جديد (اعتُمد تلقائياً)') +
+    '\nالطالب: ' + rc.studentName + (cls ? ' — ' + cls : '') +
+    '\nالمبلغ: ' + (rc.amount || '—') + ' ريال' + (rc.date ? '\nتاريخ التحويل: ' + rc.date : '') +
+    '\nرفعه: ' + (rc.uploadedBy || 'ولي الأمر') +
+    (rc.warnings && rc.warnings.length ? '\n⚠️ ' + rc.warnings.join(' — ') : '') +
+    '\n\nافتح التطبيق ← الرسوم ← الإيصالات الواردة';
+  to.forEach(function (n) { try { UrlFetchApp.fetch('https://api.ultramsg.com/' + inst + '/messages/chat', { method: 'post', muteHttpExceptions: true, payload: { token: tk, to: n, body: body } }); } catch (e) {} });
 }
 /*CORE-END*/
 

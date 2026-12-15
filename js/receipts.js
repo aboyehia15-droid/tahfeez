@@ -31,7 +31,7 @@ async function parentReceiptDialog(s) {
       const mm = String(file.data).match(/^data:([^;]+);base64,(.*)$/);
       const r = await api('parentReceiptRead', { t: tok, mime: mm[1], data: mm[2], name: f.name }); if (!r.ok) throw new Error(r.error);
       const fl = r.fields || {};
-      const r2 = await api('parentReceiptSubmit', { t: tok, fileId: r.fileId, hash: r.hash, ai: r.ai, fields: { amount: fl.amount, date: fl.date, payer: fl.payer, fromBank: fl.fromBank, ref: fl.ref, toAccount: fl.toAccount, note: fl.note } });
+      const r2 = await api('parentReceiptSubmit', { t: tok, by: admin && S.me ? S.me.name + ' (نيابة عن ولي الأمر)' : '', fileId: r.fileId, hash: r.hash, ai: r.ai, fields: { amount: fl.amount, date: fl.date, payer: fl.payer, fromBank: fl.fromBank, ref: fl.ref, toAccount: fl.toAccount, note: fl.note } });
       if (!r2.ok) throw new Error(r2.error);
       $('#rcp-box', m.el).innerHTML = `<div style="font-size:54px">${r2.status === 'approved' ? '✅' : '📨'}</div><h3 style="margin:6px 0">${admin ? 'تم رفع الإيصال' : 'وصل الإيصال، جزاكم الله خيراً'}</h3>
         ${+fl.amount ? `<div style="font-size:20px">المبلغ: <b>${num(fl.amount)}</b> ${cur}</div>` : ''}
