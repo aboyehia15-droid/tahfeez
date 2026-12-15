@@ -71,7 +71,7 @@ function viewDaily(v, sub) {
     <div id="dlist">${list.map((s, i) => { const r = recs[i]; return `<div class="stu-card ${r && r.att === 'a' ? 'absent' : ''}" data-id="${s.id}">
       <div class="top"><div class="avatar" style="background:${colorOf(s.name)};width:38px;height:38px;font-size:16px">${initials(s.name)}</div><div class="nm" data-open>${esc(s.name)}</div>
       <div class="att">${Object.entries(ATT).map(([k, [t, cl]]) => `<button class="${cl} ${r && r.att === k ? 'on' : ''}" data-att="${k}">${t}</button>`).join('')}</div></div>
-      <div class="sum" data-open>${recSummary(r, subj)} <button class="btn sm light" style="margin-inline-start:auto">✏️ تسجيل</button></div></div>`; }).join('') || '<div class="card empty"><span class="e">👦</span>لا يوجد طلاب في هذا الفصل<br><br>' + (canAdmin() ? '<a class="btn" href="#/classes">إضافة طلاب للفصل</a>' : '') + '</div>'}</div>`;
+      <div class="sum" data-open>${recSummary(r, subj)} <span style="margin-inline-start:auto;display:inline-flex;gap:4px"><button type="button" class="btn sm ghost" data-slog title="سجل الطالب">📒</button><button class="btn sm light">✏️ تسجيل</button></span></div></div>`; }).join('') || '<div class="card empty"><span class="e">👦</span>لا يوجد طلاب في هذا الفصل<br><br>' + (canAdmin() ? '<a class="btn" href="#/classes">إضافة طلاب للفصل</a>' : '') + '</div>'}</div>`;
   $('#dcls').onchange = e => { DAY.cls = e.target.value; render(); };
   const dsb = $('#dsubj'); if (dsb) dsb.onclick = () => classSubjectsDialog(DAY.cls);
   const dsh = $('#dsubjhint'); if (dsh) dsh.onclick = () => classSubjectsDialog(DAY.cls);
@@ -84,6 +84,7 @@ function viewDaily(v, sub) {
     const card = e.target.closest('.stu-card'); if (!card) return; const s = byId('students', card.dataset.id);
     const ab = e.target.closest('[data-att]');
     if (ab) { const r = getRec(s.id, DAY.date) || newRec(s); r.att = r.att === ab.dataset.att ? '' : ab.dataset.att; save('records', r); render(); return; }
+    if (e.target.closest('[data-slog]')) return studentLog(s, { date: DAY.date });
     if (e.target.closest('[data-open]')) recordEditor(s, DAY.date);
   };
   $('#absWa').onclick = () => waCompose('absent', list.filter(s => (getRec(s.id, DAY.date) || {}).att === 'a'), { date: DAY.date });
@@ -105,7 +106,7 @@ function recordEditor(s, date, opt) {
   const body = document.createElement('div');
   const list = opt && opt.list ? opt.list : studentsOfClass(s.classId); const idx = list.findIndex(x => x.id === s.id); const next = list[idx + 1];
   const m = modal({ title: `${opt ? '🔍 متابعة داخلية — ' : ''}${esc(s.name)} <span class="small muted">— ${fmtDate(date)}${opt && opt.by ? ' · المتابِع: ' + esc(opt.by) : ''}</span>`, body, wide: true,
-    foot: `<button class="btn" data-save>💾 حفظ</button>${next ? `<button class="btn gold" data-next>💾 حفظ والتالي ◀</button>` : ''}<button class="btn light" data-saveexit>✔️ حفظ وخروج</button>${opt ? '' : '<button class="btn wa" data-wa title="إرسال تقرير اليوم">💬</button>'}<span style="flex:1"></span>${orig ? '<button class="btn ghost" data-del>🗑️</button>' : ''}` });
+    foot: `<button class="btn" data-save>💾 حفظ</button>${next ? `<button class="btn gold" data-next>💾 حفظ والتالي ◀</button>` : ''}<button class="btn light" data-saveexit>✔️ حفظ وخروج</button>${opt ? '' : '<button class="btn wa" data-wa title="إرسال تقرير اليوم">💬</button>'}<button class="btn light" data-log title="سجل الطالب: ما سُجّل له في يوم أو أسبوع أو شهر">📒 السجل</button><span style="flex:1"></span>${orig ? '<button class="btn ghost" data-del>🗑️</button>' : ''}` });
 
   const RECSUBS = ['hifz', 'review', 'far', 'noor', 'zad'];
   const sec = (id, title, inner, mic) => `<div class="sec" id="sec-${id}"><div class="sec-h">${title}<span class="sp"></span>${RECSUBS.includes(id) ? recButtons(id) : ''}${mic && f.voice && speechSupported() ? `<button type="button" class="mic" data-mic="${id}" title="إدخال صوتي">🎤</button>` : ''}</div>${inner}${RECSUBS.includes(id) ? `<div class="sub-errbox" data-eb="${id}"></div>` : ''}${RECSUBS.includes(id) ? `<div data-mlist="${id}">${mediaListHTML(r.media, true, id)}</div>` : ''}</div>`;
@@ -463,6 +464,7 @@ function recordEditor(s, date, opt) {
     const dl2 = $('[data-del]', m.el); if (dl2) dl2.onclick = () => { opt.onDelete && opt.onDelete(); m.close(true); };
     return;
   }
+  $('[data-log]', m.el).onclick = () => studentLog(s, { fromEditor: true, date, closeEditor: () => m.close() });
   $('[data-wa]', m.el).onclick = () => { saveStay(); waCompose(r.att === 'a' ? 'absent' : 'daily', [s], { date }); };
   const dl = $('[data-del]', m.el); if (dl) dl.onclick = async () => { if (await confirmBox('حذف تسجيل هذا اليوم للطالب؟')) { remove('records', r.id); savedAny = true; m.close(true); } };
 }
@@ -620,6 +622,7 @@ function focusUI(o) {
   const acts = [['🎤', 'إدخال صوتي لكل المواد', () => { const b = $('[data-mic="all"]', body); b && b.click(); }],
     ['📚', 'اختيار المادة', () => { const b = $('.subj-bar', body); if (b) b.classList.remove('mini'); }],
     ['🎙️', 'تسجيل صوتي لهذه الصفحة', () => recCur('audio')], ['🎥', 'تسجيل فيديو لهذه الصفحة', () => recCur('video')],
+    ['📒', 'سجل الطالب (يوم · أسبوع · شهر)', () => { const b = $('.modal-f [data-log]', bg); b && b.click(); }],
     ['✔️', 'حفظ وخروج', () => { const b = $('.modal-f [data-saveexit]', bg); b && b.click(); }],
     ...(opt ? [] : [['💬', 'إرسال تقرير اليوم لولي الأمر', () => { const b = $('.modal-f [data-wa]', bg); b && b.click(); }]]),
     ...($('.modal-f [data-del]', bg) ? [['🗑️', 'حذف تسجيل اليوم', () => $('.modal-f [data-del]', bg).click()]] : [])];
@@ -627,7 +630,7 @@ function focusUI(o) {
   more.onclick = () => { const mm = modal({ title: 'المزيد', body: `<div class="fx-acts">${acts.map((a, i) => `<button type="button" class="fx-act" data-i="${i}"><span>${a[0]}</span>${a[1]}</button>`).join('')}</div>`, foot: false });
     mm.el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; mm.close(); acts[+b.dataset.i][2](); }); };
   // أسفل الشاشة: حفظ والتالي فقط
-  $$('.modal-f [data-saveexit], .modal-f [data-wa], .modal-f [data-del]', bg).forEach(b => b.classList.add('fx-hide'));
+  $$('.modal-f [data-saveexit], .modal-f [data-wa], .modal-f [data-del], .modal-f [data-log]', bg).forEach(b => b.classList.add('fx-hide'));
   const sv = $('.modal-f [data-save]', bg); if (sv) sv.textContent = '💾 حفظ';
   const nx = $('.modal-f [data-next]', bg); if (nx) nx.textContent = 'التالي ◀';
   $('.modal-f', bg).classList.add('rec-foot');

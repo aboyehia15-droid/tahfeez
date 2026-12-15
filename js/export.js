@@ -72,23 +72,34 @@ function exportMenu(getRoot, name, gs) {
     <p class="small muted" style="margin-top:0">يُصدَّر التقرير بتنسيقه: الشعارات والعناوين والجداول بألوانها وحدودها.</p>
     ${exportChooserHTML(root0, name)}
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><b>📄 اتجاه الصفحة:</b>${[['auto', '✨ تلقائي حسب البنود'], ['l', '▭ أفقي'], ['p', '▯ رأسي']].map(([k, t]) => `<label class="chip" style="padding:5px 10px;cursor:pointer"><input type="radio" name="exp-or" value="${k}" ${(localStorage.getItem(expKey(name) + '_or') || 'auto') === k ? 'checked' : ''}> ${t}</label>`).join('')}<span class="small muted" id="exp-or-hint"></span></div>
+    <button type="button" class="btn gold block" data-prev style="margin-top:10px">👁️ معاينة الكشف قبل التصدير</button>
     <div class="grid g2" style="margin-top:10px"><button class="btn block" data-x="xlsx">📗 Excel منسق</button><button class="btn light block" data-x="doc">📘 Word</button>
     <button class="btn light block" data-x="pdf">📕 PDF</button>${isLocal() ? '' : '<button class="btn light block" data-x="gsheet">🟩 Google Sheets</button>'}</div>`, foot: false });
   const hint = () => { const h = $('#exp-or-hint', m.el); if (!h) return; const n = $$('[data-col]', m.el).filter(c => c.checked).length; const byG = Math.max(0, ...tblGroups(root0).map((g, gi) => $$(`[data-g="${gi}"][data-col]`, m.el).filter(c => c.checked).length)); h.textContent = byG ? `(${byG} أعمدة ← التلقائي: ${byG <= 6 ? 'رأسي' : 'أفقي'})` : ''; };
   m.el.addEventListener('change', hint); hint();
   m.el.addEventListener('click', async e => {
     const ra = e.target.closest('[data-rall]'); if (ra) { $$(`[data-g="${ra.dataset.rall}"][data-row]`, m.el).forEach(c => c.checked = ra.dataset.v === '1'); return; }
-    const b = e.target.closest('[data-x]'); if (!b) return;
-    const sel = readExportSel(m.el, root0, name); const orv = ($('[name="exp-or"]:checked', m.el) || {}).value || 'auto'; try { localStorage.setItem(expKey(name) + '_or', orv); } catch (e) {} m.close();
-    if ($('img.rcp-th[data-f]', root0)) await shareRcpFiles($$('img.rcp-th[data-f]', root0).map(im => im.dataset.f));
+    const pv = e.target.closest('[data-prev]');
+    const b = e.target.closest('[data-x]'); if (!b && !pv) return;
+    const sel = readExportSel(m.el, root0, name); const orv = ($('[name="exp-or"]:checked', m.el) || {}).value || 'auto'; try { localStorage.setItem(expKey(name) + '_or', orv); } catch (e) {}
     if ($('img.rcp-th', root0) && sel.parts.rimg !== false) { toast('⏳ تجهيز صور الإيصالات…', 2500); await fillRcpThumbs(root0); }
     const root = applyExportSel(root0, sel);
     if (!root.textContent.trim()) return toast('لم يبق شيء للتصدير — اختر بعض الأجزاء');
-    EXP_OR = orv === 'auto' ? autoOrient(root) : orv;
-    if (b.dataset.x === 'xlsx') exportReportExcel(root, name);
-    if (b.dataset.x === 'doc') exportReportWord(root, name);
-    if (b.dataset.x === 'pdf') exportReportPDF(root, name);
-    if (b.dataset.x === 'gsheet') exportReportGSheet(root, name, gs);
+    const or = orv === 'auto' ? autoOrient(root) : orv;
+    const go = async kind => { EXP_OR = or;
+      if ($('img.rcp-th[data-f]', root0)) await shareRcpFiles($$('img.rcp-th[data-f]', root0).map(im => im.dataset.f));
+      if (kind === 'xlsx') exportReportExcel(root, name);
+      if (kind === 'doc') exportReportWord(root, name);
+      if (kind === 'pdf') exportReportPDF(root, name);
+      if (kind === 'gsheet') exportReportGSheet(root, name, gs); };
+    if (b) { m.close(); return go(b.dataset.x); }
+    // 👁️ معاينة: الكشف كما سيخرج بالبنود والخانات المختارة واتجاه الصفحة
+    const box = document.createElement('div'); box.className = 'exp-paper ' + (or === 'l' ? 'land' : 'port'); box.appendChild(root.cloneNode(true));
+    const pm = modal({ title: '👁️ معاينة «' + esc(name) + '» — ' + (or === 'l' ? 'صفحة أفقية' : 'صفحة رأسية'), wide: true, body: `<div class="small muted" style="margin-bottom:6px">هذا ما سيظهر في الملف بالبنود التي اخترتها. للتغيير ارجع للخيارات.</div><div class="exp-prev-wrap"></div>`,
+      foot: `<button class="btn ghost" data-back>↩️ رجوع للخيارات</button><span style="flex:1"></span><button class="btn" data-px="xlsx">📗 Excel</button><button class="btn light" data-px="doc">📘 Word</button><button class="btn light" data-px="pdf">📕 PDF</button>${isLocal() ? '' : '<button class="btn light" data-px="gsheet">🟩 Google Sheets</button>'}` });
+    $('.exp-prev-wrap', pm.el).appendChild(box);
+    $('[data-back]', pm.el).onclick = () => pm.close();
+    $$('[data-px]', pm.el).forEach(x => x.onclick = () => { pm.close(); m.close(); go(x.dataset.px); });
   });
 }
 

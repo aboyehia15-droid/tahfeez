@@ -594,3 +594,16 @@ body.rec-open #ibt-portal-sp{display:none!important}
 .noor-line .ln-no:hover{background:#f6e7b8}
 .noor-prev{margin-top:6px;padding:8px;border-radius:10px;background:#fbfdfb;border:1px solid #e3ebe6;font-family:var(--quran);font-size:21px;line-height:2}
 .noor-prev .pl{display:block}.noor-prev .pl b{font-family:inherit;font-size:12px;color:#8a6a10;margin-inline-end:6px}
+/* 👁️ معاينة الكشف قبل التصدير */
+.exp-prev-wrap{background:#e9eeec;border-radius:12px;padding:14px;max-height:68vh;overflow:auto}
+.exp-paper{background:#fff;margin:auto;box-shadow:0 2px 14px #0002;padding:18px 16px;border-radius:4px;overflow-x:auto}
+.exp-paper.port{max-width:794px}.exp-paper.land{max-width:1123px}
+.exp-paper .xo{display:table-cell!important}
+/* 📒 سجل الطالب */
+.slog-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.slog-day{border:1px solid var(--line,#e3e8e5);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:#fff}
+.slog-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.slog-lines{margin:4px 0;padding-inline-start:18px;line-height:1.9}
+.slog-errs{margin-top:6px;padding:8px;border-radius:10px;background:#fff6f6;border:1px dashed #f1c4c4}
+.slog-e{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed #f3d6d6;flex-wrap:wrap}
+.slog-e:last-child{border-bottom:0}.slog-e.fixed{opacity:.75}

@@ -186,6 +186,7 @@ function studentMenu(st) {
   const m = modal({ title: esc(st.name), body: `<div class="grid g2">
     ${can('studentsEdit') ? '<button class="btn light" data-a="edit">✏️ تعديل البيانات</button>' : ''}
     ${f.parentPage && can('parentLink') ? `<button class="btn light" data-a="page">👁️ صفحة الطالب</button><button class="btn wa" data-a="wa">💬 إرسال الرابط لولي الأمر</button><button class="btn light" data-a="copy">📋 نسخ رابط ولي الأمر</button>` : ''}
+    <button class="btn light" data-a="log">📒 سجل الطالب</button>
     ${can('reports') ? '<button class="btn light" data-a="report">📊 تقرير الطالب</button>' : ''}
     ${can('recsDel') ? '<button class="btn light" data-a="recs">🗂️ سجلات المتابعة (حذف/تنظيف)</button>' : ''}
     ${canAdmin() && features().fees ? '<button class="btn light" data-a="rcp">📤 رفع إيصال سداد</button>' : ''}
@@ -205,6 +206,7 @@ function studentMenu(st) {
     if (a === 'copy') copyText(parentLink(st));
     if (a === 'wa') { m.close(); waCompose('parent', [st]); }
     if (a === 'report') { m.close(); location.hash = '#/reports/student/' + st.id; }
+    if (a === 'log') { m.close(); studentLog(st); }
     if (a === 'recs') { m.close(); recordsManager([st]); }
     if (a === 'rcp') { m.close(); if (isLocal()) return toast('يحتاج الربط بالخادم'); parentReceiptDialog(st); }
     if (a === 'msg') { m.close(); waCompose('custom', [st]); }
