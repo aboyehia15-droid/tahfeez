@@ -9,6 +9,7 @@ function NAV() {
     can('classes') && { k: 'classes', t: 'الفصول والمعلمون', ic: '🏫' },
     can('exams') && { k: 'exams', t: 'الاختبارات', ic: '📝' },
     can('reports') && { k: 'reports', t: 'التقارير', ic: '📊' },
+    canAdmin() && { k: 'monitor', t: 'متابعة تسجيل المعلمين', ic: '👁️' },
     canIntPage() && { k: 'internal', t: 'المتابعة الداخلية', ic: '🔍', badge: intNewForMe().length || '' },
     !canIntPage() && canTT() && { k: 'internal/tt', t: 'وحدة علاج التعثر', ic: '🩺' },
     !canIntPage() && S.me && S.me.role === 'teacher' && { k: 'intnotes', t: 'ملاحظات المتابعة', ic: '🔍', badge: intNewForMe().length || '' },
