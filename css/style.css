@@ -585,3 +585,12 @@ body.rec-open #ibt-portal-sp{display:none!important}
 .noor-lines b{white-space:nowrap;color:#8a6a10}
 .noor-lines span{white-space:nowrap}
 .noor-lines select.inp{width:auto;min-width:62px;flex:1 1 0;padding:6px 4px;text-align:center}
+/* صفحة النورانية كما في الكتاب: كل سطر برقمه */
+.noor-page{display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto;padding:2px}
+.noor-line{display:flex;gap:6px;align-items:stretch;border-bottom:1px dashed #e6ece8;padding-bottom:6px}
+.noor-line:last-child{border-bottom:0}
+.noor-line .noor-items{max-height:none;overflow:visible;flex:1}
+.noor-line .ln-no{flex:0 0 30px;border:1px solid #e3d3a0;background:#fff8e6;color:#8a6a10;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;padding:0}
+.noor-line .ln-no:hover{background:#f6e7b8}
+.noor-prev{margin-top:6px;padding:8px;border-radius:10px;background:#fbfdfb;border:1px solid #e3ebe6;font-family:var(--quran);font-size:21px;line-height:2}
+.noor-prev .pl{display:block}.noor-prev .pl b{font-family:inherit;font-size:12px;color:#8a6a10;margin-inline-end:6px}

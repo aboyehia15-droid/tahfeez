@@ -95,7 +95,7 @@ function newRec(s, date) { return { id: recId(s.id, date || DAY.date), studentId
 
 /* ——— محرر سجل الطالب اليومي ——— */
 function recordEditor(s, date, opt) {
-  PICK.mode = {}; PICK.und = {};
+  PICK.mode = {}; PICK.und = {}; PICK.allLines = false;
   if (!opt && date !== todayISO() && !can('dailyPast')) { toast('🔒 صلاحيتك التسجيل لليوم فقط'); date = todayISO(); }
   const c = classOf(s); const subj = opt && opt.subj && opt.subj.length ? opt.subj : classSubjects(c); const f = features();
   const orig = opt ? opt.rec : getRec(s.id, date);
@@ -136,7 +136,7 @@ function recordEditor(s, date, opt) {
         <select class="inp" id="nles"><option value="">— اختر الدرس —</option>${NOORANIA.map((l, i) => `<option value="${i + 1}" ${r.noor.lesson == i + 1 ? 'selected' : ''}>${i + 1}. ${esc(l.title.replace(/^الدرس\s*\S+\s*-?\s*/, ''))}</option>`).join('')}</select>
         ${r.noor.lesson ? noorLinesHTML(r.noor, 'nl') : ''}<div class="voice-text" data-vt="noor" hidden></div><div id="nitems" style="margin-top:8px"></div>${noorExtrasHTML(r.noor)}<div style="margin-top:8px">${gradeButtons(r.noor.grade, 'noor')}</div>`, true);
       r.noorRev = r.noorRev || { lessons: [] };
-      h += sec('noorRev', '🔁 مراجعة دروس النورانية', `<div class="small muted" style="margin-bottom:6px">اختر الدروس التي راجعها الطالب اليوم</div><div data-mrev="noor"></div><div style="margin-top:8px">${gradeButtons(r.noorRev.grade, 'noorRev')}</div>`, true);
+      h += sec('noorRev', '🔁 مراجعة دروس النورانية', `<div class="small muted" style="margin-bottom:6px">اختر الدروس التي راجعها الطالب اليوم</div><div data-mrev="noor"></div><div id="nrevlines"></div><div style="margin-top:8px">${gradeButtons(r.noorRev.grade, 'noorRev')}</div>`, true);
     }
     if (subj.includes('zad')) {
       h += sec('zad', '🌸 زاد الطفل المسلم', zadCurriculum().map(cat => { const cur = r.zad.filter(z => z.cat === cat.id); return `<div class="zad-cat"><div class="t"><span>${cat.icon}</span>${esc(cat.name)}<span style="flex:1"></span><select class="inp" data-zadd="${cat.id}" style="width:auto;max-width:60%;font-size:15px"><option value="">➕ إضافة بند…</option>${cat.items.map(it => `<option>${esc(it)}</option>`).join('')}</select></div>${cur.map(z => `<div class="row" style="margin:4px 0"><span style="flex:1;min-width:120px">• ${esc(z.item)}</span>${gradeButtons(z.grade, 'zad|' + cat.id + '|' + z.item).replace('class="grades"', 'class="grades" style="flex:2"')}<button class="btn sm ghost" data-zdel="${cat.id}|${esc(z.item)}">✕</button></div>`).join('')}</div>`; }).join(''), true);
@@ -159,7 +159,7 @@ function recordEditor(s, date, opt) {
     });
     drawNoor(); drawErrs();
     const mR = (key, groups, cur, onCh) => { const hh = $(`[data-mrev="${key}"]`, eb); if (hh) hh.appendChild(multiDrop(groups, cur, 'الدروس', onCh)); };
-    if (r.noorRev) mR('noor', [{ name: '', items: NOORANIA.map((l, i) => ({ key: String(i + 1), t: (i + 1) + '. ' + l.title.replace(/^الدرس\s*\S+\s*-?\s*/, '') })) }], (r.noorRev.lessons || []).map(String), k => r.noorRev.lessons = k.map(Number));
+    if (r.noorRev) mR('noor', [{ name: '', items: NOORANIA.map((l, i) => ({ key: String(i + 1), t: (i + 1) + '. ' + l.title.replace(/^الدرس\s*\S+\s*-?\s*/, '') })) }], (r.noorRev.lessons || []).map(String), k => { r.noorRev.lessons = k.map(Number); drawRevLines(); }); drawRevLines();
     if (r.zadRev) mR('zad', zadCurriculum().map(c => ({ name: c.icon + ' ' + c.name, items: c.items.map(it => ({ key: c.id + '|' + it, t: it })) })), r.zadRev.items || [], k => r.zadRev.items = k);
     r.curRev = r.curRev || {}; r.cur = r.cur || {}; r.zad = r.zad || [];
     subj.filter(isCur).forEach(cid => { r.curRev[cid] = r.curRev[cid] || { lessons: [] }; mR(cid, [{ name: '', items: curById(cid).lessons.map((l, i) => ({ key: String(i + 1), t: (i + 1) + '. ' + l.t })) }], (r.curRev[cid].lessons || []).map(String), k => r.curRev[cid].lessons = k.map(Number)); });
@@ -204,8 +204,10 @@ function recordEditor(s, date, opt) {
       else if (g && hasSeg(r[k])) r[k].grade = g; else if (!g) return { ok: false, msg: 'لم أتعرف على اسم السورة' };
       if (g) out.push(gradeLabel(g)); return { ok: true, msg: out.join(' — ') };
     }
-    if (k === 'noor') { const p = parseNoorSpeech(txt); r.noor = r.noor || {}; if (p) { if (p.lesson && p.lesson != r.noor.lesson) { delete r.noor.items; delete r.noor.from; delete r.noor.to; delete r.noor.lf; delete r.noor.lt; } Object.assign(r.noor, p); if (p.from) delete r.noor.items; if (r.noor.lf && r.noor.lesson) { const [N0, N] = noorLineRange(r.noor.lesson); r.noor.lf = Math.max(N0, Math.min(r.noor.lf, N)); r.noor.lt = Math.min(r.noor.lt || r.noor.lf, N); } if (p.lesson && !p.from && !p.lf && !(r.noor.items || []).length) { r.noor.from = 1; r.noor.to = NOORANIA[p.lesson - 1].items.length; delete r.noor.items; } out.push((NOORANIA[r.noor.lesson - 1] || {}).title + (r.noor.lf ? ' — ' + noorLinesText(r.noor) : '')); } if (g) { r.noor.grade = g; out.push(gradeLabel(g)); } return p || g ? { ok: true, msg: out.join(' — ') } : { ok: false, msg: 'قل مثلاً: الدرس الرابع من السطر الأول إلى السطر الخامس ممتاز' }; }
-    if (k === 'noorRev') { r.noorRev = r.noorRev || { lessons: [] }; const ls = nums.filter(x => x >= 1 && x <= NOORANIA.length); if (ls.length) r.noorRev.lessons = [...new Set((r.noorRev.lessons || []).concat(ls))]; if (g) r.noorRev.grade = g; return ls.length || g ? { ok: true, msg: (ls.length ? 'الدروس: ' + ls.join('، ') : '') + (g ? ' — ' + gradeLabel(g) : '') } : { ok: false, msg: 'قل أرقام الدروس' }; }
+    if (k === 'noor') { const p = parseNoorSpeech(txt); r.noor = r.noor || {}; if (p) { if (p.lesson && p.lesson != r.noor.lesson) { delete r.noor.items; delete r.noor.from; delete r.noor.to; delete r.noor.lf; delete r.noor.lt; } Object.assign(r.noor, p); if (p.from) delete r.noor.items; if (r.noor.lf && r.noor.lesson) { const [N0, N] = noorLineRange(r.noor.lesson); r.noor.lf = Math.max(N0, Math.min(r.noor.lf, N)); r.noor.lt = Math.min(r.noor.lt || r.noor.lf, N); } if (r.noor.lf && r.noor.lesson) { r.noor.items = noorLineItems(r.noor.lesson, r.noor.lf, r.noor.lt); PICK.allLines = false; noorRange(); } if (p.lesson && !p.from && !p.lf && !(r.noor.items || []).length) { r.noor.from = 1; r.noor.to = NOORANIA[p.lesson - 1].items.length; delete r.noor.items; } out.push((NOORANIA[r.noor.lesson - 1] || {}).title + (r.noor.lf ? ' — ' + noorLinesText(r.noor) : '')); } if (g) { r.noor.grade = g; out.push(gradeLabel(g)); } return p || g ? { ok: true, msg: out.join(' — ') } : { ok: false, msg: 'قل مثلاً: الدرس الرابع من السطر الأول إلى السطر الخامس ممتاز' }; }
+    if (k === 'noorRev') { r.noorRev = r.noorRev || { lessons: [] }; const pv = parseNoorSpeech(txt);
+      if (pv && pv.lesson && pv.lf) { const [N0, N1] = noorLineRange(pv.lesson); const f = Math.max(N0, Math.min(pv.lf, N1)), l = Math.max(f, Math.min(pv.lt || pv.lf, N1)); r.noorRev.lessons = [...new Set((r.noorRev.lessons || []).concat([pv.lesson]))]; r.noorRev.ln = r.noorRev.ln || {}; r.noorRev.ln[pv.lesson] = [f, l]; if (g) r.noorRev.grade = g; return { ok: true, msg: noorRevText({ lessons: [pv.lesson], ln: r.noorRev.ln }) + (g ? ' — ' + gradeLabel(g) : '') }; }
+ const ls = nums.filter(x => x >= 1 && x <= NOORANIA.length); if (ls.length) r.noorRev.lessons = [...new Set((r.noorRev.lessons || []).concat(ls))]; if (g) r.noorRev.grade = g; return ls.length || g ? { ok: true, msg: (ls.length ? 'الدروس: ' + ls.join('، ') : '') + (g ? ' — ' + gradeLabel(g) : '') } : { ok: false, msg: 'قل أرقام الدروس' }; }
     if (k === 'zad' || k === 'zadRev') {
       const all = zadCurriculum().flatMap(c => c.items.map(it => ({ cat: c.id, item: it })));
       const found = all.filter(x => { const w = VN(x.item); return w.length > 2 && (n.includes(w) || vScore(n, x.item) >= 0.75); });
@@ -266,19 +268,32 @@ function recordEditor(s, date, opt) {
   function drawNoor() {
     const host = $('#nitems', eb); if (!host) return;
     const L = r.noor.lesson ? NOORANIA[r.noor.lesson - 1] : null;
-    if (!L) { host.innerHTML = '<span class="small muted">اختر الدرس، ثم اضغط على البنود التي درسها الطالب ✔️، وبدّل إلى «الأخطاء» لتحديد ما أخطأ فيه ✖️.</span>'; return; }
+    if (!L) { host.innerHTML = '<span class="small muted">اختر الدرس ثم السطور (مثل الآيات في القرآن)، أو اضغط على البنود التي درسها الطالب ✔️، وبدّل إلى «الأخطاء» لتحديد ما أخطأ فيه ✖️.</span>'; return; }
     if (!r.noor.items) { const a = Math.min(r.noor.from || 0, r.noor.to || 0), b = Math.max(r.noor.from || 0, r.noor.to || 0); r.noor.items = a ? Array.from({ length: b - a + 1 }, (_, k) => a + k) : []; }
     const items = new Set(r.noor.items); const errs = r.errors.filter(e => e.sub === 'noor' && e.lesson == r.noor.lesson && e.item != null);
     const mode = PICK.mode.noor || 'study';
-    host.innerHTML = `<div class="row small" style="margin-bottom:6px"><span class="chip gold">${esc(L.title)}</span></div>${pickBarHTML('noor', [...items].filter(n => !errs.some(e => e.item === n)).length, errs.length, L.items.length, mode)}
-      <div class="noor-items pk-${mode}">${L.items.map((it, k) => { const n = k + 1; const er = errs.some(e => e.item === n); return `<button type="button" data-n="${n}" class="${er ? 'err' : items.has(n) ? 'in' : ''}" title="${n}">${esc(it)}</button>`; }).join('')}</div>`;
-    $('.noor-items', host).onclick = e => { const b = e.target.closest('button'); if (!b) return; const n = +b.dataset.n; pickSnap('noor');
+    const only = r.noor.lf && !PICK.allLines; const a0 = L.l0 || 1; let n = 0;
+    const rows = (L.lines || [L.items.length]).map((c, i) => { const ln = a0 + i; const cells = []; for (let k = 0; k < c; k++) { n++; const er = errs.some(e => e.item === n); cells.push(`<button type="button" data-n="${n}" class="${er ? 'err' : items.has(n) ? 'in' : ''}" title="البند ${n}">${esc(L.items[n - 1])}</button>`); }
+      if (only && (ln < r.noor.lf || ln > (r.noor.lt || r.noor.lf))) return '';
+      return `<div class="noor-line${(L.lines ? '' : ' nl-flat')}"><button type="button" class="ln-no" data-lnsel="${ln}" title="تحديد السطر ${ln} كاملاً">${ln}</button><div class="noor-items pk-${mode}">${cells.join('')}</div></div>`; }).join('');
+    host.innerHTML = `<div class="row small" style="margin-bottom:6px;justify-content:space-between"><span class="chip gold">${esc(L.title)}</span>${r.noor.lf ? `<button type="button" class="btn sm ghost" data-allln>${only ? '📄 عرض كل السطور' : '🎯 السطور المختارة فقط'}</button>` : ''}</div>${pickBarHTML('noor', [...items].filter(x => !errs.some(e => e.item === x)).length, errs.length, L.items.length, mode)}
+      <div class="noor-page">${rows}</div>`;
+    host.onclick = e => {
+      if (e.target.closest('[data-allln]')) { PICK.allLines = !PICK.allLines; return drawNoor(); }
+      const lb = e.target.closest('[data-lnsel]'); if (lb) { const ln = +lb.dataset.lnsel; const its = noorLineItems(r.noor.lesson, ln, ln); pickSnap('noor'); const all = its.every(x => r.noor.items.includes(x));
+        r.noor.items = all ? r.noor.items.filter(x => !its.includes(x)) : [...new Set(r.noor.items.concat(its))]; noorRange(); drawNoor(); return; }
+      const b = e.target.closest('button[data-n]'); if (!b) return; const n = +b.dataset.n; pickSnap('noor');
       const ex = r.errors.find(x => x.sub === 'noor' && x.lesson == r.noor.lesson && x.item === n);
       if (mode === 'err') { if (ex) r.errors = r.errors.filter(x => x !== ex); else { r.errors.push({ id: uid('e'), sub: 'noor', lesson: r.noor.lesson, item: n, word: L.items[n - 1], type: 'خطأ في الحرف', note: '' }); if (!r.noor.items.includes(n)) r.noor.items.push(n); } }
       else if (ex) r.errors = r.errors.filter(x => x !== ex);
       else r.noor.items = r.noor.items.includes(n) ? r.noor.items.filter(v => v !== n) : r.noor.items.concat([n]);
       noorRange(); drawNoor(); drawErrs(); };
   }
+  /* 🔁 مراجعة النورانية: لكل درس مختار سطوره (من … إلى …) وتظهر السطور كما في الكتاب */
+  function drawRevLines() { const hh = $('#nrevlines', eb); if (!hh || !r.noorRev) return; const ln = r.noorRev.ln = r.noorRev.ln || {};
+    Object.keys(ln).forEach(k => { if (!(r.noorRev.lessons || []).includes(+k)) delete ln[k]; });
+    hh.innerHTML = (r.noorRev.lessons || []).slice().sort((a, b) => a - b).map(n => { const g = { lesson: n, lf: (ln[n] || [])[0], lt: (ln[n] || [])[1] }; const L = NOORANIA[n - 1]; if (!L) return '';
+      return `<div class="nrev-l" style="margin-top:8px"><div class="small"><b>${esc(L.title)}</b></div>${noorLinesHTML(g, 'rv' + n)}${noorLinesPreview(n, g.lf, g.lt)}</div>`; }).join(''); }
   function noorRange() { const it = (r.noor.items || []).slice().sort((a, b) => a - b); r.noor.items = it; if (it.length) { r.noor.from = it[0]; r.noor.to = it[it.length - 1]; } else { delete r.noor.from; delete r.noor.to; } }
   /* لقطات للتراجع عن آخر تحديد (لكل مادة على حدة) */
   function pickSnap(key) { const st = PICK.und[key] = PICK.und[key] || [];
@@ -293,7 +308,7 @@ function recordEditor(s, date, opt) {
       return drawBody(); }
     pickSnap(key);
     if (key === 'noor') { const N = NOORANIA[r.noor.lesson - 1].items.length;
-      if (a === 'all') r.noor.items = Array.from({ length: N }, (_, k) => k + 1);
+      if (a === 'all') r.noor.items = r.noor.lf ? noorLineItems(r.noor.lesson, r.noor.lf, r.noor.lt) : Array.from({ length: N }, (_, k) => k + 1);
       if (a === 'clr') { r.noor.items = []; r.errors = r.errors.filter(e => !(e.sub === 'noor' && e.lesson == r.noor.lesson)); }
       if (a === 'between') { const it = r.noor.items; const lo = Math.min(...it), hi = Math.max(...it); r.noor.items = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k); }
       noorRange();
@@ -357,7 +372,9 @@ function recordEditor(s, date, opt) {
     if (t.dataset.nxf != null) { r.noor.extra[+t.dataset.nxf].from = +t.value; return; }
     if (t.dataset.nxt != null) { r.noor.extra[+t.dataset.nxt].to = +t.value; return; }
     if (t.dataset.cxl) { const [cid, i] = t.dataset.cxl.split('|'); const e = r.cur[cid].extra[+i]; e.lesson = +t.value || null; e.items = e.lesson ? curById(cid).lessons[e.lesson - 1].items.map((_, j) => j) : []; drawBody(); return; }
-    if (t.dataset && t.dataset.nln) { const [key, w] = t.dataset.nln.split('|'); const g = key === 'nl' ? r.noor : (r.noor.extra || [])[+key.slice(3)]; if (g) { const v = +t.value || null; if (w === 'f') { g.lf = v; if (v && (!g.lt || g.lt < v)) g.lt = v; } else { g.lt = v; if (v && (!g.lf || g.lf > v)) g.lf = v; } if (!g.lf) { delete g.lf; delete g.lt; } drawBody(); } return; }
+    if (t.dataset && t.dataset.nln && t.dataset.nln.startsWith('rv')) { const [key, w] = t.dataset.nln.split('|'); const n = +key.slice(2); const ln = r.noorRev.ln = r.noorRev.ln || {}; const cur = ln[n] || []; let f = cur[0] || null, l = cur[1] || null; const v = +t.value || null;
+      if (w === 'f') { f = v; if (v && (!l || l < v)) l = v; } else { l = v; if (v && (!f || f > v)) f = v; } if (f) ln[n] = [f, l]; else delete ln[n]; drawRevLines(); return; }
+    if (t.dataset && t.dataset.nln) { const [key, w] = t.dataset.nln.split('|'); const g = key === 'nl' ? r.noor : (r.noor.extra || [])[+key.slice(3)]; if (g) { const v = +t.value || null; if (w === 'f') { g.lf = v; if (v && (!g.lt || g.lt < v)) g.lt = v; } else { g.lt = v; if (v && (!g.lf || g.lf > v)) g.lf = v; } if (!g.lf) { delete g.lf; delete g.lt; } if (key === 'nl') { pickSnap('noor'); r.noor.items = g.lf ? noorLineItems(r.noor.lesson, g.lf, g.lt) : []; PICK.allLines = false; noorRange(); } drawBody(); } return; }
     if (t.id === 'nles') { r.noor = { lesson: +t.value || null, grade: r.noor.grade, extra: r.noor.extra }; if (!r.noor.extra) delete r.noor.extra; drawBody(); }
     if (t.dataset.cles) { r.cur[t.dataset.cles] = { lesson: +t.value || null, items: [], errs: [], grade: (r.cur[t.dataset.cles] || {}).grade }; drawBody(); }
     if (t.dataset.zadd) { if (t.value && !r.zad.some(z => z.cat === t.dataset.zadd && z.item === t.value)) r.zad.push({ cat: t.dataset.zadd, item: t.value, grade: 0 }); drawBody(); }
@@ -454,9 +471,17 @@ function recordEditor(s, date, opt) {
 /* 📏 سطور القاعدة النورانية: من السطر … إلى السطر … (مثل الآيات في القرآن) — مع بقاء تحديد الكلمات */
 const NOOR_MAX_LINES = 60;
 /* عدد سطور كل درس في كتاب القاعدة النورانية (بترتيب الدروس في التطبيق؛ الدرس الثامن قسمان: المد واللين ويشتركان في سطوره) */
-const NOOR_LINES = [6, 22, 4, 11, 11, 9, 5, 12, [13, 20], 18, 8, 35, 10, 13, 7, 4, 4, 15]; // الدرس الثامن: المد 1–12 واللين 13–20
-const noorLineRange = lesson => { const v = NOOR_LINES[lesson - 1] || NOOR_MAX_LINES; return Array.isArray(v) ? v : [1, v]; };
+/* سطور كل درس مأخوذة من بيانات الكتاب (data/noorania.js: lines = عدد خانات كل سطر، l0 = رقم أول سطر) */
+const noorLineRange = lesson => { const L = NOORANIA[lesson - 1]; if (!L || !L.lines) return [1, NOOR_MAX_LINES]; const a = L.l0 || 1; return [a, a + L.lines.length - 1]; };
+/* أرقام البنود (تبدأ من 1) الموجودة في السطور من lf إلى lt */
+function noorLineItems(lesson, lf, lt) { const L = NOORANIA[lesson - 1]; if (!L || !L.lines || !lf) return []; const a = L.l0 || 1; const out = []; let n = 0;
+  L.lines.forEach((c, i) => { const ln = a + i; for (let k = 0; k < c; k++) { n++; if (ln >= lf && ln <= (lt || lf)) out.push(n); } }); return out; }
+function noorItemLine(lesson, n) { const L = NOORANIA[lesson - 1]; if (!L || !L.lines) return null; let c = 0; for (let i = 0; i < L.lines.length; i++) { c += L.lines[i]; if (n <= c) return (L.l0 || 1) + i; } return null; }
 const noorLineCount = lesson => noorLineRange(lesson)[1];
+/* نص السطور المختارة كما في الكتاب (للعرض فقط) */
+function noorLinesPreview(lesson, lf, lt) { const L = NOORANIA[lesson - 1]; if (!L || !L.lines || !lf) return ''; const a = L.l0 || 1; let n = 0; const out = [];
+  L.lines.forEach((c, i) => { const ln = a + i; const w = L.items.slice(n, n + c); n += c; if (ln >= lf && ln <= (lt || lf)) out.push(`<span class="pl"><b>${ln}</b>${w.map(esc).join(' &nbsp; ')}</span>`); });
+  return out.length ? `<div class="noor-prev">${out.join('')}</div>` : ''; }
 function noorLinesHTML(g, key) {
   const opts = sel => `<option value="">—</option>` + (() => { const [a, b] = noorLineRange(g.lesson); const lo = Math.min(a, g.lf || a), hi = Math.max(b, g.lt || 0); return Array.from({ length: hi - lo + 1 }, (_, k) => k + lo); })().map(n => `<option value="${n}" ${sel == n ? 'selected' : ''}>${n}</option>`).join('');
   return `<div class="noor-lines"><b>📏 السطور</b><span class="small muted">(${noorLineRange(g.lesson).join('–')})</span><span>من</span><select class="inp" data-nln="${key}|f" >${opts(g.lf)}</select><span>إلى</span><select class="inp" data-nln="${key}|t" >${opts(g.lt)}</select></div>`;
@@ -466,7 +491,7 @@ function noorExtrasHTML(n) {
   const ex = (n && n.extra) || [];
   return `<div style="margin-top:6px">${ex.map((e, i) => { const L = e.lesson ? NOORANIA[e.lesson - 1] : null; return `<div class="seg-box"><div class="row small"><b>➕ درس ${i + 2}</b><span style="flex:1"></span><button type="button" class="btn sm ghost" data-nxr="${i}">✕ حذف</button></div>
     <select class="inp" data-nxl="${i}"><option value="">— اختر الدرس —</option>${NOORANIA.map((l, j) => `<option value="${j + 1}" ${e.lesson == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(l.title.replace(/^الدرس\s*\S+\s*-?\s*/, ''))}</option>`).join('')}</select>
-    ${L ? noorLinesHTML(e, 'nxl' + i) : ''}
+    ${L ? noorLinesHTML(e, 'nxl' + i) + noorLinesPreview(e.lesson, e.lf, e.lt) : ''}
     ${L ? `<div class="row" style="margin-top:6px"><span class="small">من</span><select class="inp" data-nxf="${i}" style="width:auto;font-family:var(--quran)">${L.items.map((it, j) => `<option value="${j + 1}" ${e.from == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(it)}</option>`).join('')}</select><span class="small">إلى</span><select class="inp" data-nxt="${i}" style="width:auto;font-family:var(--quran)">${L.items.map((it, j) => `<option value="${j + 1}" ${e.to == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(it)}</option>`).join('')}</select></div>` : ''}</div>`; }).join('')}
     <button type="button" class="btn sm light" data-nxadd>➕ إضافة درس آخر</button></div>`;
 }
