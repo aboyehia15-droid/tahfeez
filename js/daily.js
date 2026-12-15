@@ -133,7 +133,7 @@ function recordEditor(s, date, opt) {
     if (subj.includes('noor')) {
       const ln = lastRec(s.id, date, 'noor'); r.noor = r.noor || {};
       h += sec('noor', '🔤 القاعدة النورانية', `${ln ? `<div class="small muted" style="margin-bottom:6px">آخر تسجيل: <b>الدرس ${ln.noor.lesson}</b> ${ln.noor.lf ? '(' + noorLinesText(ln.noor) + ')' : ln.noor.from ? '(' + ln.noor.from + '–' + ln.noor.to + ')' : ''} ${gradeChip(ln.noor.grade)}${!r.noor.lesson ? ` <button class="btn sm gold" data-sug="noor">↩️ متابعة</button>` : ''}</div>` : ''}
-        <select class="inp" id="nles"><option value="">— اختر الدرس —</option>${NOORANIA.map((l, i) => `<option value="${i + 1}" ${r.noor.lesson == i + 1 ? 'selected' : ''}>${i + 1}. ${esc(l.title.replace(/^الدرس\s*\S+\s*-?\s*/, ''))}</option>`).join('')}</select>
+        <select class="inp" id="nles"><option value="">— اختر الدرس —</option>${NOORANIA.map((l, i) => `<option value="${i + 1}" ${r.noor.lesson == i + 1 ? 'selected' : ''}>${esc(noorLabel(i + 1))}</option>`).join('')}</select>
         ${r.noor.lesson ? noorLinesHTML(r.noor, 'nl') : ''}<div class="voice-text" data-vt="noor" hidden></div><div id="nitems" style="margin-top:8px"></div>${noorExtrasHTML(r.noor)}<div style="margin-top:8px">${gradeButtons(r.noor.grade, 'noor')}</div>`, true);
       r.noorRev = r.noorRev || { lessons: [] };
       h += sec('noorRev', '🔁 مراجعة دروس النورانية', `<div class="small muted" style="margin-bottom:6px">اختر الدروس التي راجعها الطالب اليوم</div><div data-mrev="noor"></div><div id="nrevlines"></div><div style="margin-top:8px">${gradeButtons(r.noorRev.grade, 'noorRev')}</div>`, true);
@@ -159,7 +159,7 @@ function recordEditor(s, date, opt) {
     });
     drawNoor(); drawErrs();
     const mR = (key, groups, cur, onCh) => { const hh = $(`[data-mrev="${key}"]`, eb); if (hh) hh.appendChild(multiDrop(groups, cur, 'الدروس', onCh)); };
-    if (r.noorRev) mR('noor', [{ name: '', items: NOORANIA.map((l, i) => ({ key: String(i + 1), t: (i + 1) + '. ' + l.title.replace(/^الدرس\s*\S+\s*-?\s*/, '') })) }], (r.noorRev.lessons || []).map(String), k => { r.noorRev.lessons = k.map(Number); drawRevLines(); }); drawRevLines();
+    if (r.noorRev) mR('noor', [{ name: '', items: NOORANIA.map((l, i) => ({ key: String(i + 1), t: noorLabel(i + 1) })) }], (r.noorRev.lessons || []).map(String), k => { r.noorRev.lessons = k.map(Number); drawRevLines(); }); drawRevLines();
     if (r.zadRev) mR('zad', zadCurriculum().map(c => ({ name: c.icon + ' ' + c.name, items: c.items.map(it => ({ key: c.id + '|' + it, t: it })) })), r.zadRev.items || [], k => r.zadRev.items = k);
     r.curRev = r.curRev || {}; r.cur = r.cur || {}; r.zad = r.zad || [];
     subj.filter(isCur).forEach(cid => { r.curRev[cid] = r.curRev[cid] || { lessons: [] }; mR(cid, [{ name: '', items: curById(cid).lessons.map((l, i) => ({ key: String(i + 1), t: (i + 1) + '. ' + l.t })) }], (r.curRev[cid].lessons || []).map(String), k => r.curRev[cid].lessons = k.map(Number)); });
@@ -490,7 +490,7 @@ function noorLinesText(g) { return g && g.lf ? (g.lt && g.lt !== g.lf ? 'الس�
 function noorExtrasHTML(n) {
   const ex = (n && n.extra) || [];
   return `<div style="margin-top:6px">${ex.map((e, i) => { const L = e.lesson ? NOORANIA[e.lesson - 1] : null; return `<div class="seg-box"><div class="row small"><b>➕ درس ${i + 2}</b><span style="flex:1"></span><button type="button" class="btn sm ghost" data-nxr="${i}">✕ حذف</button></div>
-    <select class="inp" data-nxl="${i}"><option value="">— اختر الدرس —</option>${NOORANIA.map((l, j) => `<option value="${j + 1}" ${e.lesson == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(l.title.replace(/^الدرس\s*\S+\s*-?\s*/, ''))}</option>`).join('')}</select>
+    <select class="inp" data-nxl="${i}"><option value="">— اختر الدرس —</option>${NOORANIA.map((l, j) => `<option value="${j + 1}" ${e.lesson == j + 1 ? 'selected' : ''}>${esc(noorLabel(j + 1))}</option>`).join('')}</select>
     ${L ? noorLinesHTML(e, 'nxl' + i) + noorLinesPreview(e.lesson, e.lf, e.lt) : ''}
     ${L ? `<div class="row" style="margin-top:6px"><span class="small">من</span><select class="inp" data-nxf="${i}" style="width:auto;font-family:var(--quran)">${L.items.map((it, j) => `<option value="${j + 1}" ${e.from == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(it)}</option>`).join('')}</select><span class="small">إلى</span><select class="inp" data-nxt="${i}" style="width:auto;font-family:var(--quran)">${L.items.map((it, j) => `<option value="${j + 1}" ${e.to == j + 1 ? 'selected' : ''}>${j + 1}. ${esc(it)}</option>`).join('')}</select></div>` : ''}</div>`; }).join('')}
     <button type="button" class="btn sm light" data-nxadd>➕ إضافة درس آخر</button></div>`;

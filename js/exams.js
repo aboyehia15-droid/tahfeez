@@ -73,7 +73,7 @@ function genOne(b, type, L) {
   }
   if (k === 'noor') {
     const l = pick(L); const items = l.items.filter(x => x && x.length <= 12);
-    if (type === 'read') { const n = Math.min(6, items.length); const set = sample(items, n); return { text: `اقرأ (${l.t.replace(/^الدرس\s*\S+\s*-?\s*/, '')}):`, big: set, answer: set.join(' — ') }; }
+    if (type === 'read') { const n = Math.min(6, items.length); const set = sample(items, n); return { text: `اقرأ (${l.t.split(' - ').slice(1).join(' - ') || l.t}):`, big: set, answer: set.join(' — ') }; }
     if (type === 'circle') { const t = pick(items); const opts = shuffle([t].concat(sample(items.filter(x => x !== t), 3))); return { text: `ضع دائرة حول: «${t}»`, opts, answer: t, bigOpts: true }; }
     const t = pick(items); return { text: 'اكتب ما يمليه عليك المعلم:', answer: t, dictate: t, lines: 1 };
   }

@@ -217,13 +217,16 @@ function autoEnableCurricula() {
 }
 
 /* ——— نصوص دروس النورانية الإضافية والمراجعات ——— */
+/* رقم الدرس في الكتاب (الدرس الثامن قسمان في التطبيق: المد واللين) واسمه كما في الكتاب */
+const noorNo = i => i <= 9 ? (i === 9 ? 8 : i) : i - 1;
+const noorLabel = i => NOORANIA[i - 1] ? noorNo(i) + '. ' + NOORANIA[i - 1].title : '';
 const noorSegs = n => n && n.lesson ? [n].concat((n.extra || []).filter(e => e.lesson)) : [];
 function numsText(a) { a = [...new Set(a)].sort((x, y) => x - y); const out = []; for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? a[i] + '–' + a[j] : String(a[i])); i = j; } return out.join('، '); }
 function noorText(n, long) { return noorSegs(n).map(g => { const ln = g.lf ? (g.lt && g.lt !== g.lf ? 'السطر ' + g.lf + '–' + g.lt : 'السطر ' + g.lf) : '';
   const lineIts = g.lf && typeof noorLineItems === 'function' ? noorLineItems(g.lesson, g.lf, g.lt) : null; const sameLines = lineIts && g.items && g.items.length === lineIts.length && lineIts.every(x => g.items.includes(x));
   const it = sameLines || (g.lf && !g.items) ? '' : g.items && g.items.length && g.items.length !== (g.to - g.from + 1) ? numsText(g.items) : g.from ? (g.to && g.to !== g.from ? g.from + '–' + g.to : String(g.from)) : '';
   const parts = [ln, it ? (ln ? 'البند ' + it : it) : ''].filter(Boolean);
-  return (long ? NOORANIA[g.lesson - 1].title : 'د' + (g.lesson <= 8 ? g.lesson : g.lesson === 9 ? '8 اللين' : g.lesson - 1)) + (parts.length ? ' (' + parts.join('، ') + ')' : ''); }).join(' + '); }
+  return (long ? NOORANIA[g.lesson - 1].title : 'د' + (g.lesson === 9 ? '8 اللين' : noorNo(g.lesson))) + (parts.length ? ' (' + parts.join('، ') + ')' : ''); }).join(' + '); }
 function noorRevText(rv) { return rv && (rv.lessons || []).length ? rv.lessons.map(n => { const x = (rv.ln || {})[n]; return (NOORANIA[n - 1] ? NOORANIA[n - 1].title.split(/\s*-\s*/)[0] : 'الدرس ' + n) + (x && x[0] ? ' (' + (x[1] && x[1] !== x[0] ? 'السطر ' + x[0] + '–' + x[1] : 'السطر ' + x[0]) + ')' : ''); }).join('، ') : ''; }
 function zadRevText(rv) { return rv && (rv.items || []).length ? rv.items.map(k => k.split('|').slice(1).join('|')).join('، ') : ''; }
 
