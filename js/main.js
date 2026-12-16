@@ -69,6 +69,18 @@ function loadDemo() {
     S.server = sp;
     if (!URLQ.get('p') && !URLQ.get('reg')) { localStorage.setItem(LS.server, sp); history.replaceState(null, '', location.pathname + location.hash); }
   }
+  // الدخول من بوابة المجمع مباشرة (تذكرة لمرة واحدة #ibt=...)
+  const ibt = /[#&]ibt=([A-Za-z0-9]{20,80})/.exec(location.hash || '');
+  if (ibt && S.server) {
+    history.replaceState(null, '', location.pathname + location.search);
+    document.getElementById('app').innerHTML = '<div class="splash"><img src="assets/logo-ibntaymiyah.jpg"><div>⏳ جاري الدخول…</div></div>';
+    api('ticketLogin', { ticket: ibt[1], app: 'halaqat' }).then(r => {
+      if (!r.ok) { toast('⚠️ ' + r.error, 5000); render(); return; }
+      localStorage.removeItem('tz_local'); S.token = r.token; S.me = r.user; saveSession(); sessionStorage.setItem('tz_hello', r.user.name);
+      location.replace(location.pathname + '#/home'); location.reload();
+    }).catch(() => { toast('⚠️ تعذر الاتصال بالخادم — تحقق من الإنترنت', 5000); render(); });
+    return;
+  }
   // الدخول المباشر برابط المعلم الشخصي (?k=...)
   if (URLQ.get('k') && S.server) {
     const k = URLQ.get('k'); history.replaceState(null, '', location.pathname + (URLQ.get('s') ? '?s=' + encodeURIComponent(URLQ.get('s')) : ''));

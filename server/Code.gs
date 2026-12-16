@@ -185,6 +185,16 @@ function route_(r) {
 
   if (a === 'vaultPut') { try { vaultPut_(r, false); } catch (e) {} return { ok: true }; } // التطبيقات الأخرى تُبلغ بيانات الدخول (كتابة فقط)
 
+  if (a === 'ssoVerify') return ssoVerify_(r);   // التطبيقات الأخرى تتحقق من اسم مستخدم البوابة وكلمة مروره
+  if (a === 'ssoRedeem') return ssoRedeem_(r);   // تذكرة دخول لمرة واحدة صادرة من البوابة
+  if (a === 'ticketLogin') { // الحلقات والروضة: الدخول بتذكرة البوابة دون كتابة البيانات
+    var tr = ssoRedeem_({ ticket: r.ticket, app: r.app === 'rawda' ? 'rawda' : 'halaqat', full: true });
+    if (!tr.ok) return tr;
+    var tt = Utilities.getUuid();
+    PropertiesService.getScriptProperties().setProperty('S_' + tt, tr.u.id);
+    return { ok: true, token: tt, user: stripSecrets_([tr.u])[0] };
+  }
+
   if (a === 'portalPublic') { var pc0 = portalCfg_(); return { ok: true, info: pc0.info }; } // اسم البوابة ووصفها لصفحة الدخول
 
   if (a === 'login') {
@@ -752,6 +762,13 @@ function portalWrite_(cfg) {
 }
 function portalRoute_(a, r, me) {
   var cfg = portalCfg_(); PORTAL_C_ = cfg;
+  if (a === 'portalTicket') { // تذكرة دخول لمرة واحدة (دقيقتان) لفتح تطبيق من البوابة دون إعادة الدخول
+    if (!portalOk_(me, String(r.app || ''), cfg)) return { ok: false, error: 'ليست لديك صلاحية هذا التطبيق' };
+    var tk = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    CacheService.getScriptCache().put('TK_' + tk, JSON.stringify({ uid: me.id, app: String(r.app) }), 120);
+    return { ok: true, ticket: tk };
+  }
+  if (a === 'portalPinHashes') return ssoPinHashes_(me, cfg);
   if (a === 'portalHome') { // ما يظهر للمستخدم في البوابة حسب صلاحياته
     var mine = portalApps_(me, cfg), today = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd');
     return { ok: true, me: portalUserOut_(me), info: cfg.info, sections: cfg.sections,
@@ -885,4 +902,53 @@ function portalCredsRoute_(a, r, me, cfg) {
     return { ok: true, user: portalUserOut_(o) };
   }
   return { ok: false, error: 'هذه الصلاحية لبيانات الدخول فقط' };
+}
+
+
+/* ——— الدخول الموحّد: اسم المستخدم وكلمة المرور في البوابة هي نفسها في كل التطبيقات ——— */
+var SSO_NAMES_ = { halaqat: 'متابعة الحلقات', hodoor: 'الحضور والانصراف', masrofat: 'المصروفات', ishraf: 'المتابعة الإشرافية', rawda: 'روضة الدروس' };
+function ssoOut_(u) { return { id: u.id, name: u.name || '', username: u.username || '', role: u.role || 'teacher', phone: u.phone || '' }; }
+function ssoVerify_(r) {
+  var app = String(r.app || ''); if (!SSO_NAMES_[app]) return { ok: false, error: 'تطبيق غير معروف' };
+  var want = portalNormUser_(r.username), pw = String(r.password == null ? '' : r.password);
+  if (!want || !pw) return { ok: false, error: 'اكتب اسم المستخدم وكلمة المرور' };
+  var c = CacheService.getScriptCache(), fk = 'SF_' + want, fails = Number(c.get(fk) || 0);
+  if (fails >= 8) return { ok: false, error: 'محاولات كثيرة خاطئة. انتظر 15 دقيقة ثم حاول مجدداً.' };
+  var u = readAll_('users').filter(function (x) { return x.active !== false && x.username && portalNormUser_(x.username) === want; })[0];
+  if (!u || !vaultValid_(u, pw) && u.passHash !== hash_(pw.replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).replace(/\s+/g, ''))) {
+    c.put(fk, String(fails + 1), 900);
+    return { ok: false, notFound: !u, error: u ? 'كلمة المرور غير صحيحة' : 'اسم المستخدم غير موجود في بوابة المجمع' };
+  }
+  c.remove(fk);
+  if (!portalOk_(u, app)) return { ok: false, error: 'ليست لديك صلاحية «' + SSO_NAMES_[app] + '» في بوابة المجمع — راجع الإدارة' };
+  vaultSelf_(u, pw);
+  return { ok: true, user: ssoOut_(u) };
+}
+function ssoRedeem_(r) {
+  var t = String(r.ticket || ''); if (t.length < 20) return { ok: false, error: 'رابط الدخول غير صالح' };
+  var c = CacheService.getScriptCache(), v = c.get('TK_' + t);
+  if (!v) return { ok: false, error: 'انتهت صلاحية رابط الدخول — افتح التطبيق من البوابة مرة أخرى' };
+  c.remove('TK_' + t);
+  var o = JSON.parse(v); if (r.app && o.app !== r.app) return { ok: false, error: 'رابط الدخول لتطبيق آخر' };
+  var u = readAll_('users').filter(function (x) { return x.id === o.uid; })[0];
+  if (!u || u.active === false) return { ok: false, error: 'الحساب غير موجود أو موقوف' };
+  if (!portalOk_(u, o.app)) return { ok: false, error: 'ليست لديك صلاحية هذا التطبيق' };
+  if (r.full) return { ok: true, u: u };
+  var out = { ok: true, user: ssoOut_(u) };
+  if (o.app === 'ishraf') { var v = vaultMap_()['halaqat|' + u.id]; if (v && vaultValid_(u, v.pw)) out.ph = ishrafPh_(v.pw); } // يدخل الإشراف ببصمة كلمة مروره
+  return out;
+}
+
+/* تطبيق الإشراف يتحقق محلياً ببصمة الرمز (sha256 لـ 'ishraf:' + الرمز)، فنرسل له البصمات لا الكلمات */
+function ishrafPh_(pw) {
+  pw = String(pw).replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; }).trim();
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'ishraf:' + pw, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b < 0 ? b + 256 : b).toString(16)).slice(-2); }).join('');
+}
+function ssoPinHashes_(me, cfg) {
+  if (!portalCreds_(me, cfg)) return { ok: false, error: 'هذه للمدير أو لمن يملك صلاحية بيانات الدخول' };
+  var vm = vaultMap_();
+  return { ok: true, list: readAll_('users').filter(function (u) { return u.active !== false && u.username && portalOk_(u, 'ishraf'); }).map(function (u) {
+    var v = vm['halaqat|' + u.id], ok = v && vaultValid_(u, v.pw);
+    return { id: u.id, name: u.name || '', username: u.username, phone: u.phone || '', role: u.role, ph: ok ? ishrafPh_(v.pw) : '' };
+  }) };
 }
