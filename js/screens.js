@@ -932,7 +932,7 @@ function reconnectServer() {
 /* ===================== 🌸 تحرير منهج زاد الطفل: أقسام وبنود (إضافة، تعديل، ترتيب، حذف) ===================== */
 function zadSettings(box) {
   const Z = () => JSON.parse(JSON.stringify(zadCurriculum()));
-  const put = (nz, msg) => { saveSettings({ zad: nz }); if (msg) toast(msg); draw(); };
+  const put = (nz, msg) => { saveSettings({ zad: nz, zadVer: window.ZAD_VER || 1 }); if (msg) toast(msg); draw(); };
   const ICONS = ['🌸', '🤲', '📜', '🕌', '💚', '⭐', '📖', '🧕', '🌙', '🍎', '🧼', '🤝', '🏠', '🎯', '🌿', '💡'];
   const draw = () => {
     const z = zadCurriculum();

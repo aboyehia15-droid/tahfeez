@@ -249,7 +249,11 @@ function gradeChip(g) { if (!g) return ''; const c = g >= 4 ? 'green' : g == 3 ?
 const stars = n => n ? '<span class="stars">' + '★'.repeat(n) + '<span style="opacity:.25">' + '★'.repeat(5 - n) + '</span></span>' : '';
 function gradeButtons(cur, name) { return `<div class="grades" data-grade="${name}">${[5, 4, 3, 2, 1].map(g => `<button type="button" class="g${g} ${cur == g ? 'on' : ''}" data-g="${g}">${gradeLabel(g)}</button>`).join('')}</div>`; }
 function bindGrades(root, cb) { $$('.grades', root).forEach(gr => gr.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const was = b.classList.contains('on'); $$('button', gr).forEach(x => x.classList.remove('on')); if (!was) b.classList.add('on'); cb(gr.dataset.grade, was ? 0 : +b.dataset.g); })); }
-function zadCurriculum() { return S.settings.zad || window.ZAD_DEFAULT; }
+/* منهج الزاد: الافتراضي مطابق للكتاب؛ إذا كان المحفوظ في الإعدادات من نسخة أقدم يُستبدل بأقسام الكتاب مع إبقاء الأقسام التي أضافتها الإدارة بنفسها */
+const ZAD_OLD_IDS = ['adab', 'azkar', 'hadith', 'aqeedah', 'fiqh'];
+function zadCurriculum() { const z = S.settings.zad; if (!z) return window.ZAD_DEFAULT;
+  if ((S.settings.zadVer || 1) >= (window.ZAD_VER || 1)) return z;
+  const ids = window.ZAD_DEFAULT.map(c => c.id); return window.ZAD_DEFAULT.concat(z.filter(c => !ids.includes(c.id) && !ZAD_OLD_IDS.includes(c.id))); }
 function features() { return Object.assign({}, DEFAULT_SETTINGS.features, S.settings.features || {}); }
 function logoR() { return S.settings.logoRight || DEFAULT_SETTINGS.logoRight; }
 function logoL() { return S.settings.logoLeft || DEFAULT_SETTINGS.logoLeft; }
