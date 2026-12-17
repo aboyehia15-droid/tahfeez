@@ -607,3 +607,15 @@ body.rec-open #ibt-portal-sp{display:none!important}
 .slog-errs{margin-top:6px;padding:8px;border-radius:10px;background:#fff6f6;border:1px dashed #f1c4c4}
 .slog-e{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed #f3d6d6;flex-wrap:wrap}
 .slog-e:last-child{border-bottom:0}.slog-e.fixed{opacity:.75}
+/* 📋 أخذ الحضور */
+.rc-sum{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.rc-list{display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}
+.rc-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e3e8e5;border-radius:12px;background:#fff;flex-wrap:wrap}
+.rc-row.a{background:#fff1f1;border-color:#f3c2c2}.rc-row.e{background:#eef5ff;border-color:#c5d8f5}
+.rc-n{width:24px;text-align:center;color:#8a9a92;font-size:12px}.rc-nm{flex:1;min-width:120px}
+.rc-b{display:flex;gap:4px;flex-wrap:wrap}
+.rc-b button{border:1px solid #d6dfda;background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.rc-b button.on.kp{background:#1b7a4c;color:#fff;border-color:#1b7a4c}.rc-b button.on.ka{background:#c62828;color:#fff;border-color:#c62828}
+.rc-b button.on.ke{background:#2f6fd1;color:#fff;border-color:#2f6fd1}.rc-b button.on.kl{background:#c98a12;color:#fff;border-color:#c98a12}
+.abs-sum{display:flex;gap:8px;align-items:flex-start;background:#f7f9ff;border-radius:10px;padding:6px 8px}
+@media (max-width:760px){.rc-b button{padding:8px 10px}.rc-nm{min-width:100%}}

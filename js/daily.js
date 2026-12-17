@@ -16,9 +16,9 @@ function recSummary(r, subj) {
   if (subj.includes('quran') && hasSeg(r.far)) out.push(`<span class="chip" style="background:#efe7fb;color:#5b3fb0">🕰️ ${segText(r.far)} · ${num(r.far.pages)}و</span>${gradeChip(r.far.grade)}`);
   subj.filter(isCur).forEach(cid => { const x = (r.cur || {})[cid]; if (x && x.lesson) out.push(curChip(cid, x)); });
   if (subj.includes('noor') && r.noor && r.noor.lesson) out.push(`<span class="chip gold">🔤 ${noorText(r.noor)}</span>${gradeChip(r.noor.grade)}`);
-  if (subj.includes('noor') && r.noorRev) out.push(`<span class="chip gold">🔁🔤 مراجعة ${(r.noorRev.lessons || []).length} درس</span>${gradeChip(r.noorRev.grade)}`);
-  if (subj.includes('zad') && r.zadRev) out.push(`<span class="chip" style="background:#fbe7ee;color:#a3325a">🔁🌸 مراجعة ${(r.zadRev.items || []).length}</span>`);
-  Object.keys(r.curRev || {}).forEach(cid => { const c = curById(cid); if (c && subj.includes(cid)) out.push(`<span class="chip" style="background:${c.color}22;color:${c.color}">🔁${c.icon} مراجعة ${(r.curRev[cid].lessons || []).length}</span>`); });
+  if (subj.includes('noor') && r.noorRev && ((r.noorRev.lessons || []).length || r.noorRev.grade)) out.push(`<span class="chip gold">🔁🔤 مراجعة ${(r.noorRev.lessons || []).length} درس</span>${gradeChip(r.noorRev.grade)}`);
+  if (subj.includes('zad') && r.zadRev && (r.zadRev.items || []).length) out.push(`<span class="chip" style="background:#fbe7ee;color:#a3325a">🔁🌸 مراجعة ${(r.zadRev.items || []).length}</span>`);
+  Object.keys(r.curRev || {}).forEach(cid => { const c = curById(cid); if (c && subj.includes(cid) && ((r.curRev[cid].lessons || []).length || r.curRev[cid].grade)) out.push(`<span class="chip" style="background:${c.color}22;color:${c.color}">🔁${c.icon} مراجعة ${(r.curRev[cid].lessons || []).length}</span>`); });
   if (subj.includes('zad') && r.zad && r.zad.length) out.push(`<span class="chip" style="background:#fbe7ee;color:#a3325a">🌸 ${r.zad.length} من زاد الطفل</span>`);
   if (r.errors && r.errors.length) out.push(`<span class="chip red">✏️ ${r.errors.filter(e => !e.fixed).length}/${r.errors.length} خطأ</span>`);
   if (r.behavior) out.push(stars(r.behavior));
@@ -27,7 +27,7 @@ function recSummary(r, subj) {
 }
 function dailySummaryText(r) {
   if (!r) return '';
-  if (r.att === 'a') return 'غائب';
+  if (r.att === 'a' || r.att === 'e') return (r.att === 'a' ? 'غائب' : 'مستأذن') + (r.absNote ? '\n📚 ما فاته اليوم: ' + r.absNote : '');
   const L = [];
   if (r.att === 'l') L.push('⏰ متأخر');
   if (hasSeg(r.hifz)) L.push('📖 الحفظ: ' + segText(r.hifz) + (r.hifz.grade ? ' — ' + gradeLabel(r.hifz.grade) : ''));
@@ -35,9 +35,9 @@ function dailySummaryText(r) {
   if (hasSeg(r.far)) L.push('🕰️ المراجعة البعيدة: ' + segText(r.far) + (r.far.grade ? ' — ' + gradeLabel(r.far.grade) : ''));
   Object.keys(r.cur || {}).forEach(cid => { const t = curLine(cid, r.cur[cid]); if (t) L.push(t); });
   if (r.noor && r.noor.lesson) L.push('🔤 النورانية: ' + noorText(r.noor, true) + (r.noor.grade ? ' — ' + gradeLabel(r.noor.grade) : ''));
-  if (r.noorRev) L.push('🔁 مراجعة النورانية: ' + noorRevText(r.noorRev) + (r.noorRev.grade ? ' — ' + gradeLabel(r.noorRev.grade) : ''));
-  if (r.zadRev) L.push('🔁 مراجعة زاد الطفل: ' + zadRevText(r.zadRev) + (r.zadRev.grade ? ' — ' + gradeLabel(r.zadRev.grade) : ''));
-  Object.keys(r.curRev || {}).forEach(cid => { const c = curById(cid); if (c) L.push('🔁 مراجعة ' + c.name + ': ' + curRevText(cid, r.curRev[cid]) + (r.curRev[cid].grade ? ' — ' + gradeLabel(r.curRev[cid].grade) : '')); });
+  if (r.noorRev && noorRevText(r.noorRev)) L.push('🔁 مراجعة النورانية: ' + noorRevText(r.noorRev) + (r.noorRev.grade ? ' — ' + gradeLabel(r.noorRev.grade) : ''));
+  if (r.zadRev && zadRevText(r.zadRev)) L.push('🔁 مراجعة زاد الطفل: ' + zadRevText(r.zadRev) + (r.zadRev.grade ? ' — ' + gradeLabel(r.zadRev.grade) : ''));
+  Object.keys(r.curRev || {}).forEach(cid => { const c = curById(cid); if (c && curRevText(cid, r.curRev[cid])) L.push('🔁 مراجعة ' + c.name + ': ' + curRevText(cid, r.curRev[cid]) + (r.curRev[cid].grade ? ' — ' + gradeLabel(r.curRev[cid].grade) : '')); });
   (r.zad || []).forEach(z => { const c = zadCurriculum().find(c => c.id === z.cat); L.push('🌸 ' + (c ? c.name : '') + ': ' + z.item + (z.grade ? ' — ' + gradeLabel(z.grade) : '')); });
   const errs = (r.errors || []).filter(e => !e.fixed); if (errs.length) L.push('✏️ أخطاء تحتاج مراجعة: ' + errs.length);
   Object.entries(r.tnotes || {}).forEach(([k, t]) => { if (t) L.push('📝 ملاحظة ' + (SEC_LBL[k] ? SEC_LBL[k].replace(/^\S+\s/, '') : k.startsWith('cur:') ? ((curById(k.slice(4)) || {}).name || '') : k) + ': ' + t); });
@@ -67,11 +67,14 @@ function viewDaily(v, sub) {
     </div>
     ${c && !c.subjSet && canEditClassSubjects(c) && S.me && S.me.role === 'teacher' ? `<div class="card" style="background:#eef8f5;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:26px">📚</span><div style="flex:1;min-width:200px"><b>اختر مناهج فصلك</b><div class="small muted">حدد المواد والمناهج التي تدرّسها في «${esc(c.name)}» لتظهر وحدها في المتابعة والتقارير والاختبارات وصفحة ولي الأمر.</div></div><button class="btn" id="dsubjhint">📚 اختيار المناهج</button></div>` : ''}
     ${!isWork ? '<div class="card small" style="background:#fff8e1">ℹ️ هذا اليوم ليس من أيام الدراسة المحددة في الإعدادات — يمكنك التسجيل مع ذلك.</div>' : ''}
-    <div class="row" style="margin-bottom:10px"><button class="btn sm" id="allp">✅ الكل حاضر</button><button class="btn sm light" id="absWa">💬 إشعار الغائبين</button><button class="btn sm light" id="dailyWa">📤 إرسال تقارير اليوم</button><a class="btn sm light" href="#/reports/week/${DAY.cls}">🗓️ جدول الأسبوع</a></div>
-    <div id="dlist">${list.map((s, i) => { const r = recs[i]; return `<div class="stu-card ${r && r.att === 'a' ? 'absent' : ''}" data-id="${s.id}">
+    <div class="row" style="margin-bottom:10px"><button class="btn sm gold" id="rollc">📋 أخذ الحضور</button><button class="btn sm" id="allp">✅ الكل حاضر</button><button class="btn sm light" id="absWa">💬 إشعار الغائبين</button><button class="btn sm light" id="dailyWa">📤 إرسال تقارير اليوم</button><a class="btn sm light" href="#/reports/week/${DAY.cls}">🗓️ جدول الأسبوع</a></div>
+    ${(() => { const offs = list.filter(x => isOff(x.id, DAY.date)); const need = offs.filter(x => !(getRec(x.id, DAY.date) || {}).absNote); const presDone = list.filter(x => !isOff(x.id, DAY.date)).every(x => { const rr = getRec(x.id, DAY.date); return rr && dailySummaryText(rr).trim(); });
+      return offs.length && need.length ? `<div class="card abs-hint" style="background:${presDone ? '#fff4e5' : '#f5f8ff'};display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:24px">📚</span><div style="flex:1;min-width:200px"><b>ملاحظات الغائبين (${need.length})</b><div class="small muted">${presDone ? 'انتهيت من تسجيل الحاضرين — اكتب لكل غائب ما فاته اليوم ليصل إلى صفحة ولي أمره.' : 'بعد تسجيل الحاضرين اكتب لكل غائب ما فاته اليوم، ويقترح التطبيق النص مما دُرس في الحلقة.'}</div></div><button class="btn sm ${presDone ? 'gold' : 'light'}" id="absNotes">📝 كتابة الملاحظات</button></div>` : ''; })()}
+    <div id="dlist">${list.map((s, i) => ({ s, i })).sort((a, b) => isOff(a.s.id, DAY.date) - isOff(b.s.id, DAY.date)).map(({ s, i }, k, arr) => { const r = recs[i]; const off = isOff(s.id, DAY.date); const firstOff = off && (k === 0 || !isOff(arr[k - 1].s.id, DAY.date)); return (firstOff ? `<div class="sec-t" style="margin:14px 4px 6px">🚫 الغائبون والمستأذنون اليوم <span class="chip red">${arr.filter(x => isOff(x.s.id, DAY.date)).length}</span> <span class="small muted">— لا يظهرون في التسجيل</span></div>` : '') + `<div class="stu-card ${r && r.att === 'a' ? 'absent' : ''}" data-id="${s.id}">
       <div class="top"><div class="avatar" style="background:${colorOf(s.name)};width:38px;height:38px;font-size:16px">${initials(s.name)}</div><div class="nm" data-open>${esc(s.name)}</div>
       <div class="att">${Object.entries(ATT).map(([k, [t, cl]]) => `<button class="${cl} ${r && r.att === k ? 'on' : ''}" data-att="${k}">${t}</button>`).join('')}</div></div>
-      <div class="sum" data-open>${recSummary(r, subj)} <span style="margin-inline-start:auto;display:inline-flex;gap:4px"><button type="button" class="btn sm ghost" data-slog title="سجل الطالب">📒</button><button class="btn sm light">✏️ تسجيل</button></span></div></div>`; }).join('') || '<div class="card empty"><span class="e">👦</span>لا يوجد طلاب في هذا الفصل<br><br>' + (canAdmin() ? '<a class="btn" href="#/classes">إضافة طلاب للفصل</a>' : '') + '</div>'}</div>`;
+      ${off ? `<div class="sum abs-sum"><span class="small" style="flex:1;white-space:pre-line">${r && r.absNote ? '📚 ' + esc(r.absNote) : '<span class="muted">لا توجد ملاحظة لما فاته اليوم</span>'}</span><button type="button" class="btn sm light" data-absnote>📝 ${r && r.absNote ? 'تعديل' : 'ملاحظة'}</button></div>` : ''}
+      <div class="sum" data-open ${off ? 'hidden' : ''}>${recSummary(r, subj)} <span style="margin-inline-start:auto;display:inline-flex;gap:4px"><button type="button" class="btn sm ghost" data-slog title="سجل الطالب">📒</button><button class="btn sm light">✏️ تسجيل</button></span></div></div>`; }).join('') || '<div class="card empty"><span class="e">👦</span>لا يوجد طلاب في هذا الفصل<br><br>' + (canAdmin() ? '<a class="btn" href="#/classes">إضافة طلاب للفصل</a>' : '') + '</div>'}</div>`;
   $('#dcls').onchange = e => { DAY.cls = e.target.value; render(); };
   const dsb = $('#dsubj'); if (dsb) dsb.onclick = () => classSubjectsDialog(DAY.cls);
   const dsh = $('#dsubjhint'); if (dsh) dsh.onclick = () => classSubjectsDialog(DAY.cls);
@@ -84,12 +87,18 @@ function viewDaily(v, sub) {
     const card = e.target.closest('.stu-card'); if (!card) return; const s = byId('students', card.dataset.id);
     const ab = e.target.closest('[data-att]');
     if (ab) { const r = getRec(s.id, DAY.date) || newRec(s); r.att = r.att === ab.dataset.att ? '' : ab.dataset.att; save('records', r); render(); return; }
+    if (e.target.closest('[data-absnote]')) return absentNotesDialog(DAY.cls, DAY.date, s.id);
     if (e.target.closest('[data-slog]')) return studentLog(s, { date: DAY.date });
     if (e.target.closest('[data-open]')) recordEditor(s, DAY.date);
   };
+  const an = $('#absNotes'); if (an) an.onclick = () => absentNotesDialog(DAY.cls, DAY.date);
+  const rc = $('#rollc'); if (rc) rc.onclick = () => rollCall(DAY.cls, DAY.date);
   $('#absWa').onclick = () => waCompose('absent', list.filter(s => (getRec(s.id, DAY.date) || {}).att === 'a'), { date: DAY.date });
   $('#dailyWa').onclick = () => waCompose('daily', list.filter(s => { const r = getRec(s.id, DAY.date); return r && r.att && r.att !== 'a'; }), { date: DAY.date }, '📤 تقارير يوم ' + fmtDate(DAY.date));
   // الجوال والتابلت: قائمة الطلاب الجانبية تظهر من بداية فتح المتابعة اليومية
+  // 📋 شاشة أخذ الحضور أولاً (مرة لكل فصل ويوم) إذا لم يُسجَّل حضور أحد بعد
+  const rcKey = DAY.cls + '|' + DAY.date; DAY._rc = DAY._rc || {};
+  if (list.length && !DAY._rc[rcKey] && !recs.some(r => r && r.att) && !$('#modal-root .modal-bg') && (DAY.date === todayISO())) { DAY._rc[rcKey] = 1; setTimeout(() => rollCall(DAY.cls, DAY.date), 60); return; }
   if (isSwipe() && !DAY._dr && list.length && !$('#modal-root .modal-bg')) { DAY._dr = true; setTimeout(() => dailyDrawer(classes), 60); }
 }
 function newRec(s, date) { return { id: recId(s.id, date || DAY.date), studentId: s.id, classId: s.classId, date: date || DAY.date }; }
@@ -104,7 +113,7 @@ function recordEditor(s, date, opt) {
   r.classId = s.classId; r.errors = r.errors || []; r.zad = r.zad || []; r.cur = r.cur || {}; r.media = r.media || []; r.curRev = r.curRev || {};
   if (!r.att) r.att = 'p';
   const body = document.createElement('div');
-  const list = opt && opt.list ? opt.list : studentsOfClass(s.classId); const idx = list.findIndex(x => x.id === s.id); const next = list[idx + 1];
+  const list = opt && opt.list ? opt.list : studentsOfClass(s.classId).filter(x => x.id === s.id || !isOff(x.id, date)); const idx = list.findIndex(x => x.id === s.id); const next = list[idx + 1];
   const m = modal({ title: `${opt ? '🔍 متابعة داخلية — ' : ''}${esc(s.name)} <span class="small muted">— ${fmtDate(date)}${opt && opt.by ? ' · المتابِع: ' + esc(opt.by) : ''}</span>`, body, wide: true,
     foot: `<button class="btn" data-save>💾 حفظ</button>${next ? `<button class="btn gold" data-next>💾 حفظ والتالي ◀</button>` : ''}<button class="btn light" data-saveexit>✔️ حفظ وخروج</button>${opt ? '' : '<button class="btn wa" data-wa title="إرسال تقرير اليوم">💬</button>'}<button class="btn light" data-log title="سجل الطالب: ما سُجّل له في يوم أو أسبوع أو شهر">📒 السجل</button><span style="flex:1"></span>${orig ? '<button class="btn ghost" data-del>🗑️</button>' : ''}` });
 
@@ -641,12 +650,12 @@ function dailyDrawer(classes) {
   $$('.stu-drawer.daily-dr').forEach(x => x.remove());
   const dr = document.createElement('div'); dr.className = 'stu-drawer daily-dr'; dr.style.position = 'fixed'; dr.style.zIndex = '90';
   const draw = q => {
-    const list = studentsOfClass(DAY.cls);
+    const all = studentsOfClass(DAY.cls); const list = all.filter(x => !isOff(x.id, DAY.date)); const offN = all.length - list.length;
     const st = x => { const rr = getRec(x.id, DAY.date); if (!rr) return '<span class="sd-st">○</span>'; return rr.att === 'a' ? '<span class="sd-st a">غ</span>' : rr.att === 'e' ? '<span class="sd-st e">م</span>' : '<span class="sd-st ok">✓</span>'; };
     const done = list.filter(x => getRec(x.id, DAY.date)).length;
     dr.innerHTML = `<div class="sd-panel"><div class="sd-h"><b>📖 المتابعة اليومية</b><button type="button" class="fx-hb" data-sdx>✕</button></div>
       <div class="sd-sub">${classes.length > 1 ? `<select class="inp" data-sdc>${classes.map(c => `<option value="${c.id}" ${c.id === DAY.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : `<b>${esc((byId('classes', DAY.cls) || {}).name || '')}</b>`}
-        <div class="small muted">${fmtDate(DAY.date)} · سُجّل ${done} من ${list.length}</div></div>
+        <div class="small muted">${fmtDate(DAY.date)} · سُجّل ${done} من ${list.length} حاضر${offN ? ` · <span style="color:#c62828">غائب ${offN}</span>` : ''}</div></div>
       <input class="inp sd-q" placeholder="🔎 بحث…" value="${esc(q || '')}"><div class="sd-list">${list.filter(x => !q || VN(x.name).includes(VN(q))).map(x => `<button type="button" class="sd-it" data-sid="${x.id}">${st(x)}<span>${esc(x.name)}</span></button>`).join('') || '<div class="small muted" style="padding:12px">لا يوجد طلاب</div>'}</div></div>`;
     const qi = $('.sd-q', dr); qi.oninput = e => { draw(e.target.value); const n = $('.sd-q', dr); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
     const cs = $('[data-sdc]', dr); if (cs) cs.onchange = e => { DAY.cls = e.target.value; render(); draw(''); };
@@ -669,4 +678,48 @@ function pickBarHTML(key, nIn, nErr, total, mode) {
     <div class="pk-acts"><button type="button" data-pk="${key}" data-pa="all" title="تحديد كل البنود">الكل</button>${nIn + nErr >= 2 ? `<button type="button" data-pk="${key}" data-pa="between" title="تحديد ما بين أول بند وآخر بند">↔️ ما بينها</button>` : ''}<button type="button" data-pk="${key}" data-pa="clr" title="إلغاء كل التحديد" ${nIn + nErr ? '' : 'disabled'}>مسح</button><button type="button" data-pk="${key}" data-pa="undo" title="تراجع عن آخر خطوة" ${und ? '' : 'disabled'}>↶ تراجع</button></div>
     <div class="pk-count">✔️ ${nIn}${total ? ' من ' + total : ''}${nErr ? ` · <span style="color:#c62828">✖️ ${nErr}</span>` : ''}</div>
     <div class="pk-hint small muted">${mode === 'err' ? 'اضغط على البند الذي أخطأ فيه الطالب، واضغط مرة أخرى للإلغاء.' : 'اضغط على البند الذي درسه الطالب، واضغط مرة أخرى للإلغاء.'}</div></div>`;
+}
+
+/* ===================== 📋 أخذ الحضور ثم تسجيل الحاضرين فقط =====================
+   الغائب والمستأذن لا يظهران في التسجيل، ويُكتب لهما «ما فاته اليوم» فيصل إلى صفحة ولي الأمر. */
+function isOff(sid, date) { const r = getRec(sid, date); return !!(r && (r.att === 'a' || r.att === 'e')); }
+function rollCall(cls, date) {
+  const list = studentsOfClass(cls); const c = byId('classes', cls);
+  const att = {}; list.forEach(s => { const r = getRec(s.id, date); att[s.id] = r && r.att ? r.att : 'p'; });
+  const m = modal({ title: '📋 أخذ الحضور — ' + esc((c || {}).name || '') + ' <span class="small muted">' + fmtDate(date) + '</span>', wide: true, body: `<div class="small muted" style="margin-bottom:8px">الكل «حاضر» مبدئياً — اضغط على الغائب أو المستأذن أو المتأخر فقط، ثم «حفظ وبدء التسجيل». الغائبون لن يظهروا في التسجيل.</div><div class="rc-sum"></div><div class="rc-list"></div>`,
+    foot: `<button class="btn" data-rcsave>💾 حفظ وبدء التسجيل</button><button class="btn ghost" data-close>لاحقاً</button>` });
+  const draw = () => {
+    const n = k => list.filter(s => att[s.id] === k).length;
+    $('.rc-sum', m.el).innerHTML = `<span class="chip green">حاضر ${n('p') + n('l')}</span> <span class="chip red">غائب ${n('a')}</span> <span class="chip blue">مستأذن ${n('e')}</span> <span class="chip gold">متأخر ${n('l')}</span>`;
+    $('.rc-list', m.el).innerHTML = list.map((s, i) => `<div class="rc-row ${att[s.id] === 'a' ? 'a' : att[s.id] === 'e' ? 'e' : ''}" data-id="${s.id}"><span class="rc-n">${i + 1}</span><b class="rc-nm">${esc(s.name)}</b><div class="rc-b">${[['p', '✓ حاضر'], ['a', '✗ غائب'], ['e', 'مستأذن'], ['l', '⏰ متأخر']].map(([k, t]) => `<button type="button" data-k="${k}" class="${att[s.id] === k ? 'on k' + k : ''}">${t}</button>`).join('')}</div></div>`).join('');
+  };
+  draw();
+  $('.rc-list', m.el).onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const id = b.closest('.rc-row').dataset.id; att[id] = b.dataset.k; draw(); };
+  $('[data-rcsave]', m.el).onclick = () => {
+    list.forEach(s => { const r = getRec(s.id, date) || newRec(s, date); if (r.att !== att[s.id]) { r.att = att[s.id]; save('records', r); } });
+    m.close(); toast('✅ حُفظ الحضور — يظهر في التسجيل الحاضرون فقط'); DAY._dr = false; render();
+  };
+}
+/* ما دُرس في الحلقة اليوم (من تسجيلات الحاضرين) — لاقتراح ملاحظة الغائب */
+function classDayStudied(cls, date, sid) {
+  const recs = studentsOfClass(cls).map(s => getRec(s.id, date)).filter(r => r && r.att !== 'a' && r.att !== 'e');
+  const cnt = {}, order = [];
+  recs.forEach(r => dailySummaryText(r).split('\n').forEach(l => { l = l.replace(/\s—\s[^—]*$/, '').trim(); if (!l || /^(⏰|✏️|📝)/.test(l) || !l.split(':').slice(1).join(':').trim()) return; const k = l.split(':')[0]; cnt[k] = cnt[k] || {}; if (!order.includes(k)) order.push(k); cnt[k][l] = (cnt[k][l] || 0) + 1; }));
+  const L = order.map(k => Object.entries(cnt[k]).sort((a, b) => b[1] - a[1])[0][0]).filter(l => !/^📖|^🔁 المراجعة|^🕰️/.test(l));
+  // القرآن فردي لكل طالب: نذكّر بآخر ما حفظه الطالب نفسه
+  const lh = sid && lastRec(sid, date, 'hifz'); if (lh && recs.some(r => hasSeg(r.hifz))) L.unshift('📖 مراجعة آخر حفظ له: ' + segText(lh.hifz));
+  return L;
+}
+function absentNotesDialog(cls, date, onlyId) {
+  const offs = studentsOfClass(cls).filter(s => isOff(s.id, date) && (!onlyId || s.id === onlyId));
+  if (!offs.length) return toast('لا يوجد غائبون في هذا اليوم');
+  const sug = s => { const L = classDayStudied(cls, date, s.id); return L.length ? 'ما دُرس في الحلقة اليوم:\n' + L.map(x => '• ' + x).join('\n') + '\nنأمل مراجعته مع ابنكم في المنزل.' : ''; };
+  const m = modal({ title: '📚 ما فات الغائبين اليوم — ' + fmtDate(date), wide: true, body: `<div class="small muted" style="margin-bottom:8px">يقترح التطبيق النص مما سجّلته للحاضرين اليوم — عدّله كما تريد. تظهر الملاحظة في صفحة ولي الأمر وفي رسالة إشعار الغياب.</div>
+    ${offs.map(s => { const r = getRec(s.id, date) || {}; return `<div class="card" style="padding:10px;margin-bottom:8px"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(s.name)} <span class="chip ${r.att === 'e' ? 'blue' : 'red'}">${r.att === 'e' ? 'مستأذن' : 'غائب'}</span></b><button type="button" class="btn sm ghost" data-sug="${s.id}">✨ اقتراح مما دُرس اليوم</button></div>
+      <textarea class="inp" rows="5" data-an="${s.id}" placeholder="ما فاته اليوم وما نأمل مراجعته في المنزل…">${esc(r.absNote || sug(s))}</textarea></div>`; }).join('')}`,
+    foot: `<button class="btn" data-ansave>💾 حفظ الملاحظات</button><button class="btn light" data-anwa>💾 حفظ وإرسال لأولياء الأمور 💬</button><button class="btn ghost" data-close>إلغاء</button>` });
+  m.el.addEventListener('click', e => { const b = e.target.closest('[data-sug]'); if (!b) return; const s = byId('students', b.dataset.sug); $(`[data-an="${b.dataset.sug}"]`, m.el).value = sug(s) || ''; if (!sug(s)) toast('لم يُسجَّل شيء للحاضرين بعد'); });
+  const doSave = () => { offs.forEach(s => { const r = getRec(s.id, date) || newRec(s, date); const v = $(`[data-an="${s.id}"]`, m.el).value.trim(); if ((r.absNote || '') !== v) { if (v) r.absNote = v; else delete r.absNote; save('records', r); } }); };
+  $('[data-ansave]', m.el).onclick = () => { doSave(); m.close(); toast('✅ حُفظت ملاحظات الغائبين — تظهر في صفحة ولي الأمر'); render(); };
+  $('[data-anwa]', m.el).onclick = () => { doSave(); m.close(); render(); waCompose('absent', offs.filter(s => (getRec(s.id, date) || {}).att === 'a'), { date }); };
 }
