@@ -92,8 +92,11 @@ function viewHome(v) {
   const act = activeStudents(); const pend = T('students').filter(s => s.status === 'pending');
   const classes = myClasses(); const teachers = T('users').filter(u => u.role === 'teacher');
   const myStu = S.me && S.me.role === 'teacher' ? act.filter(s => classes.some(c => c.id === s.classId)) : act;
-  const todayRecs = T('records').filter(r => r.date === today && myStu.some(s => s.id === r.studentId));
-  const present = todayRecs.filter(r => r.att === 'p' || r.att === 'l').length;
+  // الحضور بدقة: طلاب الفصول فقط، ولكل طالب سجل واحد لليوم
+  const clsIds = new Set(classes.map(c => c.id)); const inCls = myStu.filter(s => clsIds.has(s.classId));
+  const todayRecs = inCls.map(s => getRec(s.id, today)).filter(Boolean);
+  const A = k => todayRecs.filter(r => r.att === k).length;
+  const present = A('p') + A('l'), absent = A('a'), excused = A('e'), late = A('l'), notYet = inCls.length - present - absent - excused;
   const pagesToday = todayRecs.reduce((a, r) => a + (+(r.hifz || {}).pages || 0) + (+(r.review || {}).pages || 0), 0);
   const steps = [
     { done: !!st.programName && (S.data.settings || []).length, t: 'ضبط بيانات البرنامج والشعارات', l: '#/settings' },
@@ -112,7 +115,8 @@ function viewHome(v) {
       <div class="stat"><span class="i">👦</span><div class="n">${myStu.length}</div><div class="l">طالب نشط</div></div>
       ${canAdmin() ? `<a class="stat" href="#/students/pending" style="text-decoration:none"><span class="i">📝</span><div class="n" style="color:${pend.length ? 'var(--gold)' : ''}">${pend.length}</div><div class="l">بانتظار التفعيل</div></a>` : ''}
       <div class="stat"><span class="i">🏫</span><div class="n">${classes.length}</div><div class="l">فصل</div></div>
-      <div class="stat"><span class="i">✅</span><div class="n">${todayRecs.length ? present + '/' + myStu.length : '—'}</div><div class="l">حضور اليوم</div></div>
+      <a class="stat" href="#/daily" style="text-decoration:none"><span class="i">✅</span><div class="n" style="color:#1b7a4c">${present}<span class="small muted" style="font-size:.5em"> / ${inCls.length}</span></div><div class="l">حاضر اليوم${late ? ` (منهم ${late} متأخر)` : ''}</div></a>
+      <a class="stat" href="#/daily" style="text-decoration:none"><span class="i">❌</span><div class="n" style="color:${absent ? '#c62828' : ''}">${absent}</div><div class="l">غائب اليوم${excused ? ` · مستأذن ${excused}` : ''}${notYet > 0 ? `<br><span style="color:#b07d10">لم يُسجَّل حضورهم: ${notYet}</span>` : ''}</div></a>
       <div class="stat"><span class="i">📖</span><div class="n">${num(pagesToday, 1)}</div><div class="l">وجه اليوم (حفظ+مراجعة)</div></div>
     </div>
     <div class="grid g2" style="margin-top:14px">
