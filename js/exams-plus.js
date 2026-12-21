@@ -1,7 +1,7 @@
 /* ===================== إضافات الاختبارات: نطاق الاختبار حسب متابعة الطالب، ورقة شخصية لكل طالب،
    اختيار الطالب المختبَر، إظهار الورقة لولي الأمر، قفل اختبارات الإدارة، تقرير الاختبارات السريع ===================== */
 const SCOPE_MODES = [['pick', '📌 دروس / سور أختارها'], ['progress', '📈 من البداية إلى آخر ما درسه الطالب'], ['fromProgress', '📍 من موضع أحدده إلى آخر ما درسه الطالب'], ['range', '↔️ من … إلى … (أحدده)']];
-const isProgScope = s => !!(s && s.scope && (['progress', 'fromProgress'].includes(s.scope.mode) || s.itemsMode));
+const isProgScope = s => !!(s && s.scope && (['progress', 'fromProgress'].includes(s.scope.mode) || s.itemsMode || s.perStudent));
 const isPersonal = ex => (ex.subjects || []).some(isProgScope);
 /* الفصول التي يختبر طلابها: المدير والمشرف كل الفصول، ومعلم المتابعة الداخلية فصوله التي يتابعها، والمعلم فصوله */
 function examClasses() { if (canAdmin()) return T('classes').slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar')); const m = myClasses().slice(); if (can('follower') && typeof intClasses === 'function') intClasses().forEach(c => { if (!m.some(x => x.id === c.id)) m.push(c); }); return m; }
@@ -21,6 +21,7 @@ function studiedKeys(sid, b, upto, from) {
 /* الدروس المشمولة حسب نطاق المادة (ولطالب معيّن إن كان النطاق مرتبطاً بمتابعته) */
 function scopeKeys(sub, b, sid, upto) {
   const L = bookLessons(b).map(l => l.key); const sc = sub.scope || {}; const ix = k => L.indexOf(k);
+  if (!sc.mode || sc.mode === 'pick') return sub.lessons || [];
   if (sc.mode === 'range') { const a = Math.max(0, ix(sc.from)), z = ix(sc.to) < 0 ? L.length - 1 : ix(sc.to); return L.slice(Math.min(a, z), Math.max(a, z) + 1); }
   if (isProgScope(sub)) {
     const start = sc.mode === 'fromProgress' ? Math.max(0, ix(sc.from)) : 0;
@@ -57,7 +58,7 @@ function personalExam(ex, st, r, noGen) {
       }
     }
     const p = r.pq[s.id];
-    s.lessons = p ? p.lessons : []; s.questions = p ? p.questions : []; s.personal = true; if (s.itemsMode && !(p && p.questions.length)) s.itemsTotal = 0; s.scopeText = p ? scopeLabel(b, p.lessons) : 'لا توجد متابعة مسجلة للطالب في هذه المادة';
+    s.lessons = p ? p.lessons : []; s.questions = p ? p.questions : []; s.personal = true; if (s.itemsMode && !(p && p.questions.length)) s.itemsTotal = 0; if (s.genTotal != null && !(p && p.questions.length)) s.genTotal = 0; s.scopeText = p ? scopeLabel(b, p.lessons) : 'لا توجد متابعة مسجلة للطالب في هذه المادة';
   });
   examTotals(o); return o;
 }
@@ -142,17 +143,28 @@ function examStartDialog(existing) {
       <div class="field"><label>درجة كل مادة</label><input class="inp" type="number" id="qst" value="100"></div></div>
       <div class="field"><label>الفصول</label><div class="row" id="qsc" style="flex-wrap:wrap">${CL.map(c => `<label class="chip"><input type="checkbox" value="${c.id}" ${cids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div></div>
       <div class="field"><label>المواد</label><div class="row" id="qsb" style="flex-wrap:wrap"></div></div>
-      <div class="field"><label>نطاق الاختبار (ما يظهر في ورقة كل طالب)</label><div id="qsm" style="display:flex;flex-direction:column;gap:4px">${[['plan', '📈 من بداية الخطة (أول المنهج) إلى آخر ما درسه الطالب'], ['only', '✅ ما درسه الطالب فقط (المسجل في متابعته)'], ['recent', '🗓️ ما درسه في الشهر الأخير فقط'], ['from', '📍 من موضع أحدده إلى آخر ما درسه الطالب'], ['range', '↔️ من … إلى … أحدده (لجميع الطلاب)']].map(([k, t], i) => `<label class="small"><input type="radio" name="qsm" value="${k}" ${i === 0 ? 'checked' : ''}> ${t}</label>`).join('')}</div><div id="qsft" style="margin-top:6px"></div></div>
-      <div style="text-align:center;margin-top:10px"><button class="btn gold" id="qsgo" style="font-size:17px">🎯 ابدأ اختبار الطلاب</button></div></div>` : ''}
-    ${existing.length ? `<div class="sec"><div class="sec-h">📝 أو تابع اختباراً موجوداً</div>${existing.map(x => `<a class="xr-st" style="text-decoration:none;color:inherit;margin-bottom:6px" href="#/exams/run/${x.id}"><span style="font-size:24px">${EXAM_KIND_ICON[x.kind] || '📝'}</span><span class="nm">${esc(x.title)}<br><small class="muted">${EXAM_KINDS[x.kind] || ''} · ${fmtDate(x.date)}</small></span><span class="chip">${(x.subjects || []).map(s => s.icon).join(' ')}</span></a>`).join('')}</div>` : canNew ? '' : '<div class="card empty">لا توجد اختبارات بعد</div>'}`, foot: false });
+      <div class="field"><label>نطاق الاختبار (ما يظهر في ورقة كل طالب)</label><div id="qsm" style="display:flex;flex-direction:column;gap:4px">${[['plan', '📈 من بداية الخطة (أول المنهج) إلى آخر ما درسه الطالب'], ['pick', '📌 دروس / سور أختارها لكل مادة'], ['only', '✅ ما درسه الطالب فقط (المسجل في متابعته)'], ['recent', '🗓️ ما درسه في الشهر الأخير فقط'], ['from', '📍 من موضع أحدده إلى آخر ما درسه الطالب'], ['range', '↔️ من … إلى … أحدده (لجميع الطلاب)']].map(([k, t], i) => `<label class="small"><input type="radio" name="qsm" value="${k}" ${i === 0 ? 'checked' : ''}> ${t}</label>`).join('')}</div><div id="qsft" style="margin-top:6px"></div></div>
+      <div class="field"><label>ورقة الاختبار</label><div id="qsp" style="display:flex;flex-direction:column;gap:4px"><label class="small"><input type="radio" name="qsp" value="items" checked> 📋 بنود: كل درس / سورة بنداً والدرجة أمام كل بند</label><label class="small"><input type="radio" name="qsp" value="gen"> ⚡ أسئلة مولّدة من دروس الطالب (تسميع، أكمل الآية، اقرأ، ضع دائرة…) والدرجة أمام كل سؤال</label></div><div id="qsty" style="margin-top:6px"></div></div>
+      <div style="text-align:center;margin-top:10px"><button class="btn gold" id="qsgo" style="font-size:17px">🎯 توليد الاختبار وبدء اختبار الطلاب</button></div></div>` : ''}
+    ${existing.length ? `<div class="sec"><div class="sec-h">📝 أو تابع اختباراً موجوداً</div>${existing.map(x => `<a class="xr-st" style="text-decoration:none;color:inherit;margin-bottom:6px" href="#/exams/run/${x.id}"><span style="font-size:24px">${EXAM_KIND_ICON[x.kind] || '📝'}</span><span class="nm">${esc(x.title)}<br><small class="muted">${EXAM_KINDS[x.kind] || ''} · ${fmtDate(x.date)}</small></span><span class="chip">${(x.subjects || []).map(s => s.icon).join(' ')}</span></a>`).join('')}</div>` : canNew ? '' : '<div class="card empty">لا توجد اختبارات بعد</div>'}`, foot: '<a class="btn ghost" href="#/exams" data-home>🏠 صفحة الاختبارات الرئيسية</a>' });
+  $('[data-home]', m.el).onclick = () => m.close();
   m.body.addEventListener('click', ev => { if (ev.target.closest('a.xr-st')) m.close(); });
   if (!canNew) return m;
   const mode = () => ($('[name="qsm"]:checked', m.el) || {}).value || 'plan';
   const FT = {};
-  const drawFT = () => { const md = mode(); const box = $('#qsft', m.el); if (md !== 'from' && md !== 'range') { box.innerHTML = ''; return; }
+  const paper = () => ($('[name="qsp"]:checked', m.el) || {}).value || 'items';
+  const TY = {};
+  const drawTY = () => { const box = $('#qsty', m.el); if (paper() !== 'gen') { box.innerHTML = ''; return; }
     const books = $$('#qsb input:checked', m.el).map(i => bookById(i.value)).filter(Boolean);
+    box.innerHTML = books.map(b => { const T0 = TY[b.id] = TY[b.id] || Object.fromEntries((QTYPES[b.kind] || []).map(([t], i) => [t, i === 0 ? 3 : i === 1 ? 2 : 0])); return `<div class="card" style="padding:8px;margin:4px 0"><b>${b.icon} ${esc(b.name)}</b> <span class="small muted">— عدد الأسئلة من كل نوع</span><div class="row small" style="flex-wrap:wrap;margin-top:4px">${(QTYPES[b.kind] || []).map(([t, nm]) => `<label class="chip">${nm} <select data-ty="${b.id}|${t}" style="border:0;background:transparent;font:inherit">${[0, 1, 2, 3, 4, 5, 6, 8, 10].map(n => `<option ${+T0[t] === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}</div></div>`; }).join(''); };
+  $('#qsty', m.el).onchange = e => { const t = e.target.dataset.ty; if (t) { const [bid, ty] = t.split('|'); TY[bid][ty] = +e.target.value; } };
+  $('#qsp', m.el).onchange = drawTY;
+  const drawFT = () => { drawTY(); const md = mode(); const box = $('#qsft', m.el); if (md !== 'from' && md !== 'range' && md !== 'pick') { box.innerHTML = ''; return; }
+    const books = $$('#qsb input:checked', m.el).map(i => bookById(i.value)).filter(Boolean);
+    if (md === 'pick') { box.innerHTML = books.map(b => `<div class="row small" style="margin-bottom:4px;flex-wrap:wrap"><b style="min-width:120px">${b.icon} ${esc(b.name)}</b><div data-pk="${b.id}" style="flex:1;min-width:200px"></div></div>`).join('') || '<span class="small muted">اختر المواد</span>';
+      books.forEach(b => { const f = FT[b.id] = FT[b.id] || {}; f.lessons = f.lessons || []; $(`[data-pk="${b.id}"]`, box).appendChild(multiDrop(b.groups.map(g => ({ name: g.name, items: g.lessons.map(l => ({ key: l.key, t: l.t })) })), f.lessons, 'الدروس', k => f.lessons = k)); }); return; }
     const opts = (b, sel) => b.groups.map(g => `${g.name ? `<optgroup label="${esc(g.name)}">` : ''}${g.lessons.map(l => `<option value="${l.key}" ${sel === l.key ? 'selected' : ''}>${esc(l.t)}</option>`).join('')}${g.name ? '</optgroup>' : ''}`).join('');
-    box.innerHTML = books.map(b => { const L = bookLessons(b); const f = FT[b.id] = FT[b.id] || { from: L[0].key, to: L[L.length - 1].key }; return `<div class="row small" style="margin-bottom:4px;flex-wrap:wrap"><b style="min-width:120px">${b.icon} ${esc(b.name)}</b><span>من</span><select class="inp" data-ff="${b.id}" style="flex:1;min-width:140px">${opts(b, f.from)}</select>${md === 'range' ? `<span>إلى</span><select class="inp" data-ft="${b.id}" style="flex:1;min-width:140px">${opts(b, f.to)}</select>` : '<span>إلى آخر ما درسه</span>'}</div>`; }).join('') || '<span class="small muted">اختر المواد</span>'; };
+    box.innerHTML = books.map(b => { const L = bookLessons(b); const f = FT[b.id] = FT[b.id] || {}; f.from = f.from || L[0].key; f.to = f.to || L[L.length - 1].key; return `<div class="row small" style="margin-bottom:4px;flex-wrap:wrap"><b style="min-width:120px">${b.icon} ${esc(b.name)}</b><span>من</span><select class="inp" data-ff="${b.id}" style="flex:1;min-width:140px">${opts(b, f.from)}</select>${md === 'range' ? `<span>إلى</span><select class="inp" data-ft="${b.id}" style="flex:1;min-width:140px">${opts(b, f.to)}</select>` : '<span>إلى آخر ما درسه</span>'}</div>`; }).join('') || '<span class="small muted">اختر المواد</span>'; };
   $('#qsft', m.el).onchange = e => { const t = e.target; if (t.dataset.ff) FT[t.dataset.ff].from = t.value; if (t.dataset.ft) FT[t.dataset.ft].to = t.value; };
   $('#qsm', m.el).onchange = drawFT;
   const drawBooks = () => { const B = examBooks(cids); $('#qsb', m.el).innerHTML = B.map(b => `<label class="chip"><input type="checkbox" value="${b.id}" ${['quran', 'noor'].includes(b.id) ? 'checked' : ''}> ${b.icon} ${esc(b.name)}</label>`).join('') || '<span class="small muted">اختر فصلاً</span>'; drawFT(); };
@@ -162,10 +174,12 @@ function examStartDialog(existing) {
   $('#qsgo', m.el).onclick = () => {
     const books = $$('#qsb input:checked', m.el).map(i => bookById(i.value)).filter(Boolean); if (!cids.length) return toast('اختر الفصل'); if (!books.length) return toast('اختر مادة واحدة على الأقل');
     const kind = $('#qsk', m.el).value, date = $('#qsd', m.el).value || todayISO(), tot = +$('#qst', m.el).value || 100, md = mode();
-    const scopeOf = b => md === 'only' ? { mode: 'progress', only: 1 } : md === 'recent' ? { mode: 'progress', recent: 30 } : md === 'from' ? { mode: 'fromProgress', from: (FT[b.id] || {}).from } : md === 'range' ? { mode: 'range', from: (FT[b.id] || {}).from, to: (FT[b.id] || {}).to } : { mode: 'progress' };
+    if (md === 'pick' && books.some(b => !((FT[b.id] || {}).lessons || []).length)) return toast('اختر الدروس لكل مادة');
+    const pp = paper(); if (pp === 'gen' && books.some(b => !Object.values(TY[b.id] || {}).some(n => +n))) return toast('حدد عدد الأسئلة لكل مادة');
+    const scopeOf = b => md === 'pick' ? { mode: 'pick' } : md === 'only' ? { mode: 'progress', only: 1 } : md === 'recent' ? { mode: 'progress', recent: 30 } : md === 'from' ? { mode: 'fromProgress', from: (FT[b.id] || {}).from } : md === 'range' ? { mode: 'range', from: (FT[b.id] || {}).from, to: (FT[b.id] || {}).to } : { mode: 'progress' };
     const ex = { id: uid('x'), kind, date, year: curYear(), classIds: cids, note: '', total: 0, createdBy: S.me ? S.me.name : '', createdRole: S.me ? S.me.role : '', locked: canAdmin(),
       title: (EXAM_KINDS[kind] || 'اختبار') + (kind === 'monthly' ? ' — ' + hijri(date).replace(/^\S+\s/, '') : ' — ' + curYear() + 'هـ'),
-      subjects: books.map(b => ({ id: uid('sb'), book: b.id, name: b.name, icon: b.icon, lessons: [], types: {}, questions: [], scope: scopeOf(b), itemsMode: true, itemsTotal: tot })) };
+      subjects: books.map(b => ({ id: uid('sb'), book: b.id, name: b.name, icon: b.icon, lessons: [], types: {}, questions: [], scope: scopeOf(b), perStudent: true, ...(pp === 'gen' ? { types: Object.fromEntries(Object.entries(TY[b.id] || {}).filter(([, n]) => +n).map(([t, n]) => [t, { count: +n, mark: 1 }])), genTotal: tot } : { itemsMode: true, itemsTotal: tot }), ...(md === 'pick' ? { lessons: FT[b.id].lessons.slice() } : {}) })) };
     examTotals(ex); save('exams', ex); m.close(); location.hash = '#/exams/run/' + ex.id;
   };
   return m;
@@ -184,7 +198,7 @@ function examRun(v, id) {
   const getR = sid => { const st = byId('students', sid); return getRes(ex.id, sid) || { id: resId(ex.id, sid), examId: ex.id, studentId: sid, classId: st.classId, date: ex.date, subj: {}, q: {} }; };
   const persist = r => { if (S.me && S.me.name) { r.examiner = S.me.name; r.examinerRole = S.me.role; } r.classId = (byId('students', r.studentId) || {}).classId || r.classId; r.date = ex.date; const t = resTotals(ex, r); r.total = t.total; r.pct = t.pct; r.grade = t.pct != null ? examGrade(t.pct) : ''; save('results', r); };
   const done = studs.filter(s => { const r = getRes(ex.id, s.id); return r && (r.absent || resTotals(ex, r).pct != null); }).length;
-  v.innerHTML = `<div class="page-head"><h2>🎯 اختبار الطلاب: ${esc(ex.title)}</h2><span class="sp"></span><a class="btn light" href="#/exams/grade/${ex.id}">📋 جدول الدرجات</a><a class="btn ghost" href="#/exams">↩️ الاختبارات</a></div>
+  v.innerHTML = `<div class="page-head"><h2>🎯 اختبار الطلاب: ${esc(ex.title)}</h2><span class="sp"></span><a class="btn light" href="#/exams/grade/${ex.id}">📋 جدول الدرجات</a><a class="btn ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>
     <div class="daybar"><select class="inp" id="xrc" style="width:auto;font-weight:700">${classes.map(c => `<option value="${c.id}" ${c.id === st0.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <span class="chip">${EXAM_KIND_ICON[ex.kind] || ''} ${EXAM_KINDS[ex.kind] || ''}</span><span class="chip">${fmtDate(ex.date)}</span>${ex.locked ? '<span class="chip">🔒 من الإدارة</span>' : ''}<span style="flex:1"></span>
       <span class="small">اختُبر <b>${toAr(done)}</b> من ${toAr(studs.length)}</span><div class="prog" style="width:120px"><i style="width:${studs.length ? done / studs.length * 100 : 0}%"></i></div>
@@ -195,14 +209,14 @@ function examRun(v, id) {
   };
   const goList = () => { st0.sid = ''; st0.list = true; drawList(); drawPanel(); const l = $('.xr-list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const drawPanel = () => {
-    const box = $('#xrp'); const st = byId('students', st0.sid); if (!st) { box.innerHTML = '<div class="card empty"><span class="e">👦</span>اختر الطالب من القائمة لاختباره<br><br><a class="btn ghost" href="#/exams">🚪 خروج من الاختبار</a></div>'; return; }
+    const box = $('#xrp'); const st = byId('students', st0.sid); if (!st) { box.innerHTML = '<div class="card empty"><span class="e">👦</span>اختر الطالب من القائمة لاختباره<br><br><a class="btn ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>'; return; }
     const r = getR(st.id); r.q = r.q || {}; r.subj = r.subj || {};
     const pex = personalExam(ex, st, r); if (pex._changed) persist(r);
     const idx = studs.findIndex(s => s.id === st.id);
     const live = () => { const t = resTotals(ex, r); const el = $('#xrt'); if (el) el.innerHTML = r.absent ? '<span class="chip red">غائب عن الاختبار</span>' : t.pct != null ? `<span class="chip gold" style="font-size:17px">الدرجة: <b>${toAr(t.total)}</b> من ${toAr(pex.total)}</span><span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)};font-size:17px">${examGrade(t.pct)} ${toAr(Math.round(t.pct))}٪</span>` : `<span class="chip gray">من ${toAr(pex.total)} — لم يُصحَّح بعد</span>`; pex.subjects.forEach(s => { const e = $(`[data-xst="${s.id}"]`); if (e) e.textContent = (r.subj[s.id] != null && r.subj[s.id] !== '' ? toAr(r.subj[s.id]) : '—') + ' / ' + toAr(s.total); }); };
     let n = 0;
     box.innerHTML = `<div class="card">
-      <div class="row" style="justify-content:flex-end;gap:6px;margin-bottom:6px"><button class="btn sm light" data-x="back">↩️ رجوع لقائمة الطلاب</button><a class="btn sm ghost" href="#/exams">🚪 خروج من الاختبار</a></div>
+      <div class="row" style="justify-content:flex-end;gap:6px;margin-bottom:6px"><button class="btn sm light" data-x="back">↩️ رجوع لقائمة الطلاب</button><a class="btn sm ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>
       <div class="row" style="flex-wrap:wrap"><span style="font-size:30px">👦</span><div style="flex:1;min-width:180px"><b style="font-size:21px">${esc(st.name)}</b><div class="small muted">${esc((classOf(st) || {}).name || '')}${r.examiner ? ' · المختبِر: ' + esc(r.examiner) : ''}</div></div><div class="row" id="xrt"></div></div>
       <div class="row" style="margin-top:8px;flex-wrap:wrap"><label class="chip"><input type="checkbox" id="xrabs" ${r.absent ? 'checked' : ''}> 🚫 غائب عن الاختبار</label><button class="btn sm light" data-x="paper">📄 ورقته</button><button class="btn sm light" data-x="ans">✅ نموذج إجابته</button>${pex.subjects.some(s => s.book === 'quran') ? '<button class="btn sm light" data-x="quran">📖 أخطاؤه السابقة في القرآن</button>' : ''}${isPersonal(ex) && canEditExam(ex) ? '<button class="btn sm ghost" data-x="regen">🔄 ورقة جديدة حسب آخر متابعة</button>' : ''}</div></div>
       <div id="xrq" ${r.absent ? 'style="opacity:.45;pointer-events:none"' : ''}>${pex.subjects.map(s => `<div class="card xr-sub"><div class="row" style="margin-bottom:6px"><span style="font-size:26px">${s.icon}</span><div style="flex:1"><b style="font-size:18.5px">${esc(s.name)}</b>${s.personal || s.scopeText ? `<div class="small muted">📈 ${esc(s.scopeText || '')}</div>` : ''}</div><span class="chip gold" data-xst="${s.id}"></span><button class="btn sm light" data-full="${s.id}" title="الدرجة الكاملة لكل أسئلة المادة">✔️ الكل</button></div>
@@ -210,7 +224,7 @@ function examRun(v, id) {
           <div class="xr-g"><button type="button" class="btn sm ${g != null && +g >= q.mark ? '' : 'light'}" data-v="${q.mark}">✔️</button><button type="button" class="btn sm ${g != null && +g > 0 && +g < q.mark ? 'gold' : 'light'}" data-v="${r05(q.mark / 2)}">½</button><button type="button" class="btn sm ${g != null && +g === 0 ? 'red' : 'light'}" data-v="0">✖️</button><input class="inp" type="number" step=".5" min="0" max="${q.mark}" value="${g != null ? g : ''}" style="width:62px;text-align:center;padding:5px"><small class="muted">من ${toAr(q.mark)}</small></div></div>`; }).join('') || '<div class="small muted">لا توجد أسئلة لهذه المادة (لا توجد متابعة مسجلة للطالب فيها)</div>'}</div>`).join('')}</div>
       <div class="card"><div class="field"><label>📝 ملاحظات المختبِر</label><input class="inp" id="xrn" value="${esc(r.notes || '')}" placeholder="ملاحظة تظهر في التقرير"></div>
         <div class="toggle-row"><span>👪 إظهار ورقة الاختبار والنتيجة لولي الأمر في صفحة الطالب</span><label class="switch"><input type="checkbox" id="xrpp" ${r.paperParent ? 'checked' : ''}><span></span></label></div>
-        <div class="row" style="margin-top:10px"><button class="btn light" id="xrprev" ${idx <= 0 ? 'disabled' : ''}>➡️ السابق</button><button class="btn light" id="xrback">↩️ قائمة الطلاب</button><a class="btn ghost" href="#/exams">🚪 خروج</a><span style="flex:1"></span><button class="btn" id="xrnext">💾 حفظ ${idx < studs.length - 1 ? 'والتالي ⬅️' : '✔️'}</button></div></div>`;
+        <div class="row" style="margin-top:10px"><button class="btn light" id="xrprev" ${idx <= 0 ? 'disabled' : ''}>➡️ السابق</button><button class="btn light" id="xrback">↩️ قائمة الطلاب</button><a class="btn ghost" href="#/exams">🏠 الاختبارات</a><span style="flex:1"></span><button class="btn" id="xrnext">💾 حفظ ${idx < studs.length - 1 ? 'والتالي ⬅️' : '✔️'}</button></div></div>`;
     const sumSub = s => { const qs = (s.questions || []).filter(q => r.q[q.id] != null && r.q[q.id] !== ''); if (qs.length) r.subj[s.id] = r05(qs.reduce((a, q) => a + (+r.q[q.id] || 0), 0)); else delete r.subj[s.id]; };
     const setQ = (row, val) => { const s = pex.subjects.find(x => x.id === row.dataset.s); const q = s.questions.find(x => x.id === row.dataset.q); if (val === '' || val == null) delete r.q[q.id]; else r.q[q.id] = Math.min(q.mark, Math.max(0, r05(+val))); const g = r.q[q.id]; $('input', row).value = g != null ? g : ''; const [b1, b2, b3] = $$('.xr-g button', row); b1.className = 'btn sm ' + (g != null && g >= q.mark ? '' : 'light'); b2.className = 'btn sm ' + (g != null && g > 0 && g < q.mark ? 'gold' : 'light'); b3.className = 'btn sm ' + (g === 0 ? 'red' : 'light'); sumSub(s); persist(r); live(); drawList(); };
     const q = $('#xrq');

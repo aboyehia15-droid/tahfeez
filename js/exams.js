@@ -115,7 +115,7 @@ function genOne(b, type, L) {
 }
 
 /* ——— ورقة الاختبار ——— */
-function examTotals(ex) { (ex.subjects || []).forEach(s => s.total = s.itemsMode ? +s.itemsTotal || 0 : r05((s.questions || []).reduce((a, q) => a + (+q.mark || 0), 0))); ex.total = r05((ex.subjects || []).reduce((a, s) => a + s.total, 0)); return ex.total; }
+function examTotals(ex) { (ex.subjects || []).forEach(s => s.total = s.itemsMode ? +s.itemsTotal || 0 : s.genTotal != null && !(s.questions || []).length ? +s.genTotal || 0 : r05((s.questions || []).reduce((a, q) => a + (+q.mark || 0), 0))); ex.total = r05((ex.subjects || []).reduce((a, s) => a + s.total, 0)); return ex.total; }
 function qHTML(q, n, ans, b, got) {
   const A = v => ans ? `<span class="ans">${esc(v)}</span>` : '';
   const mk = got != null && got !== '' ? `<span class="qmark" style="color:${+got >= q.mark ? '#2c8a4b' : +got > 0 ? '#d9a21b' : '#d1495b'};font-weight:800">(${toAr(got)} من ${toAr(q.mark)})</span>` : `<span class="qmark">(${toAr(q.mark)} ${q.mark > 2 || q.mark < 1 ? 'درجات' : 'درجة'})</span>`;

@@ -59,7 +59,7 @@ function examBuilder(v, id) {
   const autoTitle = () => (EXAM_KINDS[ex.kind] || 'اختبار') + (ex.kind === 'monthly' ? ' — ' + hijri(ex.date).replace(/^\S+\s/, '') : ' — ' + curYear() + 'هـ');
   if (!ex.title) ex.title = autoTitle();
   examTotals(ex);
-  v.innerHTML = `<div class="page-head"><h2>${ex.id ? '✏️ تعديل اختبار' : '➕ اختبار جديد'}</h2><span class="sp"></span><a class="btn ghost" href="#/exams" id="xback">↩️ رجوع</a></div>
+  v.innerHTML = `<div class="page-head"><h2>${ex.id ? '✏️ تعديل اختبار' : '➕ اختبار جديد'}</h2><span class="sp"></span><a class="btn ghost" href="#/exams" id="xback">🏠 صفحة الاختبارات الرئيسية</a></div>
     <div class="card"><h3>📋 بيانات الاختبار</h3><div class="grid g3">
       <div class="field"><label>نوع الاختبار</label><select class="inp" id="xk">${Object.entries(EXAM_KINDS).map(([k, t]) => `<option value="${k}" ${ex.kind === k ? 'selected' : ''}>${EXAM_KIND_ICON[k]} ${t}</option>`).join('')}</select></div>
       <div class="field"><label>عنوان الاختبار</label><input class="inp" id="xt" value="${esc(ex.title)}"></div>
@@ -139,7 +139,7 @@ function examGrading(v, id) {
   if (!classes.some(c => c.id === GRADE_CLS)) GRADE_CLS = (classes[0] || {}).id || '';
   const studs = examStudents(ex, GRADE_CLS);
   const hasQuran = ex.subjects.some(s => s.book === 'quran');
-  v.innerHTML = `<div class="page-head"><h2>📝 رصد درجات: ${esc(ex.title)}</h2><span class="sp"></span><a class="btn" href="#/exams/run/${ex.id}">🎯 اختبار الطلاب واحداً واحداً</a><a class="btn ghost" href="#/exams">↩️ الاختبارات</a></div>
+  v.innerHTML = `<div class="page-head"><h2>📝 رصد درجات: ${esc(ex.title)}</h2><span class="sp"></span><a class="btn" href="#/exams/run/${ex.id}">🎯 اختبار الطلاب واحداً واحداً</a><a class="btn ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>
     <div class="daybar"><select class="inp" id="gcls" style="width:auto;font-weight:700">${classes.map(c => `<option value="${c.id}" ${c.id === GRADE_CLS ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <span class="chip">${EXAM_KINDS[ex.kind]}</span><span class="chip">${fmtDate(ex.date)}</span><span class="chip gold">من ${toAr(ex.total)}</span><span style="flex:1"></span>
       <button class="btn sm light" id="gpaper">📄 النموذج</button><button class="btn sm light" id="gans">✅ الإجابة</button><button class="btn sm" id="grep">📊 تقرير الدرجات</button><button class="btn sm wa" id="gwa">💬 إرسال النتائج</button></div>
