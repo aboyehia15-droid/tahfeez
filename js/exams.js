@@ -30,7 +30,7 @@ const bookById = id => examBooks().find(b => b.id === id);
 const bookLessons = b => b.groups.flatMap(g => g.lessons);
 
 const QTYPES = {
-  quran: [['recite', 'تسميع من موضع', 'oral'], ['complete', 'أكمل الآية', 'written'], ['next', 'اذكر الآية التالية', 'oral'], ['which', 'اختر اسم السورة', 'written'], ['order', 'رتّب السور حسب المصحف', 'written'], ['ayat', 'كم عدد آيات السورة؟', 'written']],
+  quran: [['full', 'تسميع السورة كاملة', 'oral'], ['recite', 'تسميع من موضع', 'oral'], ['complete', 'أكمل الآية', 'written'], ['next', 'اذكر الآية التالية', 'oral'], ['which', 'اختر اسم السورة', 'written'], ['order', 'رتّب السور حسب المصحف', 'written'], ['ayat', 'كم عدد آيات السورة؟', 'written']],
   noor: [['read', 'اقرأ ما يلي', 'oral'], ['circle', 'ضع دائرة حول ما يُطلب', 'written'], ['dictate', 'إملاء: اكتب ما تسمع', 'written']],
   zad: [['oral', 'أجب / سمّع شفهياً', 'oral'], ['mcq', 'اختر الإجابة الصحيحة', 'written'], ['tf', 'ضع ✓ أو ✗', 'written']],
   letters: [['first', 'اكتب الحرف الأول من الكلمة', 'written'], ['circle', 'ضع دائرة حول الحرف', 'written'], ['match', 'صِل الحرف بالكلمة', 'written'], ['dictate', 'اكتب الحرف الذي تسمعه', 'written'], ['say', 'انطق الحرف بالحركات', 'oral']],
@@ -63,6 +63,7 @@ function genOne(b, type, L) {
   if (k === 'quran') {
     const surs = L.map(l => l.s);
     const s = pick(surs); const c = Q.count(s); const txt = ayahTextAvailable(s);
+    if (type === 'full') return { text: `سمّع سورة ${Q.names[s - 1]} كاملة (${toAr(c)} ${c > 10 ? 'آية' : 'آيات'})`, answer: `سورة ${Q.names[s - 1]} من آية ١ إلى ${toAr(c)}`, s, a1: 1, a2: c };
     if (type === 'recite') { const a = 1 + Math.floor(Math.random() * Math.max(1, c - 2)); const a2 = Math.min(c, a + Math.max(2, Math.min(5, Math.round(c / 3)))); return { text: `سمّع من قوله تعالى: ﴿${txt ? txt[a - 1].split(' ').slice(0, 4).join(' ') : ''}…﴾ (سورة ${Q.names[s - 1]} آية ${toAr(a)})`, answer: `سورة ${Q.names[s - 1]} من آية ${toAr(a)} إلى ${toAr(a2)}`, s, a1: a, a2 }; }
     if (type === 'complete' && txt) { let a = 1 + Math.floor(Math.random() * c); const w = txt[a - 1].split(' '); if (w.length < 4 && c > 1) { a = a < c ? a + 1 : a - 1; } const ww = txt[a - 1].split(' '); const cut = Math.max(2, Math.ceil(ww.length / 2)); return { text: `أكمل قوله تعالى: ﴿${ww.slice(0, cut).join(' ')} …………………﴾`, answer: ww.slice(cut).join(' ') || '—', s, a1: a, quranText: true }; }
     if (type === 'next' && txt && c > 1) { const a = 1 + Math.floor(Math.random() * (c - 1)); return { text: `ما الآية التي تلي قوله تعالى: ﴿${txt[a - 1]}﴾؟`, answer: txt[a], s, a1: a + 1, quranText: true }; }
@@ -115,9 +116,9 @@ function genOne(b, type, L) {
 
 /* ——— ورقة الاختبار ——— */
 function examTotals(ex) { (ex.subjects || []).forEach(s => s.total = r05((s.questions || []).reduce((a, q) => a + (+q.mark || 0), 0))); ex.total = r05((ex.subjects || []).reduce((a, s) => a + s.total, 0)); return ex.total; }
-function qHTML(q, n, ans, b) {
+function qHTML(q, n, ans, b, got) {
   const A = v => ans ? `<span class="ans">${esc(v)}</span>` : '';
-  const mk = `<span class="qmark">(${toAr(q.mark)} ${q.mark > 2 || q.mark < 1 ? 'درجات' : 'درجة'})</span>`;
+  const mk = got != null && got !== '' ? `<span class="qmark" style="color:${+got >= q.mark ? '#2c8a4b' : +got > 0 ? '#d9a21b' : '#d1495b'};font-weight:800">(${toAr(got)} من ${toAr(q.mark)})</span>` : `<span class="qmark">(${toAr(q.mark)} ${q.mark > 2 || q.mark < 1 ? 'درجات' : 'درجة'})</span>`;
   let body = '';
   if (q.big) body += `<div class="qbig">${q.big.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
   if (q.bigText) body += `<div class="qbig"><span style="font-size:40px">${esc(q.bigText)}</span></div>`;
@@ -135,14 +136,14 @@ function qHTML(q, n, ans, b) {
   return `<div class="q"><div class="qh"><b class="qn">${toAr(n)}</b><span class="qt ${q.quranText ? 'qq' : ''}">${esc(q.text)}</span>${mk}</div>${body}</div>`;
 }
 function examPaperHTML(ex, opt = {}) {
-  examTotals(ex); const st = S.settings; const ans = !!opt.answers;
+  examTotals(ex); const st = S.settings; const ans = !!opt.answers; const RS = opt.res || null; const RT = RS ? resTotals(ex, RS) : null;
   const cls = (ex.classIds || []).map(id => (byId('classes', id) || {}).name).filter(Boolean).join('، ');
   let n = 0;
   return `<div class="paper">
     <div class="rep-head"><img src="${logoR()}" alt=""><div class="c"><h2>${esc(ex.title)}${ans ? ' — نموذج الإجابة' : ''}</h2><div>${esc(st.complexName)} — ${esc(st.programName)}</div><div>${EXAM_KINDS[ex.kind] || ''} · ${fmtDate(ex.date)} · ${hijri(ex.date)}</div></div><img src="${logoL()}" alt=""></div>
-    <div class="pinfo"><div>اسم الطالب: <span class="line">${opt.student ? esc(opt.student.name) : ''}</span></div><div>الفصل: <span class="line">${opt.student ? esc((classOf(opt.student) || {}).name || '') : esc(cls)}</span></div><div>الدرجة: <span class="score">${ans ? toAr(ex.total) : ''}</span> / ${toAr(ex.total)}</div></div>
+    <div class="pinfo"><div>اسم الطالب: <span class="line">${opt.student ? esc(opt.student.name) : ''}</span></div><div>الفصل: <span class="line">${opt.student ? esc((classOf(opt.student) || {}).name || '') : esc(cls)}</span></div><div>الدرجة: <span class="score">${ans ? toAr(ex.total) : RT && RT.pct != null ? toAr(RT.total) : ''}</span> / ${toAr(ex.total)}</div></div>
     ${ex.note ? `<div class="pnote">${esc(ex.note)}</div>` : ''}
-    ${(ex.subjects || []).map(s => `<div class="psec"><div class="psh"><span>${s.icon} ${esc(s.name)}</span><span class="pst">${toAr(s.total)} ${s.total > 2 ? 'درجات' : 'درجة'}</span></div>${(s.questions || []).map(q => qHTML(q, ++n, ans, s)).join('')}</div>`).join('')}
+    ${(ex.subjects || []).map(s => `<div class="psec"><div class="psh"><span>${s.icon} ${esc(s.name)}${s.personal && s.scopeText ? ` <small style="font-weight:400">(${esc(s.scopeText)})</small>` : ''}</span><span class="pst">${RT && RT.subj[s.id] != null ? toAr(RT.subj[s.id]) + ' من ' : ''}${toAr(s.total)} ${s.total > 2 ? 'درجات' : 'درجة'}</span></div>${(s.questions || []).map(q => qHTML(q, ++n, ans, s, RS && RS.q ? RS.q[q.id] : null)).join('')}</div>`).join('')}
     <div class="rep-foot"><span>المعلم: ....................</span><span>المصحح: ....................</span><span>المشرف: ${esc(st.supervisor || '....................')}</span></div>
   </div>`;
 }

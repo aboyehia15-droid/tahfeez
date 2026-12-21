@@ -313,6 +313,14 @@ function route_(r) {
     var rows = r.rows || [];
     if (r.table === 'internal') { if (!perm_(me, 'follower')) return { ok: false, error: 'ليست لديك صلاحية المتابعة الداخلية' }; rows.forEach(function (x) { x.enteredBy = me.id; }); }
     if (r.table === 'exams' && !perm_(me, 'examsCreate')) return { ok: false, error: 'ليست لديك صلاحية إنشاء الاختبارات' };
+    if (r.table === 'exams' && me.role === 'teacher') { // اختبارات الإدارة المقفلة لا يعدّلها المعلم، ولا ينشئ إلا إن سمح المدير
+      var st4 = settings_(); if (st4.teacherExams === false) return { ok: false, error: 'إنشاء الاختبارات للمعلمين غير مسموح' };
+      var curEx = readAll_('exams');
+      rows = rows.filter(function (x) { var o = curEx.filter(function (e) { return e.id === x.id; })[0]; return !(o && o.locked); });
+      rows.forEach(function (x) { x.locked = false; });
+      if (!rows.length) return { ok: false, error: 'هذا الاختبار وضعته الإدارة ولا يمكن تعديله' };
+      r.rows = rows;
+    }
     if (r.table === 'students' && me.role !== 'admin' && !perm_(me, 'studentsEdit') && !perm_(me, 'studentsArchive') && !perm_(me, 'daily')) return { ok: false, error: 'ليست لديك صلاحية تعديل الطلاب' };
     if ((r.table === 'payments' || r.table === 'receipts') && !perm_(me, 'fees')) return { ok: false, error: 'ليست لديك صلاحية الرسوم' };
     if (r.table === 'classes' && me.role === 'teacher') { // المعلم يغيّر مناهج فصله فقط، ولا يمس باقي بيانات الفصل
@@ -343,6 +351,7 @@ function route_(r) {
 
   if (a === 'del') {
     if (me.role === 'teacher' && ['records', 'results', 'exams', 'outbox', 'internal'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
+    if (r.table === 'exams' && me.role === 'teacher' && readAll_('exams').some(function (e) { return e.locked && (r.ids || []).indexOf(e.id) >= 0; })) return { ok: false, error: 'هذا الاختبار وضعته الإدارة ولا يمكن حذفه' };
     var sh = sheet_(r.table);
     var last = sh.getLastRow();
     if (last >= 2) {

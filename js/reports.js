@@ -261,7 +261,7 @@ function examReportControls() {
   const exs = examsForReport(); if (!exs.some(e => e.id === REP.exam)) REP.exam = (exs[0] || {}).id || '';
   REP.show = REP.show || examShowOpts();
   return `<div class="grid g3" style="margin-top:6px"><div class="field"><label>الاختبار</label><select class="inp" id="rexam">${exs.map(e => `<option value="${e.id}" ${REP.exam === e.id ? 'selected' : ''}>${EXAM_KIND_ICON[e.kind] || ''} ${esc(e.title)} (${fmtDate(e.date, false)})</option>`).join('') || '<option value="">لا توجد اختبارات</option>'}</select></div></div>
-    <div class="row small" style="margin-top:6px"><b>يُعرض في التقرير:</b>${REPORT_SHOW.filter(([k]) => REP.type === 'exam' || ['pct', 'grade', 'rank', 'notes'].includes(k)).map(([k, t]) => `<label class="chip"><input type="checkbox" class="rshow" value="${k}" ${REP.show[k] ? 'checked' : ''}> ${t}</label>`).join('')}${REP.type === 'exam' ? `<label class="chip gold"><input type="checkbox" id="rall" ${REP.allStu ? 'checked' : ''}> جميع طلاب الفصل</label>` : ''}</div>`;
+    <div class="row small" style="margin-top:6px"><b>يُعرض في التقرير:</b>${REPORT_SHOW.filter(([k]) => REP.type === 'exam' || ['mark', 'pct', 'grade', 'rank', 'notes'].includes(k)).map(([k, t]) => `<label class="chip"><input type="checkbox" class="rshow" value="${k}" ${REP.show[k] ? 'checked' : ''}> ${t}</label>`).join('')}${REP.type === 'exam' ? `<label class="chip gold"><input type="checkbox" id="rall" ${REP.allStu ? 'checked' : ''}> جميع طلاب الفصل</label>` : ''}</div>`;
 }
 function examReportOut(studs, perStudent) {
   const ex = byId('exams', REP.exam); if (!ex) return '<div class="card empty"><span class="e">📝</span>لا توجد اختبارات — أنشئ اختباراً من شاشة الاختبارات</div>';
