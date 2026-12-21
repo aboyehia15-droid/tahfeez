@@ -621,11 +621,13 @@ body.rec-open #ibt-portal-sp{display:none!important}
 @media (max-width:760px){.rc-b button{padding:8px 10px}.rc-nm{min-width:100%}}
 /* شاشة اختبار الطلاب */
 .xr-grid{display:grid;grid-template-columns:270px 1fr;gap:12px;align-items:start}
-.xr-list{position:sticky;top:8px;max-height:calc(100vh - 30px);overflow:auto;padding:8px;display:flex;flex-direction:column;gap:4px}
+.xr-list{position:sticky;top:8px;max-height:calc(100vh - 30px);overflow:auto;padding:8px}
 .xr-st{display:flex;align-items:center;gap:6px;width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;font:inherit;cursor:pointer;text-align:right}
 .xr-st .n{color:var(--muted);font-size:13px;min-width:18px}.xr-st .nm{flex:1;font-weight:700}
 .xr-st.on{background:#e6f4f1;border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset}
 .xr-q{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
 .xr-q .qq{font-family:var(--quran),serif;font-size:20px}
 .xr-g{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-@media (max-width:860px){.xr-grid{grid-template-columns:1fr}.xr-list{position:static;max-height:none;flex-direction:row;overflow-x:auto;flex-wrap:nowrap}.xr-st{width:auto;flex:0 0 auto;white-space:nowrap}.xr-g{width:100%;justify-content:flex-end}}
+@media (max-width:860px){.xr-grid{grid-template-columns:1fr}.xr-list{position:static}.xr-g{width:100%;justify-content:flex-end}}
+.xr-names{display:flex;flex-direction:column;gap:4px}
+@media (max-width:860px){.xr-list{max-height:220px;overflow:auto}.xr-names{flex-direction:row;flex-wrap:wrap}.xr-st{width:auto;flex:1 1 150px;white-space:normal}}

@@ -115,7 +115,7 @@ function genOne(b, type, L) {
 }
 
 /* ——— ورقة الاختبار ——— */
-function examTotals(ex) { (ex.subjects || []).forEach(s => s.total = r05((s.questions || []).reduce((a, q) => a + (+q.mark || 0), 0))); ex.total = r05((ex.subjects || []).reduce((a, s) => a + s.total, 0)); return ex.total; }
+function examTotals(ex) { (ex.subjects || []).forEach(s => s.total = s.itemsMode ? +s.itemsTotal || 0 : r05((s.questions || []).reduce((a, q) => a + (+q.mark || 0), 0))); ex.total = r05((ex.subjects || []).reduce((a, s) => a + s.total, 0)); return ex.total; }
 function qHTML(q, n, ans, b, got) {
   const A = v => ans ? `<span class="ans">${esc(v)}</span>` : '';
   const mk = got != null && got !== '' ? `<span class="qmark" style="color:${+got >= q.mark ? '#2c8a4b' : +got > 0 ? '#d9a21b' : '#d1495b'};font-weight:800">(${toAr(got)} من ${toAr(q.mark)})</span>` : `<span class="qmark">(${toAr(q.mark)} ${q.mark > 2 || q.mark < 1 ? 'درجات' : 'درجة'})</span>`;
@@ -130,7 +130,7 @@ function qHTML(q, n, ans, b, got) {
   if (q.tf) body += `<div class="qopts"><span class="${ans && q.answer === '✓' ? 'ok' : ''}">✓</span><span class="${ans && q.answer === '✗' ? 'ok' : ''}">✗</span></div>`;
   if (q.box) body += `<i class="obox big">${ans ? esc(q.answer) : ''}</i>`;
   if (q.lines || (q.mode === 'written' && !q.opts && !q.items && !q.pairs && !q.seq && !q.tf && !q.box)) body += ans ? `<div>${A(q.answer)}</div>` : '<div class="qlines">' + '<div></div>'.repeat(q.lines || 1) + '</div>';
-  if (q.mode === 'oral') body += `<div class="qoral"><span>🗣️ شفهي</span>${ans ? A(q.answer) : '<span class="tick">☐ أتقن</span><span class="tick">☐ أتقن جزئياً</span><span class="tick">☐ يحتاج متابعة</span>'}</div>`;
+  if (q.mode === 'oral' && (ans || got == null || got === '')) body += `<div class="qoral"><span>🗣️ شفهي</span>${ans ? A(q.answer) : '<span class="tick">☐ أتقن</span><span class="tick">☐ أتقن جزئياً</span><span class="tick">☐ يحتاج متابعة</span>'}</div>`;
   if (q.dictate && ans) body += `<div class="small">يُملى: <b>${esc(q.dictate)}</b></div>`;
   if (ans && (q.opts || q.tf) && !q.items) body += `<div>${A('الإجابة: ' + q.answer)}</div>`;
   return `<div class="q"><div class="qh"><b class="qn">${toAr(n)}</b><span class="qt ${q.quranText ? 'qq' : ''}">${esc(q.text)}</span>${mk}</div>${body}</div>`;
