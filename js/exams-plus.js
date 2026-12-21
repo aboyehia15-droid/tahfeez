@@ -3,6 +3,8 @@
 const SCOPE_MODES = [['pick', '📌 دروس / سور أختارها'], ['progress', '📈 من البداية إلى آخر ما درسه الطالب'], ['fromProgress', '📍 من موضع أحدده إلى آخر ما درسه الطالب'], ['range', '↔️ من … إلى … (أحدده)']];
 const isProgScope = s => !!(s && s.scope && ['progress', 'fromProgress'].includes(s.scope.mode));
 const isPersonal = ex => (ex.subjects || []).some(isProgScope);
+/* الفصول التي يختبر طلابها: المدير والمشرف كل الفصول، ومعلم المتابعة الداخلية فصوله التي يتابعها، والمعلم فصوله */
+function examClasses() { if (canAdmin()) return T('classes').slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar')); const m = myClasses().slice(); if (can('follower') && typeof intClasses === 'function') intClasses().forEach(c => { if (!m.some(x => x.id === c.id)) m.push(c); }); return m; }
 function canEditExam(ex) { return canEditExams() && (canAdmin() || !(ex && ex.locked)); }
 
 /* ما درسه الطالب من كتاب معيّن حسب سجل المتابعة اليومية */
@@ -79,7 +81,7 @@ function examineStudent(ex, st, r, persist) {
   const hasQuran = pex.subjects.some(s => s.book === 'quran');
   const t = resTotals(pex, r);
   const m = modal({ title: '🎯 اختبار الطالب: ' + esc(st.name), wide: true, body: `
-    <div class="row small" style="margin-bottom:8px"><span class="chip">${EXAM_KIND_ICON[ex.kind] || '📝'} ${esc(ex.title)}</span><span class="chip">${fmtDate(ex.date)}</span><span class="chip gold">من ${toAr(pex.total)}</span>${t.pct != null ? `<span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)}">الدرجة ${toAr(t.total)} — ${examGrade(t.pct)}</span>` : '<span class="chip gray">لم يُصحَّح بعد</span>'}</div>
+    <div class="row small" style="margin-bottom:8px"><span class="chip">${EXAM_KIND_ICON[ex.kind] || '📝'} ${esc(ex.title)}</span><span class="chip">${fmtDate(ex.date)}</span><span class="chip gold">من ${toAr(pex.total)}</span>${r.examiner ? `<span class="chip">المختبِر: ${esc(r.examiner)}</span>` : ''}${t.pct != null ? `<span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)}">الدرجة ${toAr(t.total)} — ${examGrade(t.pct)}</span>` : '<span class="chip gray">لم يُصحَّح بعد</span>'}</div>
     ${pex.subjects.map(s => `<div class="row small" style="padding:5px 0;border-bottom:1px dashed var(--line)"><b>${s.icon} ${esc(s.name)}</b><span class="muted" style="flex:1">${s.personal ? '📈 ' + esc(s.scopeText || '') : esc(scopeLabel(bookById(s.book) || { groups: [] }, s.lessons) || '')}</span><span>${toAr((s.questions || []).length)} سؤالاً — ${toAr(s.total)} درجة</span></div>`).join('')}
     <div class="row" style="margin-top:12px;flex-wrap:wrap;justify-content:center"><button class="btn light" data-x="paper">📄 ورقة الطالب</button><button class="btn light" data-x="ans">✅ نموذج إجابته</button><button class="btn" data-x="grade">📝 التصحيح ورصد الدرجة</button>${hasQuran ? '<button class="btn light" data-x="quran">📖 القرآن وأخطاؤه السابقة</button>' : ''}${isPersonal(ex) && canEditExam(ex) ? '<button class="btn sm ghost" data-x="regen">🔄 ورقة جديدة للطالب</button>' : ''}</div>
     <div class="toggle-row" style="margin-top:12px"><span>👪 إظهار ورقة الاختبار بدرجته لولي الأمر في صفحة الطالب</span><label class="switch"><input type="checkbox" id="xpp" ${r.paperParent ? 'checked' : ''}><span></span></label></div>`, foot: false });

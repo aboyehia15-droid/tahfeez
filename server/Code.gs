@@ -288,9 +288,10 @@ function route_(r) {
       var folT = perm_(me, 'follower'); // المعلم المتابِع يرى طلاب كل الفصول ليتابعهم
       if (!folT) data.students = data.students.filter(function (s) { return my.indexOf(s.classId) >= 0; });
       data.internal = (data.internal || []).filter(function (x) { return my.indexOf(x.classId) >= 0 || x.fid === me.id || x.enteredBy === me.id || x.kind === 'ttg'; }); // المجموعات العلاجية للاطلاع
-      data.records = data.records.filter(function (x) { return my.indexOf(x.classId) >= 0; });
-      data.results = data.results.filter(function (x) { return my.indexOf(x.classId) >= 0; });
-      data.exams = data.exams.filter(function (e) { return (e.classIds || []).some(function (c) { return my.indexOf(c) >= 0; }); });
+      var myX = folT ? data.classes.map(function (c) { return c.id; }) : my; // معلم المتابعة الداخلية يختبر طلاب الفصول التي يتابعها
+      data.records = data.records.filter(function (x) { return myX.indexOf(x.classId) >= 0; });
+      data.results = data.results.filter(function (x) { return myX.indexOf(x.classId) >= 0; });
+      data.exams = data.exams.filter(function (e) { return (e.classIds || []).some(function (c) { return myX.indexOf(c) >= 0; }); });
       data.outbox = data.outbox.filter(function (x) { return x.by === me.id; });
       data.receipts = [];
       data.payments = []; data.invites = [];
