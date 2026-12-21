@@ -115,11 +115,11 @@ function examsQuickReport(cid) {
     const ex = byId('exams', exId); if (ex) examTotals(ex);
     $('#qxr', m.el).innerHTML = `<div class="row" style="margin-bottom:10px;flex-wrap:wrap"><select class="inp" id="qxk" style="width:auto"><option value="">📋 كل الاختبارات</option>${Object.entries(EXAM_KINDS).map(([k, t]) => `<option value="${k}" ${kind === k ? 'selected' : ''}>${EXAM_KIND_ICON[k]} ${t}</option>`).join('')}</select>
       <select class="inp" id="qxe" style="flex:1;min-width:180px">${list.map(e => `<option value="${e.id}" ${e.id === exId ? 'selected' : ''}>${EXAM_KIND_ICON[e.kind] || ''} ${esc(e.title)} (${fmtDate(e.date, false)})</option>`).join('') || '<option value="">لا توجد اختبارات من هذا النوع</option>'}</select>
-      ${ex ? `<a class="btn sm" href="#/exams/grade/${ex.id}" id="qxg">📝 رصد الدرجات</a><button class="btn sm light" id="qxp">🖨️ طباعة</button>` : ''}</div>
+      ${ex ? `<a class="btn sm gold" href="#/exams/run/${ex.id}" id="qxg">🎯 اختبار الطلاب</a><a class="btn sm" href="#/exams/grade/${ex.id}" id="qxg2">📋 جدول الدرجات</a><button class="btn sm light" id="qxp">🖨️ طباعة</button>` : ''}</div>
       ${ex ? `<div class="report" id="qxs">${examClassSheet(ex, cid, examShowOpts())}</div>` : '<div class="card empty"><span class="e">📝</span>لا توجد اختبارات لهذا الفصل' + (kind ? ' من هذا النوع' : '') + '</div>'}`;
     $('#qxk', m.el).onchange = e => { kind = e.target.value; sessionStorage.setItem('qxk', kind); draw(); };
     $('#qxe', m.el).onchange = e => { exId = e.target.value; draw(); };
-    const g = $('#qxg', m.el); if (g) g.onclick = () => { GRADE_CLS = cid; m.close(); };
+    const g = $('#qxg', m.el); if (g) g.onclick = () => { (XRUN[ex.id] = XRUN[ex.id] || {}).cls = cid; m.close(); }; const g2 = $('#qxg2', m.el); if (g2) g2.onclick = () => { GRADE_CLS = cid; m.close(); };
     const p = $('#qxp', m.el); if (p) p.onclick = () => openPrint(`<div class="report">${examClassSheet(ex, cid, examShowOpts())}</div>`, ex.title, true);
   };
   draw(); return m;

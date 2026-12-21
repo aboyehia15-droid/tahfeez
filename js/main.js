@@ -98,4 +98,8 @@ function loadDemo() {
   else if (!URLQ.get('p') && !URLQ.get('reg') && isLocal()) autoEnableCurricula();
   setInterval(() => { if (S.token && !document.hidden && !$('.modal-bg')) pull(true).then(ok => ok && !$('.modal-bg') && !location.hash.startsWith('#/tv') && render()); }, 120000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* تحديث تلقائي: إذا نُشرت نسخة أحدث يُحدَّث التطبيق وحده دون أن يضغط المستخدم شيئاً */
+  const myV = ((document.querySelector('script[src*="main.js?v="]') || {}).src || '').split('v=')[1];
+  const chkV = async () => { if (!myV || location.protocol !== 'https:' || $('.modal-bg')) return; try { const h = await (await fetch('index.html?chk=' + Date.now(), { cache: 'no-store' })).text(); const m = h.match(/main\.js\?v=(\d+)/); if (m && m[1] !== myV && sessionStorage.getItem('tz_autoupd') !== m[1]) { sessionStorage.setItem('tz_autoupd', m[1]); appRefresh(); } } catch (e) {} };
+  setTimeout(chkV, 4000); document.addEventListener('visibilitychange', () => { if (!document.hidden) chkV(); }); setInterval(chkV, 600000);
 })();
