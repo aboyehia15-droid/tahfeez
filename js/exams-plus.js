@@ -1,7 +1,7 @@
 /* ===================== إضافات الاختبارات: نطاق الاختبار حسب متابعة الطالب، ورقة شخصية لكل طالب،
    اختيار الطالب المختبَر، إظهار الورقة لولي الأمر، قفل اختبارات الإدارة، تقرير الاختبارات السريع ===================== */
 const SCOPE_MODES = [['pick', '📌 دروس / سور أختارها'], ['progress', '📈 من البداية إلى آخر ما درسه الطالب'], ['fromProgress', '📍 من موضع أحدده إلى آخر ما درسه الطالب'], ['range', '↔️ من … إلى … (أحدده)']];
-const isProgScope = s => !!(s && s.scope && ['progress', 'fromProgress'].includes(s.scope.mode));
+const isProgScope = s => !!(s && s.scope && (['progress', 'fromProgress'].includes(s.scope.mode) || s.itemsMode));
 const isPersonal = ex => (ex.subjects || []).some(isProgScope);
 /* الفصول التي يختبر طلابها: المدير والمشرف كل الفصول، ومعلم المتابعة الداخلية فصوله التي يتابعها، والمعلم فصوله */
 function examClasses() { if (canAdmin()) return T('classes').slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar')); const m = myClasses().slice(); if (can('follower') && typeof intClasses === 'function') intClasses().forEach(c => { if (!m.some(x => x.id === c.id)) m.push(c); }); return m; }
@@ -27,7 +27,7 @@ function scopeKeys(sub, b, sid, upto) {
     if (!sid) return L.slice(start);
     if (sc.recent) { const from = new Date(new Date(upto || todayISO()).getTime() - sc.recent * 864e5).toISOString().slice(0, 10); const rk = studiedKeys(sid, b, upto, from); return L.filter(k => rk.has(k)); }
     const st = studiedKeys(sid, b, upto); let last = -1; L.forEach((k, i) => { if (st.has(k)) last = i; });
-    if (sub.itemsMode) return L.filter((k, i) => i >= start && st.has(k)); // ورقة البنود: ما درسه فعلاً فقط
+    if (sub.itemsMode && sc.only) return L.filter((k, i) => i >= start && st.has(k)); // ما سُجّل في متابعته فقط
     return last < start ? [] : L.slice(start, last + 1);
   }
   return sub.lessons || [];
@@ -142,20 +142,30 @@ function examStartDialog(existing) {
       <div class="field"><label>درجة كل مادة</label><input class="inp" type="number" id="qst" value="100"></div></div>
       <div class="field"><label>الفصول</label><div class="row" id="qsc" style="flex-wrap:wrap">${CL.map(c => `<label class="chip"><input type="checkbox" value="${c.id}" ${cids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div></div>
       <div class="field"><label>المواد</label><div class="row" id="qsb" style="flex-wrap:wrap"></div></div>
-      <div class="row"><label class="small"><input type="radio" name="qsm" value="progress" checked> من البداية إلى آخر ما درسه</label><label class="small"><input type="radio" name="qsm" value="recent"> ما درسه في الشهر الأخير فقط</label></div>
+      <div class="field"><label>نطاق الاختبار (ما يظهر في ورقة كل طالب)</label><div id="qsm" style="display:flex;flex-direction:column;gap:4px">${[['plan', '📈 من بداية الخطة (أول المنهج) إلى آخر ما درسه الطالب'], ['only', '✅ ما درسه الطالب فقط (المسجل في متابعته)'], ['recent', '🗓️ ما درسه في الشهر الأخير فقط'], ['from', '📍 من موضع أحدده إلى آخر ما درسه الطالب'], ['range', '↔️ من … إلى … أحدده (لجميع الطلاب)']].map(([k, t], i) => `<label class="small"><input type="radio" name="qsm" value="${k}" ${i === 0 ? 'checked' : ''}> ${t}</label>`).join('')}</div><div id="qsft" style="margin-top:6px"></div></div>
       <div style="text-align:center;margin-top:10px"><button class="btn gold" id="qsgo" style="font-size:17px">🎯 ابدأ اختبار الطلاب</button></div></div>` : ''}
     ${existing.length ? `<div class="sec"><div class="sec-h">📝 أو تابع اختباراً موجوداً</div>${existing.map(x => `<a class="xr-st" style="text-decoration:none;color:inherit;margin-bottom:6px" href="#/exams/run/${x.id}"><span style="font-size:24px">${EXAM_KIND_ICON[x.kind] || '📝'}</span><span class="nm">${esc(x.title)}<br><small class="muted">${EXAM_KINDS[x.kind] || ''} · ${fmtDate(x.date)}</small></span><span class="chip">${(x.subjects || []).map(s => s.icon).join(' ')}</span></a>`).join('')}</div>` : canNew ? '' : '<div class="card empty">لا توجد اختبارات بعد</div>'}`, foot: false });
   m.body.addEventListener('click', ev => { if (ev.target.closest('a.xr-st')) m.close(); });
   if (!canNew) return m;
-  const drawBooks = () => { const B = examBooks(cids); $('#qsb', m.el).innerHTML = B.map(b => `<label class="chip"><input type="checkbox" value="${b.id}" ${['quran', 'noor'].includes(b.id) ? 'checked' : ''}> ${b.icon} ${esc(b.name)}</label>`).join('') || '<span class="small muted">اختر فصلاً</span>'; };
+  const mode = () => ($('[name="qsm"]:checked', m.el) || {}).value || 'plan';
+  const FT = {};
+  const drawFT = () => { const md = mode(); const box = $('#qsft', m.el); if (md !== 'from' && md !== 'range') { box.innerHTML = ''; return; }
+    const books = $$('#qsb input:checked', m.el).map(i => bookById(i.value)).filter(Boolean);
+    const opts = (b, sel) => b.groups.map(g => `${g.name ? `<optgroup label="${esc(g.name)}">` : ''}${g.lessons.map(l => `<option value="${l.key}" ${sel === l.key ? 'selected' : ''}>${esc(l.t)}</option>`).join('')}${g.name ? '</optgroup>' : ''}`).join('');
+    box.innerHTML = books.map(b => { const L = bookLessons(b); const f = FT[b.id] = FT[b.id] || { from: L[0].key, to: L[L.length - 1].key }; return `<div class="row small" style="margin-bottom:4px;flex-wrap:wrap"><b style="min-width:120px">${b.icon} ${esc(b.name)}</b><span>من</span><select class="inp" data-ff="${b.id}" style="flex:1;min-width:140px">${opts(b, f.from)}</select>${md === 'range' ? `<span>إلى</span><select class="inp" data-ft="${b.id}" style="flex:1;min-width:140px">${opts(b, f.to)}</select>` : '<span>إلى آخر ما درسه</span>'}</div>`; }).join('') || '<span class="small muted">اختر المواد</span>'; };
+  $('#qsft', m.el).onchange = e => { const t = e.target; if (t.dataset.ff) FT[t.dataset.ff].from = t.value; if (t.dataset.ft) FT[t.dataset.ft].to = t.value; };
+  $('#qsm', m.el).onchange = drawFT;
+  const drawBooks = () => { const B = examBooks(cids); $('#qsb', m.el).innerHTML = B.map(b => `<label class="chip"><input type="checkbox" value="${b.id}" ${['quran', 'noor'].includes(b.id) ? 'checked' : ''}> ${b.icon} ${esc(b.name)}</label>`).join('') || '<span class="small muted">اختر فصلاً</span>'; drawFT(); };
+  $('#qsb', m.el).onchange = drawFT;
   $('#qsc', m.el).onchange = () => { cids = $$('#qsc input:checked', m.el).map(i => i.value); drawBooks(); };
   drawBooks();
   $('#qsgo', m.el).onclick = () => {
     const books = $$('#qsb input:checked', m.el).map(i => bookById(i.value)).filter(Boolean); if (!cids.length) return toast('اختر الفصل'); if (!books.length) return toast('اختر مادة واحدة على الأقل');
-    const kind = $('#qsk', m.el).value, date = $('#qsd', m.el).value || todayISO(), tot = +$('#qst', m.el).value || 100, recent = $('[name="qsm"]:checked', m.el).value === 'recent';
+    const kind = $('#qsk', m.el).value, date = $('#qsd', m.el).value || todayISO(), tot = +$('#qst', m.el).value || 100, md = mode();
+    const scopeOf = b => md === 'only' ? { mode: 'progress', only: 1 } : md === 'recent' ? { mode: 'progress', recent: 30 } : md === 'from' ? { mode: 'fromProgress', from: (FT[b.id] || {}).from } : md === 'range' ? { mode: 'range', from: (FT[b.id] || {}).from, to: (FT[b.id] || {}).to } : { mode: 'progress' };
     const ex = { id: uid('x'), kind, date, year: curYear(), classIds: cids, note: '', total: 0, createdBy: S.me ? S.me.name : '', createdRole: S.me ? S.me.role : '', locked: canAdmin(),
       title: (EXAM_KINDS[kind] || 'اختبار') + (kind === 'monthly' ? ' — ' + hijri(date).replace(/^\S+\s/, '') : ' — ' + curYear() + 'هـ'),
-      subjects: books.map(b => ({ id: uid('sb'), book: b.id, name: b.name, icon: b.icon, lessons: [], types: {}, questions: [], scope: { mode: 'progress', recent: recent ? 30 : 0 }, itemsMode: true, itemsTotal: tot })) };
+      subjects: books.map(b => ({ id: uid('sb'), book: b.id, name: b.name, icon: b.icon, lessons: [], types: {}, questions: [], scope: scopeOf(b), itemsMode: true, itemsTotal: tot })) };
     examTotals(ex); save('exams', ex); m.close(); location.hash = '#/exams/run/' + ex.id;
   };
   return m;
