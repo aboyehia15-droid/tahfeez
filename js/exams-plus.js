@@ -180,7 +180,7 @@ function examRun(v, id) {
   const st0 = XRUN[id] || (XRUN[id] = {});
   if (!classes.some(c => c.id === st0.cls)) st0.cls = (classes[0] || {}).id || '';
   const studs = examStudents(ex, st0.cls);
-  if (!studs.some(s => s.id === st0.sid)) st0.sid = (studs.find(s => resTotals(ex, getRes(ex.id, s.id)).pct == null && !(getRes(ex.id, s.id) || {}).absent) || studs[0] || {}).id || '';
+  if (!st0.list && !studs.some(s => s.id === st0.sid)) st0.sid = (studs.find(s => resTotals(ex, getRes(ex.id, s.id)).pct == null && !(getRes(ex.id, s.id) || {}).absent) || studs[0] || {}).id || '';
   const getR = sid => { const st = byId('students', sid); return getRes(ex.id, sid) || { id: resId(ex.id, sid), examId: ex.id, studentId: sid, classId: st.classId, date: ex.date, subj: {}, q: {} }; };
   const persist = r => { if (S.me && S.me.name) { r.examiner = S.me.name; r.examinerRole = S.me.role; } r.classId = (byId('students', r.studentId) || {}).classId || r.classId; r.date = ex.date; const t = resTotals(ex, r); r.total = t.total; r.pct = t.pct; r.grade = t.pct != null ? examGrade(t.pct) : ''; save('results', r); };
   const done = studs.filter(s => { const r = getRes(ex.id, s.id); return r && (r.absent || resTotals(ex, r).pct != null); }).length;
@@ -193,14 +193,16 @@ function examRun(v, id) {
   const drawList = () => {
     $('#xrl').innerHTML = studs.map((s, i) => { const r = getRes(ex.id, s.id) || {}; const t = resTotals(ex, r); return `<button type="button" class="xr-st ${s.id === st0.sid ? 'on' : ''}" data-sid="${s.id}"><span class="n">${toAr(i + 1)}</span><span class="nm">${esc(s.name)}</span>${r.absent ? '<span class="chip red">غائب</span>' : t.pct != null ? `<span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)}">${toAr(t.total)}</span>` : '<span class="chip gray">—</span>'}${r.paperParent ? '<span title="تظهر لولي الأمر">👪</span>' : ''}</button>`; }).join('') || '<div class="small muted">لا يوجد طلاب</div>';
   };
+  const goList = () => { st0.sid = ''; st0.list = true; drawList(); drawPanel(); const l = $('.xr-list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const drawPanel = () => {
-    const box = $('#xrp'); const st = byId('students', st0.sid); if (!st) { box.innerHTML = '<div class="card empty">اختر طالباً</div>'; return; }
+    const box = $('#xrp'); const st = byId('students', st0.sid); if (!st) { box.innerHTML = '<div class="card empty"><span class="e">👦</span>اختر الطالب من القائمة لاختباره<br><br><a class="btn ghost" href="#/exams">🚪 خروج من الاختبار</a></div>'; return; }
     const r = getR(st.id); r.q = r.q || {}; r.subj = r.subj || {};
     const pex = personalExam(ex, st, r); if (pex._changed) persist(r);
     const idx = studs.findIndex(s => s.id === st.id);
     const live = () => { const t = resTotals(ex, r); const el = $('#xrt'); if (el) el.innerHTML = r.absent ? '<span class="chip red">غائب عن الاختبار</span>' : t.pct != null ? `<span class="chip gold" style="font-size:17px">الدرجة: <b>${toAr(t.total)}</b> من ${toAr(pex.total)}</span><span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)};font-size:17px">${examGrade(t.pct)} ${toAr(Math.round(t.pct))}٪</span>` : `<span class="chip gray">من ${toAr(pex.total)} — لم يُصحَّح بعد</span>`; pex.subjects.forEach(s => { const e = $(`[data-xst="${s.id}"]`); if (e) e.textContent = (r.subj[s.id] != null && r.subj[s.id] !== '' ? toAr(r.subj[s.id]) : '—') + ' / ' + toAr(s.total); }); };
     let n = 0;
     box.innerHTML = `<div class="card">
+      <div class="row" style="justify-content:flex-end;gap:6px;margin-bottom:6px"><button class="btn sm light" data-x="back">↩️ رجوع لقائمة الطلاب</button><a class="btn sm ghost" href="#/exams">🚪 خروج من الاختبار</a></div>
       <div class="row" style="flex-wrap:wrap"><span style="font-size:30px">👦</span><div style="flex:1;min-width:180px"><b style="font-size:21px">${esc(st.name)}</b><div class="small muted">${esc((classOf(st) || {}).name || '')}${r.examiner ? ' · المختبِر: ' + esc(r.examiner) : ''}</div></div><div class="row" id="xrt"></div></div>
       <div class="row" style="margin-top:8px;flex-wrap:wrap"><label class="chip"><input type="checkbox" id="xrabs" ${r.absent ? 'checked' : ''}> 🚫 غائب عن الاختبار</label><button class="btn sm light" data-x="paper">📄 ورقته</button><button class="btn sm light" data-x="ans">✅ نموذج إجابته</button>${pex.subjects.some(s => s.book === 'quran') ? '<button class="btn sm light" data-x="quran">📖 أخطاؤه السابقة في القرآن</button>' : ''}${isPersonal(ex) && canEditExam(ex) ? '<button class="btn sm ghost" data-x="regen">🔄 ورقة جديدة حسب آخر متابعة</button>' : ''}</div></div>
       <div id="xrq" ${r.absent ? 'style="opacity:.45;pointer-events:none"' : ''}>${pex.subjects.map(s => `<div class="card xr-sub"><div class="row" style="margin-bottom:6px"><span style="font-size:26px">${s.icon}</span><div style="flex:1"><b style="font-size:18.5px">${esc(s.name)}</b>${s.personal || s.scopeText ? `<div class="small muted">📈 ${esc(s.scopeText || '')}</div>` : ''}</div><span class="chip gold" data-xst="${s.id}"></span><button class="btn sm light" data-full="${s.id}" title="الدرجة الكاملة لكل أسئلة المادة">✔️ الكل</button></div>
@@ -208,7 +210,7 @@ function examRun(v, id) {
           <div class="xr-g"><button type="button" class="btn sm ${g != null && +g >= q.mark ? '' : 'light'}" data-v="${q.mark}">✔️</button><button type="button" class="btn sm ${g != null && +g > 0 && +g < q.mark ? 'gold' : 'light'}" data-v="${r05(q.mark / 2)}">½</button><button type="button" class="btn sm ${g != null && +g === 0 ? 'red' : 'light'}" data-v="0">✖️</button><input class="inp" type="number" step=".5" min="0" max="${q.mark}" value="${g != null ? g : ''}" style="width:62px;text-align:center;padding:5px"><small class="muted">من ${toAr(q.mark)}</small></div></div>`; }).join('') || '<div class="small muted">لا توجد أسئلة لهذه المادة (لا توجد متابعة مسجلة للطالب فيها)</div>'}</div>`).join('')}</div>
       <div class="card"><div class="field"><label>📝 ملاحظات المختبِر</label><input class="inp" id="xrn" value="${esc(r.notes || '')}" placeholder="ملاحظة تظهر في التقرير"></div>
         <div class="toggle-row"><span>👪 إظهار ورقة الاختبار والنتيجة لولي الأمر في صفحة الطالب</span><label class="switch"><input type="checkbox" id="xrpp" ${r.paperParent ? 'checked' : ''}><span></span></label></div>
-        <div class="row" style="margin-top:10px"><button class="btn light" id="xrprev" ${idx <= 0 ? 'disabled' : ''}>➡️ السابق</button><span style="flex:1"></span><button class="btn" id="xrnext">💾 حفظ ${idx < studs.length - 1 ? 'والتالي ⬅️' : '✔️'}</button></div></div>`;
+        <div class="row" style="margin-top:10px"><button class="btn light" id="xrprev" ${idx <= 0 ? 'disabled' : ''}>➡️ السابق</button><button class="btn light" id="xrback">↩️ قائمة الطلاب</button><a class="btn ghost" href="#/exams">🚪 خروج</a><span style="flex:1"></span><button class="btn" id="xrnext">💾 حفظ ${idx < studs.length - 1 ? 'والتالي ⬅️' : '✔️'}</button></div></div>`;
     const sumSub = s => { const qs = (s.questions || []).filter(q => r.q[q.id] != null && r.q[q.id] !== ''); if (qs.length) r.subj[s.id] = r05(qs.reduce((a, q) => a + (+r.q[q.id] || 0), 0)); else delete r.subj[s.id]; };
     const setQ = (row, val) => { const s = pex.subjects.find(x => x.id === row.dataset.s); const q = s.questions.find(x => x.id === row.dataset.q); if (val === '' || val == null) delete r.q[q.id]; else r.q[q.id] = Math.min(q.mark, Math.max(0, r05(+val))); const g = r.q[q.id]; $('input', row).value = g != null ? g : ''; const [b1, b2, b3] = $$('.xr-g button', row); b1.className = 'btn sm ' + (g != null && g >= q.mark ? '' : 'light'); b2.className = 'btn sm ' + (g != null && g > 0 && g < q.mark ? 'gold' : 'light'); b3.className = 'btn sm ' + (g === 0 ? 'red' : 'light'); sumSub(s); persist(r); live(); drawList(); };
     const q = $('#xrq');
@@ -219,15 +221,17 @@ function examRun(v, id) {
     $('#xrpp').onchange = e => { r.paperParent = e.target.checked; persist(r); drawList(); toast(r.paperParent ? '✔️ ستظهر لولي الأمر' : 'أُخفيت عن ولي الأمر'); };
     box.querySelector('.card').onclick = async e => { const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
       if (x === 'paper' || x === 'ans') modal({ title: (x === 'ans' ? '✅ نموذج إجابة ' : '📄 ورقة ') + esc(st.name), wide: true, body: `<div style="background:#fff;border-radius:12px;padding:10px">${examPaperHTML(pex, { answers: x === 'ans', student: st, res: x === 'paper' ? r : null })}</div>`, foot: exportBar(() => examPaperHTML(pex, { answers: x === 'ans', student: st, res: x === 'paper' ? r : null }), ex.title + ' - ' + st.name) });
+      if (x === 'back') return goList();
       if (x === 'quran') quranCheckDialog(pex, st, r, () => { persist(r); drawPanel(); });
       if (x === 'regen' && await confirmBox('توليد ورقة جديدة لـ«' + st.name + '» حسب آخر متابعة له؟ ستُمسح درجات أسئلة الورقة الحالية.')) { delete r.pq; r.q = {}; r.subj = {}; persist(r); drawPanel(); drawList(); }
     };
+    $('#xrback').onclick = goList;
     $('#xrprev').onclick = () => { if (idx > 0) { st0.sid = studs[idx - 1].id; drawList(); drawPanel(); window.scrollTo(0, 0); } };
     $('#xrnext').onclick = () => { persist(r); toast('✔️ حُفظ ' + st.name.split(' ')[0]); if (idx < studs.length - 1) { st0.sid = studs[idx + 1].id; drawList(); drawPanel(); window.scrollTo(0, 0); } else drawList(); };
     live();
   };
   $('#xrc').onchange = e => { st0.cls = e.target.value; st0.sid = ''; render(); };
-  $('#xrl').onclick = e => { const b = e.target.closest('[data-sid]'); if (!b) return; st0.sid = b.dataset.sid; drawList(); drawPanel(); if (innerWidth < 860) $('#xrp').scrollIntoView({ behavior: 'smooth' }); };
+  $('#xrl').onclick = e => { const b = e.target.closest('[data-sid]'); if (!b) return; st0.sid = b.dataset.sid; st0.list = false; drawList(); drawPanel(); if (innerWidth < 860) $('#xrp').scrollIntoView({ behavior: 'smooth' }); };
   $('#xrrep').onclick = () => { REP.type = 'examclass'; REP.exam = ex.id; REP.cls = st0.cls; REP.exSub = ''; location.hash = '#/reports'; };
   drawList(); drawPanel();
 }
