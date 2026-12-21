@@ -18,6 +18,7 @@ function canEditExams() { return can('examsCreate') && (canAdmin() || (S.me && S
 function viewExams(v, sub, arg) {
   if (sub === 'edit') return examBuilder(v, arg);
   if (sub === 'grade') return examGrading(v, arg);
+  if (sub === 'run') return examRun(v, arg);
   const fk = sessionStorage.getItem('exk') || '';
   const my = examClasses().map(c => c.id);
   const mine = T('exams').filter(e => canAdmin() || (e.classIds || []).some(c => my.includes(c)));
@@ -29,7 +30,7 @@ function viewExams(v, sub, arg) {
       <div class="row small" style="margin:8px 0">${(e.subjects || []).map(s => `<span class="chip">${s.icon} ${esc(s.name)} <b>${toAr(s.total)}</b></span>`).join('')}<span class="chip gold">المجموع ${toAr(e.total)}</span></div>
       <div class="small muted">🏫 ${(e.classIds || []).map(id => esc((byId('classes', id) || {}).name || '')).join('، ') || '—'}</div>
       <div class="row small" style="margin-top:6px"><span>رُصد ${done} من ${studs.length}</span><div class="prog" style="flex:1"><i style="width:${studs.length ? done / studs.length * 100 : 0}%"></i></div></div>
-      <div class="row" style="margin-top:10px"><a class="btn sm" href="#/exams/grade/${e.id}">🎯 اختبار الطلاب ورصد الدرجات</a><button class="btn sm light" data-paper="${e.id}">📄 النموذج</button><button class="btn sm light" data-ans="${e.id}">✅ الإجابة</button><button class="btn sm light" data-rep="${e.id}">📊 التقرير</button><button class="btn sm wa" data-wa="${e.id}" title="إرسال النتائج">💬</button>${canEditExam(e) ? `<a class="btn sm ghost" href="#/exams/edit/${e.id}">✏️</a>` : ''}${canEditExams() ? `<button class="btn sm ghost" data-copy="${e.id}" title="نسخ">📋</button>` : ''}${canAdmin() ? `<button class="btn sm ghost" data-del="${e.id}">🗑️</button>` : ''}</div></div>`; }).join('')}</div>` : `<div class="card empty"><span class="e">📝</span>لا توجد اختبارات بعد${canEditExams() ? '<br><br><a class="btn" href="#/exams/edit/new">➕ إنشاء أول اختبار</a>' : ''}</div>`}`;
+      <div class="row" style="margin-top:10px"><a class="btn sm" href="#/exams/run/${e.id}">🎯 اختبار الطلاب</a><a class="btn sm light" href="#/exams/grade/${e.id}">📋 جدول الدرجات</a><button class="btn sm light" data-paper="${e.id}">📄 النموذج</button><button class="btn sm light" data-ans="${e.id}">✅ الإجابة</button><button class="btn sm light" data-rep="${e.id}">📊 التقرير</button><button class="btn sm wa" data-wa="${e.id}" title="إرسال النتائج">💬</button>${canEditExam(e) ? `<a class="btn sm ghost" href="#/exams/edit/${e.id}">✏️</a>` : ''}${canEditExams() ? `<button class="btn sm ghost" data-copy="${e.id}" title="نسخ">📋</button>` : ''}${canAdmin() ? `<button class="btn sm ghost" data-del="${e.id}">🗑️</button>` : ''}</div></div>`; }).join('')}</div>` : `<div class="card empty"><span class="e">📝</span>لا توجد اختبارات بعد${canEditExams() ? '<br><br><a class="btn" href="#/exams/edit/new">➕ إنشاء أول اختبار</a>' : ''}</div>`}`;
   $$('.tabs button', v).forEach(b => b.onclick = () => { sessionStorage.setItem('exk', b.dataset.k); render(); });
   v.onclick = async e => {
     const t = e.target.closest('button'); if (!t) return; const ex = byId('exams', t.dataset.paper || t.dataset.ans || t.dataset.rep || t.dataset.copy || t.dataset.del || t.dataset.wa);
@@ -137,7 +138,7 @@ function examGrading(v, id) {
   if (!classes.some(c => c.id === GRADE_CLS)) GRADE_CLS = (classes[0] || {}).id || '';
   const studs = examStudents(ex, GRADE_CLS);
   const hasQuran = ex.subjects.some(s => s.book === 'quran');
-  v.innerHTML = `<div class="page-head"><h2>📝 رصد درجات: ${esc(ex.title)}</h2><span class="sp"></span><a class="btn ghost" href="#/exams">↩️ الاختبارات</a></div>
+  v.innerHTML = `<div class="page-head"><h2>📝 رصد درجات: ${esc(ex.title)}</h2><span class="sp"></span><a class="btn" href="#/exams/run/${ex.id}">🎯 اختبار الطلاب واحداً واحداً</a><a class="btn ghost" href="#/exams">↩️ الاختبارات</a></div>
     <div class="daybar"><select class="inp" id="gcls" style="width:auto;font-weight:700">${classes.map(c => `<option value="${c.id}" ${c.id === GRADE_CLS ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <span class="chip">${EXAM_KINDS[ex.kind]}</span><span class="chip">${fmtDate(ex.date)}</span><span class="chip gold">من ${toAr(ex.total)}</span><span style="flex:1"></span>
       <button class="btn sm light" id="gpaper">📄 النموذج</button><button class="btn sm light" id="gans">✅ الإجابة</button><button class="btn sm" id="grep">📊 تقرير الدرجات</button><button class="btn sm wa" id="gwa">💬 إرسال النتائج</button></div>
@@ -303,16 +304,16 @@ function examStudentBlock(ex, st, show) {
   return h;
 }
 function examClassSheet(ex, cid, show) {
-  const cls = byId('classes', cid); const st = examStudents(ex, cid);
+  const ALL = cid === '*'; const cls = ALL ? null : byId('classes', cid); const st = ALL ? sortStuds(examStudents(ex)) : examStudents(ex, cid);
   const rows = st.map(s => ({ s, r: getRes(ex.id, s.id) || {}, t: resTotals(ex, getRes(ex.id, s.id)) }));
   const ranked = rows.filter(x => x.t.pct != null).sort((a, b) => b.t.total - a.t.total); ranked.forEach((x, i) => x.rank = i + 1);
   const pcts = ranked.map(x => x.t.pct); const avg = pcts.length ? pcts.reduce((a, b) => a + b, 0) / pcts.length : 0;
-  let h = repHeader('كشف درجات ' + ex.title, `${esc(cls ? cls.name : '')} — ${fmtDate(ex.date)}`);
+  let h = repHeader('كشف درجات ' + ex.title + (ex._subName ? ' — ' + ex._subName : ''), `${ALL ? 'جميع الطلاب — كل الفصول' : esc(cls ? cls.name : '')} — ${fmtDate(ex.date)}`);
   h += kpis([[toAr(st.length), 'عدد الطلاب'], [toAr(ranked.length), 'المختبَرون'], [toAr(rows.filter(x => x.r.absent).length), 'الغائبون'], [toAr(Math.round(avg)) + '٪', 'متوسط الفصل'], [ranked[0] ? esc(ranked[0].s.name.split(' ').slice(0, 2).join(' ')) : '—', '🥇 الأول']]);
   const dist = {}; examScale().forEach(x => dist[x.label] = 0); ranked.forEach(x => dist[examGrade(x.t.pct)]++);
   h += `<div class="row small" style="margin-bottom:8px">${Object.entries(dist).map(([k, n]) => `<span class="chip">${esc(k)}: <b>${toAr(n)}</b></span>`).join('')}</div>`;
-  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th>${show.mark ? ex.subjects.map(s => `<th>${s.icon} ${esc(s.name)}<br><small>${toAr(s.total)}</small></th>`).join('') + `<th>المجموع<br><small>${toAr(ex.total)}</small></th>` : ''}${show.pct ? '<th>النسبة</th>' : ''}${show.grade ? '<th>التقدير</th>' : ''}${show.rank ? '<th>الترتيب</th>' : ''}${show.notes ? '<th>ملاحظات</th>' : ''}</tr>${rows.map((x, i) => `<tr><td>${toAr(i + 1)}</td><td class="r"><b>${esc(x.s.name)}</b></td>${!show.mark ? '' : x.r.absent ? `<td colspan="${ex.subjects.length + 1}" style="color:var(--red);font-weight:700">غائب</td>` : ex.subjects.map(s => `<td>${x.t.subj[s.id] != null ? toAr(x.t.subj[s.id]) : '—'}</td>`).join('') + `<td><b>${x.t.pct != null ? toAr(x.t.total) : '—'}</b></td>`}${show.pct ? `<td>${x.t.pct != null && !x.r.absent ? toAr(Math.round(x.t.pct)) + '٪' : ''}</td>` : ''}${show.grade ? `<td style="color:${gradeColor(x.t.pct || 0)};font-weight:800">${x.t.pct != null && !x.r.absent ? examGrade(x.t.pct) : ''}</td>` : ''}${show.rank ? `<td>${x.rank ? (x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : toAr(x.rank)) : ''}</td>` : ''}${show.notes ? `<td class="r small">${esc(x.r.notes || '')}</td>` : ''}</tr>`).join('')}</table>`;
-  h += `<div class="rep-foot"><span>المعلم: ${esc((teacherOf(cls) || {}).name || '')}</span><span>المشرف: ${esc(S.settings.supervisor || '')}</span></div>`;
+  h += `<table class="tbl"><tr><th>م</th><th>الطالب</th>${ALL ? '<th>الفصل</th>' : ''}${show.mark ? ex.subjects.map(s => `<th>${s.icon} ${esc(s.name)}<br><small>${toAr(s.total)}</small></th>`).join('') + `<th>المجموع<br><small>${toAr(ex.total)}</small></th>` : ''}${show.pct ? '<th>النسبة</th>' : ''}${show.grade ? '<th>التقدير</th>' : ''}${show.rank ? '<th>الترتيب</th>' : ''}${show.notes ? '<th>ملاحظات</th>' : ''}</tr>${rows.map((x, i) => `<tr><td>${toAr(i + 1)}</td><td class="r"><b>${esc(x.s.name)}</b></td>${ALL ? `<td class="small">${esc((classOf(x.s) || {}).name || '')}</td>` : ''}${!show.mark ? '' : x.r.absent ? `<td colspan="${ex.subjects.length + 1}" style="color:var(--red);font-weight:700">غائب</td>` : ex.subjects.map(s => `<td>${x.t.subj[s.id] != null ? toAr(x.t.subj[s.id]) : '—'}</td>`).join('') + `<td><b>${x.t.pct != null ? toAr(x.t.total) : '—'}</b></td>`}${show.pct ? `<td>${x.t.pct != null && !x.r.absent ? toAr(Math.round(x.t.pct)) + '٪' : ''}</td>` : ''}${show.grade ? `<td style="color:${gradeColor(x.t.pct || 0)};font-weight:800">${x.t.pct != null && !x.r.absent ? examGrade(x.t.pct) : ''}</td>` : ''}${show.rank ? `<td>${x.rank ? (x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : toAr(x.rank)) : ''}</td>` : ''}${show.notes ? `<td class="r small">${esc(x.r.notes || '')}</td>` : ''}</tr>`).join('')}</table>`;
+  h += `<div class="rep-foot"><span>المعلم: ${ALL ? '....................' : esc((teacherOf(cls) || {}).name || '')}</span><span>المشرف: ${esc(S.settings.supervisor || '')}</span></div>`;
   return h;
 }
 /* قسم الاختبارات في تقرير الطالب وصفحة ولي الأمر */
