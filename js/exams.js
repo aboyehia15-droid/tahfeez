@@ -32,7 +32,7 @@ const bookLessons = b => b.groups.flatMap(g => g.lessons);
 const QTYPES = {
   quran: [['full', 'تسميع السورة كاملة', 'oral'], ['recite', 'تسميع من موضع', 'oral'], ['complete', 'أكمل الآية', 'written'], ['next', 'اذكر الآية التالية', 'oral'], ['which', 'اختر اسم السورة', 'written'], ['order', 'رتّب السور حسب المصحف', 'written'], ['ayat', 'كم عدد آيات السورة؟', 'written']],
   noor: [['read', 'اقرأ ما يلي', 'oral'], ['circle', 'ضع دائرة حول ما يُطلب', 'written'], ['dictate', 'إملاء: اكتب ما تسمع', 'written']],
-  zad: [['oral', 'أجب / سمّع شفهياً', 'oral'], ['mcq', 'اختر الإجابة الصحيحة', 'written'], ['tf', 'ضع ✓ أو ✗', 'written']],
+  zad: [['oral', 'أجب / سمّع شفهياً', 'oral'], ['mcq', 'اختر الإجابة الصحيحة', 'written'], ['tf', 'ضع ✓ أو ✗', 'written'], ['complete', 'أكمل الحديث أو الذكر', 'written']],
   letters: [['pic', 'صِل الصورة بالحرف الذي تبدأ به', 'written'], ['picfirst', 'انظر إلى الصورة واكتب الحرف الأول', 'written'], ['first', 'اكتب الحرف الأول من الكلمة', 'written'], ['circle', 'ضع دائرة حول الحرف', 'written'], ['match', 'صِل الحرف بالكلمة', 'written'], ['dictate', 'اكتب الحرف الذي تسمعه', 'written'], ['say', 'انطق الحرف بالحركات', 'oral']],
   numbers: [['picnum', 'صِل الصورة بالرقم', 'written'], ['count', 'عُدّ واكتب العدد', 'written'], ['write', 'اكتب الرقم', 'written'], ['match', 'صِل الرقم بالكمية', 'written'], ['seq', 'أكمل التسلسل', 'written'], ['big', 'ضع دائرة حول العدد الأكبر', 'written'], ['say', 'اقرأ الرقم', 'oral']],
   custom: [['oral', 'سؤال شفهي', 'oral'], ['written', 'سؤال تحريري', 'written'], ['tf', 'ضع ✓ أو ✗', 'written']]
@@ -49,6 +49,18 @@ function letterWords(l, x) { const W = [x.word].concat((l.items || []).filter(it
 /* ——— توليد الأسئلة ——— */
 function letterInfo(l) { const m = String(l.t).match(/^حرف\s+(\S+)\s*\((.+?)\)\s*—\s*(.+)$/); return m ? { name: m[1], letter: m[2], word: m[3].trim() } : null; }
 function numberInfo(l) { const m = String(l.t).match(/^الرقم\s+(\S+)\s*—\s*(.+)$/); return m ? { n: fromAr(m[1]), ar: m[1], word: m[2].trim() } : null; }
+/* أسئلة بند من «زاد الطفل» من محتواه: [{q, a, full?, lead?}] */
+function zadItemQAs(l, ZL) {
+  const t0 = String(l.t).replace(/^[٠-٩0-9]+\.\s*/, '').trim(); const B = window.ZAD_QA || {}; const out = [];
+  const add = arr => (arr || []).forEach(([q, a]) => out.push({ q, a }));
+  if (l.cat === 'zadact') { const m = /العقيدة|التوحيد/.test(t0) ? ['aqeedah'] : /الأحاديث|الحديث/.test(t0) ? ['hadith'] : /الذكر|الأذكار/.test(t0) ? ['azkar'] : ['aqeedah', 'hadith', 'azkar']; return ZL.filter(y => m.includes(y.cat)).flatMap(y => zadItemQAs(y, ZL)); }
+  if (t0.includes('؟')) { const i = t0.indexOf('؟'); out.push({ q: t0.slice(0, i + 1).trim(), a: t0.slice(i + 1).replace(/^\s*[—–-]\s*/, '').trim() }); }
+  if (l.cat === 'hadith') { const matn = t0.includes(':') ? t0.slice(t0.indexOf(':') + 1).trim() : t0; add(B[matn]); out.push({ q: `سمّع ${t0.includes(':') ? t0.slice(0, t0.indexOf(':')) : 'الحديث'}: «${matn.split(/\s+/).slice(0, 2).join(' ')} …»`, a: matn, full: matn, lead: 'أكمل الحديث: قال رسول الله ﷺ' }); }
+  else if (l.cat === 'azkar') { const k = t0.split(':')[0].replace(/\s*\(.*?\)\s*/g, '').trim(); const zk = t0.includes(':') ? t0.slice(t0.indexOf(':') + 1).trim() : ''; add(B[k]); if (zk) out.push({ q: (B[k] && B[k][0] ? B[k][0][0] : 'سمّع الذكر: ' + k), a: zk, full: zk, lead: 'أكمل الذكر' }); }
+  else add(B[t0]);
+  if (!out.length) out.push({ q: (l.cat === 'adab' || l.cat === 'fiqh' ? 'اذكر ' : '') + t0 + (/[؟.]$/.test(t0) ? '' : '.'), a: '' });
+  return out.filter((v, i, a2) => a2.findIndex(y => y.q === v.q && y.a === v.a) === i);
+}
 function zadQA(it) { const i = it.indexOf('؟'); return i > 0 ? { q: it.slice(0, i + 1).trim(), a: it.slice(i + 1).trim() } : null; }
 function genQuestions(sub) {
   const b = bookById(sub.book); if (!b) return [];
@@ -85,15 +97,17 @@ function genOne(b, type, L) {
     const t = pick(items); return { text: 'اكتب ما يمليه عليك المعلم:', answer: t, dictate: t, lines: 1 };
   }
   if (k === 'zad') {
-    const l = pick(L); const cat = zadCurriculum().find(c => c.id === l.cat) || {}; const qa = zadQA(l.t);
-    const allQA = bookLessons(bookById('zad')).map(x => zadQA(x.t)).filter(Boolean);
-    if (type === 'mcq' && qa) { const others = sample(allQA.filter(x => x.a !== qa.a).map(x => x.a), 2); return { text: qa.q, opts: shuffle([qa.a].concat(others)), answer: qa.a }; }
-    if (type === 'tf' && qa) { const right = Math.random() < .5; const other = pick(allQA.filter(x => x.a !== qa.a)); return { text: qa.q + ' ' + (right || !other ? qa.a : other.a), answer: right || !other ? '✓' : '✗', tf: true }; }
-    if (type === 'tf') { return { text: `${l.t} من ${cat.name || 'زاد الطفل'}`, answer: '✓', tf: true }; }
-    if (type === 'mcq') { const others = sample(bookLessons(bookById('zad')).filter(x => x.cat !== l.cat).map(x => x.t), 2); return { text: `أيّ مما يلي من «${cat.name}»؟`, opts: shuffle([l.t].concat(others)), answer: l.t }; }
-    if (qa) return { text: qa.q, answer: qa.a };
-    const verb = { azkar: 'سمّع', hadith: 'سمّع الحديث:', adab: 'تحدّث عن', aqeedah: 'اذكر', fiqh: 'تحدّث عن' }[l.cat] || 'تحدّث عن';
-    return { text: `${verb} ${l.t}`, answer: l.t };
+    const ZL = bookLessons(bookById('zad'));
+    const qas = L.flatMap(l => zadItemQAs(l, ZL).map(x => Object.assign({ cat: l.cat }, x))); if (!qas.length) return null;
+    const bank = ZL.flatMap(l => zadItemQAs(l, ZL).map(x => Object.assign({ cat: l.cat }, x))).filter(x => x.a && !x.full);
+    const withA = qas.filter(x => x.a && !x.full); const x = pick(type === 'oral' ? qas : withA.length ? withA : qas);
+    const dis = n => { const same = bank.filter(y => y.a !== x.a && y.cat === x.cat && y.a.length < 70); const any = bank.filter(y => y.a !== x.a && y.a.length < 70); return sample((same.length >= n ? same : any).map(y => y.a).filter((v, i, a2) => a2.indexOf(v) === i), n); };
+    if (type === 'mcq' && x.a && x.a.length < 90) return { text: x.q, opts: shuffle([x.a].concat(dis(2))), answer: x.a };
+    if (type === 'tf' && x.a) { const right = Math.random() < .5; const w = dis(1)[0]; return { text: `${x.q} ${right || !w ? x.a : w}`, answer: right || !w ? '✓' : '✗', tf: true }; }
+    if (type === 'complete') { const c = qas.filter(y => y.full && y.full.split(/\s+/).length >= 2); const c2 = qas.filter(y => !y.full && y.a && y.a.split(/\s+/).length >= 4);
+      if (c.length) { const y = pick(c); const ww = y.full.split(/\s+/); const cut = Math.max(1, Math.ceil(ww.length / 2)); return { text: `${y.lead}: «${ww.slice(0, cut).join(' ')} …»`, answer: ww.slice(cut).join(' '), lines: 1 }; }
+      if (c2.length) { const y = pick(c2); const ww = y.a.split(/\s+/); const cut = Math.ceil(ww.length / 2); return { text: `${y.q} أكمل الإجابة: «${ww.slice(0, cut).join(' ')} …»`, answer: ww.slice(cut).join(' '), lines: 1 }; } }
+    return { text: x.q, answer: x.a || '' };
   }
   if (k === 'letters') {
     const infos = L.map(letterInfo).filter(Boolean); if (!infos.length) return null; const x = pick(infos);
