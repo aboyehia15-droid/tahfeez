@@ -226,6 +226,24 @@ function route_(r) {
 
   if (a === 'parentReceiptRead' || a === 'parentReceiptSubmit') return parentReceipt_(a, r);
 
+  if (a === 'parentExamSubmit') { // الطالب يحل ورقة الاختبار التفاعلية من صفحته
+    var stx = readAll_('students').filter(function (x) { return x.parentToken && x.parentToken === r.t; })[0];
+    if (!stx) return { ok: false, error: 'الرابط غير صحيح' };
+    var exx = readAll_('exams').filter(function (e) { return e.id === r.examId; })[0];
+    if (!exx || !exx.interactive || (exx.classIds || []).indexOf(stx.classId) < 0) return { ok: false, error: 'هذا الاختبار غير متاح للحل' };
+    var rid = exx.id + '|' + stx.id;
+    var old = readAll_('results').filter(function (x) { return x.id === rid; })[0];
+    if (old && old.selfDone) return { ok: false, error: 'تم تسليم هذا الاختبار من قبل' };
+    if (old && old.examiner && !old.selfDone && old.pct != null) return { ok: false, error: 'صحّح المعلم هذا الاختبار — لا يمكن حله الآن' };
+    var row = old ? JSON.parse(JSON.stringify(old)) : { id: rid, examId: exx.id, studentId: stx.id, classId: stx.classId, date: exx.date, subj: {}, q: {} };
+    delete row._row;
+    if (!row.pq && r.pq) row.pq = r.pq;
+    row.ans = r.ans || {}; row.q = r.q || {}; row.subj = r.subj || {}; row.total = r.total; row.pct = r.pct; row.grade = r.grade || '';
+    row.selfDone = true; row.selfAt = new Date().toISOString(); row.selfBy = 'الطالب من صفحته'; row.classId = stx.classId;
+    upsert_('results', [row]);
+    return { ok: true };
+  }
+
   if (a === 'regInfo') {
     var st = settings_();
     return { ok: true, settings: publicSettings_(st), classes: readAll_('classes').map(function (c) { return { id: c.id, name: c.name, track: c.track }; }) };
@@ -263,9 +281,14 @@ function route_(r) {
     var pays = st3.parentShowFees === false ? [] : readAll_('payments').filter(function (p) { return p.studentId === stu.id; });
     var safe = {}; for (var k in stu) if (['idNumber', 'guardianId', 'parentToken', '_row'].indexOf(k) < 0) safe[k] = stu[k];
     var myRcp = readAll_('receipts').filter(function (x) { return (x.alloc || []).some(function (q) { return q.studentId === stu.id; }); }).map(function (x) { return { id: x.id, date: x.date, amount: x.amount, status: x.status, reason: x.reason || '', payer: x.payer || '', createdAt: x.createdAt, mine: ((x.alloc || []).filter(function (q) { return q.studentId === stu.id; })[0] || {}).amount }; });
-    var myRes = st3.parentShowExams === false ? [] : readAll_('results').filter(function (x) { return x.studentId === stu.id && x.published !== false; });
+    var myRes = readAll_('results').filter(function (x) { return x.studentId === stu.id && x.published !== false; });
     var exIds = myRes.map(function (x) { return x.examId; });
-    var myExams = readAll_('exams').filter(function (e) { return exIds.indexOf(e.id) >= 0; }).map(function (e) {
+    var fullIds = myRes.filter(function (x) { return x.paperParent; }).map(function (x) { return x.examId; });
+    var allEx = readAll_('exams');
+    allEx.forEach(function (e) { if (e.interactive && (e.classIds || []).indexOf(stu.classId) >= 0 && exIds.indexOf(e.id) < 0) exIds.push(e.id); if (e.interactive) fullIds.push(e.id); });
+    if (st3.parentShowExams === false) myRes = myRes.filter(function () { return false; });
+    var myExams = allEx.filter(function (e) { return exIds.indexOf(e.id) >= 0; }).map(function (e) {
+      if (fullIds.indexOf(e.id) >= 0) { var o = JSON.parse(JSON.stringify(e)); delete o._row; return o; } // ورقة تفاعلية أو ورقة ظاهرة لولي الأمر
       return { id: e.id, title: e.title, kind: e.kind, date: e.date, total: e.total, subjects: (e.subjects || []).map(function (s) { return { id: s.id, book: s.book, name: s.name, icon: s.icon, total: s.total, questions: (s.questions || []).map(function (q) { return { id: q.id, mark: q.mark }; }) }; }) };
     });
     return { ok: true, student: safe, cls: cls, teacher: teacher ? { name: teacher.name, phone: teacher.phone } : null, receipts: myRcp, results: myRes, exams: myExams,

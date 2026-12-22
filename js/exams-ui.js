@@ -66,6 +66,7 @@ function examBuilder(v, id) {
       <div class="field"><label>التاريخ</label><input class="inp" type="date" id="xd" value="${ex.date}"></div>
       <div class="field"><label>الفصول</label><div id="xcls"></div></div>
       <div class="field"><label>تعليمات تظهر في ورقة الاختبار (اختياري)</label><input class="inp" id="xn" value="${esc(ex.note || '')}" placeholder="مثال: اقرأ السؤال جيداً…"></div>
+      <div class="field"><label>الحل التفاعلي</label><label class="row small" style="padding:8px 0"><input type="checkbox" id="xinter" ${ex.interactive ? 'checked' : ''}> 📱 ورقة تفاعلية يحلها الطالب على الجوال أو التاب أو اللاب</label></div>
       ${canAdmin() ? `<div class="field"><label>صلاحية المعلم</label><label class="row small" style="padding:8px 0"><input type="checkbox" id="xlock" ${ex.locked !== false ? 'checked' : ''}> 🔒 مقفل: يلتزم به المعلم ولا يستطيع تعديله</label></div>` : ''}
       <div class="field"><label>الدرجة الكلية وتوزيعها</label><div class="row"><input class="inp" type="number" id="xtot" value="${ex._target}" style="width:90px"><select class="inp" id="xdist" style="width:auto"><option value="q">بالتساوي على الأسئلة</option><option value="s">بالتساوي على المواد</option></select><button class="btn sm gold" id="xdo">⚖️ توزيع</button></div></div>
     </div></div>
@@ -95,7 +96,7 @@ function examBuilder(v, id) {
       const card = document.createElement('div'); card.className = 'card xsub';
       card.innerHTML = `<div class="row" style="margin-bottom:8px"><span style="font-size:30px">${s.icon}</span><b style="font-size:19.5px;flex:1">${esc(s.name)}</b><span class="chip gold">الدرجة: <b data-stot="${s.id}">${toAr(s.total || 0)}</b></span><button class="btn sm ghost" data-rm>✕ حذف المادة</button></div>
         <div class="grid g2"><div class="field"><label>نطاق الاختبار / الدروس المشمولة</label><div data-ld></div></div>
-        <div class="field"><label>أنواع الأسئلة وعددها ودرجة السؤال</label><table class="tbl xtypes"><tr><th>النوع</th><th>العدد</th><th>درجة السؤال</th></tr>${(QTYPES[b.kind] || []).map(([t, nm, mode]) => { const c = s.types[t] || {}; return `<tr><td class="r">${nm} <span class="chip ${mode === 'oral' ? 'blue' : 'gray'}" style="font-size:11.5px">${mode === 'oral' ? '🗣️ شفهي' : '✍️ تحريري'}</span></td><td><select class="inp" data-tc="${t}" style="width:70px;padding:4px">${[0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map(n => `<option ${+(c.count || 0) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></td><td><select class="inp" data-tm="${t}" style="width:70px;padding:4px">${[.5, 1, 1.5, 2, 2.5, 3, 4, 5, 10].map(n => `<option value="${n}" ${+(c.mark || 1) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></td></tr>`; }).join('')}</table></div></div>
+        <div class="field"><label>أنواع الأسئلة وعددها ودرجة السؤال</label><table class="tbl xtypes"><tr><th>النوع</th><th>العدد</th><th>درجة السؤال</th></tr>${(QTYPES[b.kind] || []).map(([t, nm, mode]) => { const c = s.types[t] || {}; return `<tr><td class="r">${nm} <span class="chip ${mode === 'oral' ? 'blue' : 'gray'}" style="font-size:11.5px">${mode === 'oral' ? '🗣️ شفهي' : '✍️ تحريري'}</span></td><td><select class="inp" data-tc="${t}" style="width:70px;padding:4px">${Array.from({ length: 31 }, (_, i) => i).concat([35, 40, 50]).map(n => `<option ${+(c.count || 0) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></td><td><select class="inp" data-tm="${t}" style="width:70px;padding:4px">${[.5, 1, 1.5, 2, 2.5, 3, 4, 5, 10].map(n => `<option value="${n}" ${+(c.mark || 1) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></td></tr>`; }).join('')}</table></div></div>
         <div class="row"><button class="btn gold" data-gen>⚡ توليد الأسئلة</button><span class="small muted">${(s.questions || []).length ? (s.questions.length + ' سؤالاً — يمكنك تعديل أي سؤال أو إجابته أو درجته مباشرة') : 'اختر الدروس وأنواع الأسئلة ثم اضغط توليد'}</span></div>
         <div data-ql style="margin-top:8px"></div>`;
       scopeUI(s, b, $('[data-ld]', card));
@@ -124,7 +125,7 @@ function examBuilder(v, id) {
   $('#xa').onclick = () => showPaper(clean(), true);
   $('#xs').onclick = () => {
     if (!ex.title.trim()) return toast('اكتب عنوان الاختبار'); if (!ex.classIds.length) return toast('اختر الفصول'); if (!ex.subjects.length) return toast('أضف مادة واحدة على الأقل');
-    const o = clean(); if (!o.id) o.id = uid('x'); o.year = curYear(); o.createdBy = o.createdBy || (S.me ? S.me.name : ''); o.createdRole = o.createdRole || (S.me ? S.me.role : ''); o.locked = canAdmin() ? !!($('#xlock') || {}).checked : false;
+    const o = clean(); if (!o.id) o.id = uid('x'); o.year = curYear(); o.createdBy = o.createdBy || (S.me ? S.me.name : ''); o.createdRole = o.createdRole || (S.me ? S.me.role : ''); o.locked = canAdmin() ? !!($('#xlock') || {}).checked : false; o.interactive = !!($('#xinter') || {}).checked;
     save('exams', o); EXD = null; toast('✔️ حُفظ الاختبار'); location.hash = '#/exams';
   };
   $('#xback').onclick = () => { EXD = null; };

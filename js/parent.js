@@ -74,6 +74,7 @@ function drawParent(root, s) {
     <div class="p-hero">${fsBtn().replace('class="fs-btn"', 'class="fs-btn p-fs"')}<div class="logos"><img src="${logoR()}"><img src="${logoL()}"></div>
       <h1>${esc(s.name)}</h1><div class="sub">🏫 ${esc(c ? c.name : '')}${t ? ' · 👨‍🏫 الأستاذ ' + esc(t.name) : ''} · ${esc(st.programName)}</div></div>
     <div class="p-body">
+      ${typeof parentInteractiveHTML === 'function' && (full || V === 'exam') ? parentInteractiveHTML(s) : ''}
       ${full || V === 'daily' || V === 'period' || V === 'absent' ? '' : `<div class="card" style="text-align:center;padding:10px"><b style="color:var(--teal);font-size:18.5px">${V === 'exam' ? '📝 نتيجة الاختبار' : V === 'fee' ? '💰 بيان الرسوم' : V === 'absent' ? '📅 الحضور والغياب' : '📅 تقرير ' + lbl}</b></div>`}<div class="card no-print" style="padding:8px;${full || V === 'daily' || V === 'period' || V === 'absent' ? '' : 'display:none'}"><div class="tabs p-tabs" style="margin:0;justify-content:center">${[['day', 'اليوم'], ['week', 'الأسبوع'], ['month', 'الشهر'], ['all', 'الكل'], ['custom', 'من–إلى']].map(([k, tt]) => `<button data-k="${k}" class="${PV.k === k ? 'on' : ''}">${tt}</button>`).join('')}</div>
         ${PV.k === 'custom' ? `<div class="row" style="justify-content:center;margin-top:8px"><input type="date" class="inp" id="pf" value="${from}" style="width:auto"> إلى <input type="date" class="inp" id="pt" value="${to}" style="width:auto"></div>` : ''}</div>
       <div class="grid g3" style="${full || per || (V === 'daily' && from !== to) ? '' : 'display:none'}">
