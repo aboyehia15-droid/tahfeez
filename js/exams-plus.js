@@ -179,7 +179,7 @@ function examStartDialog(existing) {
     if (paper() === 'gen' && ks.length) { drawTY(); (TY.quran = TY.quran || {}).full = ks.length; drawTY(); } };
   $('#qsft', m.el).onchange = e => { const t = e.target; if (t.dataset.ff) FT[t.dataset.ff].from = t.value; if (t.dataset.ft) FT[t.dataset.ft].to = t.value; if (t.dataset.fat != null) (FT.quran = FT.quran || {}).fatiha = t.checked; updCount(); };
   $('#qsm', m.el).onchange = drawFT;
-  const drawBooks = () => { const B = examBooks(cids); $('#qsb', m.el).innerHTML = B.map(b => `<label class="chip"><input type="checkbox" value="${b.id}" ${['quran', 'noor'].includes(b.id) ? 'checked' : ''}> ${b.icon} ${esc(b.name)}</label>`).join('') || '<span class="small muted">اختر فصلاً</span>'; drawFT(); };
+  const drawBooks = () => { const B = examBooks(cids); $('#qsb', m.el).innerHTML = B.map(b => `<label class="chip"><input type="checkbox" value="${b.id}" > ${b.icon} ${esc(b.name)}</label>`).join('') || '<span class="small muted">اختر فصلاً</span>'; drawFT(); };
   $('#qsb', m.el).onchange = drawFT;
   $('#qsc', m.el).onchange = () => { cids = $$('#qsc input:checked', m.el).map(i => i.value); drawBooks(); };
   drawBooks();

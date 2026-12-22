@@ -385,13 +385,13 @@ function recordEditor(s, date, opt) {
   $('#eatt', body).onclick = e => { const b = e.target.closest('[data-att]'); if (!b) return; r.att = b.dataset.att; $$('#eatt button', body).forEach(x => x.classList.toggle('on', x === b)); drawBody(); };
   eb.addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset.nxl != null) { const e = r.noor.extra[+t.dataset.nxl]; e.lesson = +t.value || null; const L = e.lesson ? NOORANIA[e.lesson - 1] : null; e.from = L ? 1 : null; e.to = L ? L.items.length : null; drawBody(); return; }
+    if (t.dataset.nxl != null) { const e = r.noor.extra[+t.dataset.nxl]; e.lesson = +t.value || null; e.from = null; e.to = null; e.items = []; drawBody(); return; }
     if (t.dataset.nxf != null) { r.noor.extra[+t.dataset.nxf].from = +t.value; return; }
     if (t.dataset.nxt != null) { r.noor.extra[+t.dataset.nxt].to = +t.value; return; }
-    if (t.dataset.cxl) { const [cid, i] = t.dataset.cxl.split('|'); const e = r.cur[cid].extra[+i]; e.lesson = +t.value || null; e.items = e.lesson ? curById(cid).lessons[e.lesson - 1].items.map((_, j) => j) : []; drawBody(); return; }
+    if (t.dataset.cxl) { const [cid, i] = t.dataset.cxl.split('|'); const e = r.cur[cid].extra[+i]; e.lesson = +t.value || null; e.items = []; drawBody(); return; }
     if (t.dataset && t.dataset.nln && t.dataset.nln.startsWith('rv')) { const [key, w] = t.dataset.nln.split('|'); const n = +key.slice(2); const ln = r.noorRev.ln = r.noorRev.ln || {}; const cur = ln[n] || []; let f = cur[0] || null, l = cur[1] || null; const v = +t.value || null;
       if (w === 'f') { f = v; if (v && (!l || l < v)) l = v; } else { l = v; if (v && (!f || f > v)) f = v; } if (f) ln[n] = [f, l]; else delete ln[n]; drawRevLines(); return; }
-    if (t.dataset && t.dataset.nln) { const [key, w] = t.dataset.nln.split('|'); const g = key === 'nl' ? r.noor : (r.noor.extra || [])[+key.slice(3)]; if (g) { const v = +t.value || null; if (w === 'f') { g.lf = v; if (v && (!g.lt || g.lt < v)) g.lt = v; } else { g.lt = v; if (v && (!g.lf || g.lf > v)) g.lf = v; } if (!g.lf) { delete g.lf; delete g.lt; } if (key === 'nl') { pickSnap('noor'); r.noor.items = g.lf ? noorLineItems(r.noor.lesson, g.lf, g.lt) : []; PICK.allLines = false; noorRange(); } drawBody(); } return; }
+    if (t.dataset && t.dataset.nln) { const [key, w] = t.dataset.nln.split('|'); const g = key === 'nl' ? r.noor : (r.noor.extra || [])[+key.slice(3)]; if (g) { const v = +t.value || null; if (w === 'f') { g.lf = v; if (v && (!g.lt || g.lt < v)) g.lt = v; } else { g.lt = v; if (v && (!g.lf || g.lf > v)) g.lf = v; } if (!g.lf) { delete g.lf; delete g.lt; } if (key === 'nl') { pickSnap('noor'); r.noor.items = (r.noor.items || []).filter(x => g.lf && noorLineItems(r.noor.lesson, g.lf, g.lt).includes(x)); PICK.allLines = false; noorRange(); } drawBody(); } return; }
     if (t.id === 'nles') { r.noor = { lesson: +t.value || null, grade: r.noor.grade, extra: r.noor.extra }; if (!r.noor.extra) delete r.noor.extra; drawBody(); }
     if (t.dataset.cles) { r.cur[t.dataset.cles] = { lesson: +t.value || null, items: [], errs: [], grade: (r.cur[t.dataset.cles] || {}).grade }; drawBody(); }
     if (t.dataset.zadd) { if (t.value && !r.zad.some(z => z.cat === t.dataset.zadd && z.item === t.value)) r.zad.push({ cat: t.dataset.zadd, item: t.value, grade: 0 }); drawBody(); }
@@ -406,7 +406,7 @@ function recordEditor(s, date, opt) {
       if (k === 'review') { const lr = lastRec(s.id, date, 'review'); $('[data-rp="review"]', eb)._rp.set({ s1: lr.review.s1, a1: lr.review.a1, s2: lr.review.s2, a2: lr.review.a2 }); sg.remove(); }
       if (k === 'far') { const lf = lastRec(s.id, date, 'far'); const nx = suggestNext(lastSeg(lf.far), s.direction || S.settings.directionDefault); if (nx) $('[data-rp="far"]', eb)._rp.set(nx); sg.remove(); }
       if (k === 'review-h') { const lh = lastRec(s.id, date, 'hifz'); $('[data-rp="review"]', eb)._rp.set({ s1: lh.hifz.s1, a1: lh.hifz.a1, s2: lh.hifz.s2, a2: lh.hifz.a2 }); sg.remove(); }
-      if (k === 'noor') { const ln = lastRec(s.id, date, 'noor'); const L = NOORANIA[ln.noor.lesson - 1]; let les = ln.noor.lesson, fr = (Math.max(ln.noor.from || 0, ln.noor.to || 0)) + 1; if (fr > L.items.length) { les = Math.min(NOORANIA.length, les + 1); fr = 1; } const len = Math.max(5, Math.abs((ln.noor.to || 0) - (ln.noor.from || 0)) + 1); r.noor = { lesson: les, from: fr, to: Math.min(NOORANIA[les - 1].items.length, fr + len - 1), grade: 0 }; drawBody(); }
+      if (k === 'noor') { const ln = lastRec(s.id, date, 'noor'); const L = NOORANIA[ln.noor.lesson - 1]; let les = ln.noor.lesson, fr = (Math.max(ln.noor.from || 0, ln.noor.to || 0)) + 1; if (fr > L.items.length) { les = Math.min(NOORANIA.length, les + 1); fr = 1; } const len = Math.max(5, Math.abs((ln.noor.to || 0) - (ln.noor.from || 0)) + 1); r.noor = { lesson: les, items: [], grade: 0 }; drawBody(); }
       return;
     }
     const mic = t.closest('[data-mic]');
@@ -694,18 +694,20 @@ function pickBarHTML(key, nIn, nErr, total, mode) {
 function isOff(sid, date) { const r = getRec(sid, date); return !!(r && (r.att === 'a' || r.att === 'e')); }
 function rollCall(cls, date) {
   const list = studentsOfClass(cls); const c = byId('classes', cls);
-  const att = {}; list.forEach(s => { const r = getRec(s.id, date); att[s.id] = r && r.att ? r.att : 'p'; });
-  const m = modal({ title: '📋 أخذ الحضور — ' + esc((c || {}).name || '') + ' <span class="small muted">' + fmtDate(date) + '</span>', wide: true, body: `<div class="small muted" style="margin-bottom:8px">الكل «حاضر» مبدئياً — اضغط على الغائب أو المستأذن أو المتأخر فقط، ثم «حفظ وبدء التسجيل». الغائبون لن يظهروا في التسجيل.</div><div class="rc-sum"></div><div class="rc-list"></div>`,
+  const att = {}; list.forEach(s => { const r = getRec(s.id, date); att[s.id] = r && r.att ? r.att : ''; });
+  const m = modal({ title: '📋 أخذ الحضور — ' + esc((c || {}).name || '') + ' <span class="small muted">' + fmtDate(date) + '</span>', wide: true, body: `<div class="small muted" style="margin-bottom:8px">اختر حالة كل طالب، أو اضغط «✅ الكل حاضر» ثم عدّل الغائب والمستأذن والمتأخر، ثم «حفظ وبدء التسجيل». الغائبون لن يظهروا في التسجيل.</div><div class="row" style="margin-bottom:6px"><button type="button" class="btn sm" data-rcall>✅ الكل حاضر</button><button type="button" class="btn sm ghost" data-rcclr>↺ مسح</button></div><div class="rc-sum"></div><div class="rc-list"></div>`,
     foot: `<button class="btn" data-rcsave>💾 حفظ وبدء التسجيل</button><button class="btn ghost" data-close>لاحقاً</button>` });
   const draw = () => {
     const n = k => list.filter(s => att[s.id] === k).length;
-    $('.rc-sum', m.el).innerHTML = `<span class="chip green">حاضر ${n('p') + n('l')}</span> <span class="chip red">غائب ${n('a')}</span> <span class="chip blue">مستأذن ${n('e')}</span> <span class="chip gold">متأخر ${n('l')}</span>`;
+    $('.rc-sum', m.el).innerHTML = `${n('') ? `<span class="chip gray">لم يُحدَّد ${n('')}</span> ` : ''}<span class="chip green">حاضر ${n('p') + n('l')}</span> <span class="chip red">غائب ${n('a')}</span> <span class="chip blue">مستأذن ${n('e')}</span> <span class="chip gold">متأخر ${n('l')}</span>`;
     $('.rc-list', m.el).innerHTML = list.map((s, i) => `<div class="rc-row ${att[s.id] === 'a' ? 'a' : att[s.id] === 'e' ? 'e' : ''}" data-id="${s.id}"><span class="rc-n">${i + 1}</span><b class="rc-nm">${esc(s.name)}</b><div class="rc-b">${[['p', '✓ حاضر'], ['a', '✗ غائب'], ['e', 'مستأذن'], ['l', '⏰ متأخر']].map(([k, t]) => `<button type="button" data-k="${k}" class="${att[s.id] === k ? 'on k' + k : ''}">${t}</button>`).join('')}</div></div>`).join('');
   };
   draw();
-  $('.rc-list', m.el).onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const id = b.closest('.rc-row').dataset.id; att[id] = b.dataset.k; draw(); };
+  $('.rc-list', m.el).onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const id = b.closest('.rc-row').dataset.id; att[id] = att[id] === b.dataset.k ? '' : b.dataset.k; draw(); };
+  $('[data-rcall]', m.el).onclick = () => { list.forEach(s => { if (!att[s.id]) att[s.id] = 'p'; }); draw(); };
+  $('[data-rcclr]', m.el).onclick = () => { list.forEach(s => att[s.id] = ''); draw(); };
   $('[data-rcsave]', m.el).onclick = () => {
-    list.forEach(s => { const r = getRec(s.id, date) || newRec(s, date); if (r.att !== att[s.id]) { r.att = att[s.id]; save('records', r); } });
+    list.forEach(s => { const ex0 = getRec(s.id, date); if (!att[s.id] && !ex0) return; const r = ex0 || newRec(s, date); if ((r.att || '') !== att[s.id]) { r.att = att[s.id]; save('records', r); } });
     m.close(); toast('✅ حُفظ الحضور — يظهر في التسجيل الحاضرون فقط'); DAY._dr = false; render();
   };
 }
