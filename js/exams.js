@@ -67,7 +67,12 @@ function genQuestions(sub) {
   const L = bookLessons(b).filter(l => (sub.lessons || []).includes(l.key));
   if (!L.length) return [];
   const out = []; const used = new Set();
-  const uniq = (fn, tries = 12) => { for (let i = 0; i < tries; i++) { const q = fn(); if (q && !used.has(q.text + (q.answer || ''))) { used.add(q.text + (q.answer || '')); return q; } } return fn(); };
+  // لا تكرار: السؤال المكرر (ولو بترتيب خيارات مختلف) لا يُضاف، وإذا نفدت الأسئلة المختلفة يُكتفى بما وُجد
+  const usedP = new Set(); const pk = pairCore;
+  const uniq = (fn, tries = 80) => { for (let i = 0; i < tries; i++) { const q = fn(); if (!q) continue; const k = qKey(q); if (used.has(k)) continue;
+      if (q.pairs) { const ov = q.pairs.filter(p => usedP.has(pk(p))).length; if (ov * 2 > q.pairs.length) continue; q.pairs.forEach(p => usedP.add(pk(p))); } // «صِل» لا تتكرر عناصرها
+      if (q.items && q.items.length > 2 && q.type !== 'order') { const ik = v => 'i|' + String(v).replace(/[\u064B-\u0652\u0670\s]/g, ''); const ov = q.items.filter(v => usedP.has(ik(v))).length; if (ov * 2 > q.items.length) continue; q.items.forEach(v => usedP.add(ik(v))); }
+      used.add(k); return q; } return null; };
   Object.entries(sub.types || {}).forEach(([type, cfg]) => {
     for (let i = 0; i < (+cfg.count || 0); i++) {
       const q = uniq(() => genOne(b, type, L));
@@ -76,6 +81,13 @@ function genQuestions(sub) {
   });
   return out;
 }
+const pairCore = p => p.map(v => String(v).replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|\s/gu, '')).join('');
+/* مفتاح السؤال لمنع التكرار: نصه وصورته ومحتواه بغض النظر عن ترتيب الخيارات */
+function qKey(q) { const n = v => String(v == null ? '' : v).replace(/[\u064B-\u0652\u0670\u0640\s]/g, ''); const srt = a => (a || []).map(x => n(Array.isArray(x) ? x.join('↔') : x)).sort().join('،');
+  if (q.base) return 'b|' + n(q.base); // السؤال نفسه بصيغة أخرى (صح/خطأ، اختيار) يُعد تكراراً
+  if (q.opts) return 'o|' + n(q.text) + '|' + n(q.emo) + '|' + n(q.answer); // نفس السؤال بخيارات مختلفة = تكرار
+  if (q.pairs) return 'p|' + n(q.text) + '|' + srt(q.pairs.map(pairCore)); // نفس مجموعة الحروف/الأرقام = تكرار ولو اختلفت الصور
+  return [n(q.text), n(q.bigText), n(q.answer), srt(q.items), (q.seq || []).map(n).join(','), q.s ? q.s + ':' + (q.a1 || '') : ''].join('|'); }
 function genOne(b, type, L) {
   const k = b.kind;
   if (k === 'quran') {
@@ -102,12 +114,12 @@ function genOne(b, type, L) {
     const bank = ZL.flatMap(l => zadItemQAs(l, ZL).map(x => Object.assign({ cat: l.cat }, x))).filter(x => x.a && !x.full);
     const withA = qas.filter(x => x.a && !x.full); const x = pick(type === 'oral' ? qas : withA.length ? withA : qas);
     const dis = n => { const same = bank.filter(y => y.a !== x.a && y.cat === x.cat && y.a.length < 70); const any = bank.filter(y => y.a !== x.a && y.a.length < 70); return sample((same.length >= n ? same : any).map(y => y.a).filter((v, i, a2) => a2.indexOf(v) === i), n); };
-    if (type === 'mcq' && x.a && x.a.length < 90) return { text: x.q, opts: shuffle([x.a].concat(dis(2))), answer: x.a };
-    if (type === 'tf' && x.a) { const right = Math.random() < .5; const w = dis(1)[0]; return { text: `${x.q} ${right || !w ? x.a : w}`, answer: right || !w ? '✓' : '✗', tf: true }; }
+    if (type === 'mcq' && x.a && x.a.length < 90) return { text: x.q, opts: shuffle([x.a].concat(dis(2))), answer: x.a, base: x.q };
+    if (type === 'tf' && x.a) { const right = Math.random() < .5; const w = dis(1)[0]; return { text: `${x.q} ${right || !w ? x.a : w}`, answer: right || !w ? '✓' : '✗', tf: true, base: x.q }; }
     if (type === 'complete') { const c = qas.filter(y => y.full && y.full.split(/\s+/).length >= 2); const c2 = qas.filter(y => !y.full && y.a && y.a.split(/\s+/).length >= 4);
       if (c.length) { const y = pick(c); const ww = y.full.split(/\s+/); const cut = Math.max(1, Math.ceil(ww.length / 2)); return { text: `${y.lead}: «${ww.slice(0, cut).join(' ')} …»`, answer: ww.slice(cut).join(' '), lines: 1 }; }
       if (c2.length) { const y = pick(c2); const ww = y.a.split(/\s+/); const cut = Math.ceil(ww.length / 2); return { text: `${y.q} أكمل الإجابة: «${ww.slice(0, cut).join(' ')} …»`, answer: ww.slice(cut).join(' '), lines: 1 }; } }
-    return { text: x.q, answer: x.a || '' };
+    return { text: x.q, answer: x.a || '', base: x.q };
   }
   if (k === 'letters') {
     const infos = L.map(letterInfo).filter(Boolean); if (!infos.length) return null; const x = pick(infos);
