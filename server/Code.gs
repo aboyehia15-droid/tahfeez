@@ -240,6 +240,7 @@ function route_(r) {
     if (!row.pq && r.pq) row.pq = r.pq;
     row.ans = r.ans || {}; row.q = r.q || {}; row.subj = r.subj || {}; row.total = r.total; row.pct = r.pct; row.grade = r.grade || '';
     row.selfDone = true; row.selfAt = new Date().toISOString(); row.selfBy = 'الطالب من صفحته'; row.classId = stx.classId;
+    if (JSON.stringify(row).length > 48000) { for (var kk in row.ans) if (/@w$/.test(kk)) delete row.ans[kk]; row.wDropped = true; } // حد خلية الجدول
     upsert_('results', [row]);
     return { ok: true };
   }
