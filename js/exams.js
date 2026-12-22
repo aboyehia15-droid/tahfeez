@@ -33,12 +33,18 @@ const QTYPES = {
   quran: [['full', 'تسميع السورة كاملة', 'oral'], ['recite', 'تسميع من موضع', 'oral'], ['complete', 'أكمل الآية', 'written'], ['next', 'اذكر الآية التالية', 'oral'], ['which', 'اختر اسم السورة', 'written'], ['order', 'رتّب السور حسب المصحف', 'written'], ['ayat', 'كم عدد آيات السورة؟', 'written']],
   noor: [['read', 'اقرأ ما يلي', 'oral'], ['circle', 'ضع دائرة حول ما يُطلب', 'written'], ['dictate', 'إملاء: اكتب ما تسمع', 'written']],
   zad: [['oral', 'أجب / سمّع شفهياً', 'oral'], ['mcq', 'اختر الإجابة الصحيحة', 'written'], ['tf', 'ضع ✓ أو ✗', 'written']],
-  letters: [['first', 'اكتب الحرف الأول من الكلمة', 'written'], ['circle', 'ضع دائرة حول الحرف', 'written'], ['match', 'صِل الحرف بالكلمة', 'written'], ['dictate', 'اكتب الحرف الذي تسمعه', 'written'], ['say', 'انطق الحرف بالحركات', 'oral']],
-  numbers: [['count', 'عُدّ واكتب العدد', 'written'], ['write', 'اكتب الرقم', 'written'], ['match', 'صِل الرقم بالكمية', 'written'], ['seq', 'أكمل التسلسل', 'written'], ['big', 'ضع دائرة حول العدد الأكبر', 'written'], ['say', 'اقرأ الرقم', 'oral']],
+  letters: [['pic', 'صِل الصورة بالحرف الذي تبدأ به', 'written'], ['picfirst', 'انظر إلى الصورة واكتب الحرف الأول', 'written'], ['first', 'اكتب الحرف الأول من الكلمة', 'written'], ['circle', 'ضع دائرة حول الحرف', 'written'], ['match', 'صِل الحرف بالكلمة', 'written'], ['dictate', 'اكتب الحرف الذي تسمعه', 'written'], ['say', 'انطق الحرف بالحركات', 'oral']],
+  numbers: [['picnum', 'صِل الصورة بالرقم', 'written'], ['count', 'عُدّ واكتب العدد', 'written'], ['write', 'اكتب الرقم', 'written'], ['match', 'صِل الرقم بالكمية', 'written'], ['seq', 'أكمل التسلسل', 'written'], ['big', 'ضع دائرة حول العدد الأكبر', 'written'], ['say', 'اقرأ الرقم', 'oral']],
   custom: [['oral', 'سؤال شفهي', 'oral'], ['written', 'سؤال تحريري', 'written'], ['tf', 'ضع ✓ أو ✗', 'written']]
 };
 const qtypeInfo = (kind, t) => (QTYPES[kind] || []).find(x => x[0] === t) || [t, t, 'written'];
 const EMO = ['⭐', '🍎', '🌙', '🐟', '🌸', '⚽', '🎈', '🍌'];
+/* صور كلمات كتب الحروف (رموز ملوّنة تعمل بلا إنترنت وتُطبع) */
+const WORD_EMO = { 'اقصى': '🕌', 'اذن': '👂', 'ابرة': '🪡', 'بيت': '🏠', 'برتقال': '🍊', 'تاج': '👑', 'تفاحة': '🍎', 'ثوب': '👕', 'ثياب': '👔', 'ثوم': '🧄', 'جرس': '🔔', 'جسر': '🌉', 'جمل': '🐫', 'حبل': '🪢', 'حصان': '🐎', 'خلاط': '🥤', 'خروف': '🐑', 'دراجة': '🚲', 'دب': '🐻', 'ذرة': '🌽', 'راية': '🚩', 'زهرة': '🌼', 'زرافة': '🦒', 'ساعة': '⏰', 'سمكة': '🐟', 'شجرة': '🌳', 'صاروخ': '🚀', 'صندوق': '📦', 'ضرس': '🦷', 'ضروس': '🦷', 'ضفدع': '🐸', 'طائرة': '✈️', 'ظرف': '✉️', 'ظفر': '💅', 'علم': '🏳️', 'عش': '🪺', 'عنب': '🍇', 'غسالة': '🧺', 'غصن': '🌿', 'غيمة': '☁️', 'فراولة': '🍓', 'فيل': '🐘', 'قلم': '✏️', 'قران': '📖', 'قطار': '🚂', 'كعبة': '🕋', 'كرة': '⚽', 'لبن': '🥛', 'ليمون': '🍋', 'مسجد': '🕌', 'مقص': '✂️', 'موز': '🍌', 'نخلة': '🌴', 'نجوم': '⭐', 'نار': '🔥', 'هرم': '🔺', 'هدهد': '🐦', 'هاتف': '📱', 'وردة': '🌹', 'ورود': '💐', 'يوسفي': '🍊', 'يد': '✋', 'ارنب': '🐇', 'بطة': '🦆', 'ثعلب': '🦊' };
+const normW = w => String(w || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').trim();
+const picOf = w => WORD_EMO[normW(w)] || '';
+/* كلمات الدرس التي لها صورة وتبدأ بحرف الدرس */
+function letterWords(l, x) { const W = [x.word].concat((l.items || []).filter(it => !/[«①②③④:()]|تحليل|كتابة|اختر|أكمل|حلّل/.test(it) && it.trim().split(/\s+/).length === 1)); return W.filter((w, i, a) => a.indexOf(w) === i && picOf(w) && normW(w)[0] === normW(x.letter)[0]).map(w => ({ w, pic: picOf(w) })); }
 
 /* ——— توليد الأسئلة ——— */
 function letterInfo(l) { const m = String(l.t).match(/^حرف\s+(\S+)\s*\((.+?)\)\s*—\s*(.+)$/); return m ? { name: m[1], letter: m[2], word: m[3].trim() } : null; }
@@ -92,16 +98,21 @@ function genOne(b, type, L) {
   if (k === 'letters') {
     const infos = L.map(letterInfo).filter(Boolean); if (!infos.length) return null; const x = pick(infos);
     const all = bookLessons(b).map(letterInfo).filter(Boolean);
-    if (type === 'first') return { text: `اكتب الحرف الأول من كلمة: «${x.word}»`, answer: x.letter, box: true };
+    const withPics = L.map(l => { const i = letterInfo(l); return i ? Object.assign(i, { words: letterWords(l, i) }) : null; }).filter(y => y && y.words.length);
+    const allPics = bookLessons(b).map(l => { const i = letterInfo(l); return i ? Object.assign(i, { words: letterWords(l, i) }) : null; }).filter(y => y && y.words.length);
+    if (type === 'pic' && withPics.length) { const set = sample(withPics.length >= 3 ? withPics : withPics.concat(sample(allPics.filter(y => !withPics.some(z => z.letter === y.letter)), 3 - withPics.length)), Math.min(4, Math.max(3, withPics.length))).map(y => Object.assign({}, y, { ww: pick(y.words) })); return { text: 'صِل الصورة بالحرف الذي تبدأ به:', pairs: set.map(y => [y.ww.pic, y.letter]), right: shuffle(set.map(y => y.letter)), answer: set.map(y => y.ww.w + ' ← ' + y.letter).join('، '), picPairs: true }; }
+    if ((type === 'picfirst' || type === 'pic') && withPics.length) { const y = pick(withPics); const ww = pick(y.words); return { text: 'انظر إلى الصورة واكتب الحرف الأول من اسمها:', emo: ww.pic, answer: y.letter + ' (' + ww.w + ')', box: true }; }
+    if (type === 'first') { const ww = picOf(x.word); return { text: `اكتب الحرف الأول من كلمة: «${x.word}»`, emo: ww || undefined, answer: x.letter, box: true }; }
     if (type === 'circle') return { text: `ضع دائرة حول حرف ${x.name}:`, opts: shuffle([x.letter].concat(sample(all.filter(y => y.letter !== x.letter).map(y => y.letter), 3))), answer: x.letter, bigOpts: true };
-    if (type === 'match') { const set = sample(infos.length >= 3 ? infos : all, Math.min(4, Math.max(3, infos.length))); return { text: 'صِل الحرف بالكلمة التي تبدأ به:', pairs: set.map(y => [y.letter, y.word]), right: shuffle(set.map(y => y.word)), answer: set.map(y => y.letter + ' ← ' + y.word).join('، ') }; }
+    if (type === 'match') { const set = sample(infos.length >= 3 ? infos : all, Math.min(4, Math.max(3, infos.length))); return { text: 'صِل الحرف بالكلمة التي تبدأ به:', pairs: set.map(y => [y.letter, (picOf(y.word) ? picOf(y.word) + ' ' : '') + y.word]), right: shuffle(set.map(y => (picOf(y.word) ? picOf(y.word) + ' ' : '') + y.word)), picPairs: true, answer: set.map(y => y.letter + ' ← ' + y.word).join('، ') }; }
     if (type === 'dictate') return { text: 'اكتب الحرف الذي يمليه المعلم:', dictate: 'حرف ' + x.name, answer: x.letter, box: true };
     return { text: `انطق: ${x.letter}َ  ${x.letter}ُ  ${x.letter}ِ`, answer: `${x.letter} بالفتح والضم والكسر` };
   }
   if (k === 'numbers') {
     const infos = L.map(numberInfo).filter(Boolean); if (!infos.length) return null; const x = pick(infos); const n = x.n;
+    if (type === 'picnum') { const set = sample((infos.length >= 3 ? infos : infos.concat(bookLessons(b).map(numberInfo).filter(y => y && y.n <= 10 && !infos.some(z => z.n === y.n)))).filter(y => y.n >= 1 && y.n <= 10), Math.min(4, Math.max(3, infos.length))); const em = sample(EMO, set.length); return { text: 'صِل الصورة بالرقم المناسب:', pairs: set.map((y, i) => [em[i].repeat(y.n), toAr(y.n)]), right: shuffle(set.map(y => toAr(y.n))), answer: set.map((y, i) => em[i] + '×' + toAr(y.n)).join('، '), picPairs: true }; }
     if (type === 'count') { const e = pick(EMO); return { text: 'عُدّ واكتب العدد:', emo: e.repeat(n), answer: toAr(n), box: true }; }
-    if (type === 'write') return { text: `اكتب الرقم: (${x.word})`, answer: toAr(n), box: true };
+    if (type === 'write') return { text: `اكتب الرقم: (${x.word})`, emo: n <= 10 ? pick(EMO).repeat(n) : undefined, answer: toAr(n), box: true };
     if (type === 'match') { const set = sample(infos.length >= 3 ? infos : bookLessons(b).map(numberInfo).filter(y => y && y.n <= 10), Math.min(4, Math.max(3, infos.length))); const e = pick(EMO); return { text: 'صِل الرقم بالكمية المناسبة:', pairs: set.map(y => [toAr(y.n), e.repeat(y.n)]), right: shuffle(set.map(y => e.repeat(y.n))), answer: set.map(y => toAr(y.n)).join('، ') }; }
     if (type === 'seq') { const st = Math.max(1, n - 1 - Math.floor(Math.random() * 2)); const arr = [st, st + 1, st + 2, st + 3]; const hole = arr.indexOf(n) >= 0 ? arr.indexOf(n) : 2; return { text: 'أكمل التسلسل:', seq: arr.map((v, i) => i === hole ? null : toAr(v)), answer: toAr(arr[hole]) }; }
     if (type === 'big') { const o = sample(infos.map(y => y.n).concat([1, 2, 3, 4, 5, 6, 7, 8, 9]).filter((v, i, a) => a.indexOf(v) === i && v !== n), 2).concat([n]); return { text: 'ضع دائرة حول العدد الأكبر:', opts: shuffle(o.map(toAr)), answer: toAr(Math.max(...o)), bigOpts: true }; }
@@ -125,7 +136,7 @@ function qHTML(q, n, ans, b, got) {
   if (q.emo) body += `<div class="qemo">${q.emo}</div>`;
   if (q.opts) body += `<div class="qopts ${q.bigOpts ? 'big' : ''}">${q.opts.map(o => `<span class="${ans && o === q.answer ? 'ok' : ''}">${esc(o)}</span>`).join('')}</div>`;
   if (q.items) body += `<div class="qorder">${q.items.map(o => `<span><i class="obox">${ans ? toAr(q.answer.split(' ← ').indexOf(o) + 1) : ''}</i> ${esc(o)}</span>`).join('')}</div>`;
-  if (q.pairs) body += `<table class="qmatch"><tr>${'<td></td>'.repeat(0)}</tr>${q.pairs.map((p, i) => `<tr><td class="l">${esc(p[0])} <i class="dot"></i></td><td class="gap">${ans ? '← ' + esc(p[1]) : ''}</td><td class="rr"><i class="dot"></i> ${esc(q.right[i])}</td></tr>`).join('')}</table>`;
+  if (q.pairs) body += `<table class="qmatch${q.picPairs ? ' pics' : ''}"><tr>${'<td></td>'.repeat(0)}</tr>${q.pairs.map((p, i) => `<tr><td class="l">${esc(p[0])} <i class="dot"></i></td><td class="gap">${ans ? '← ' + esc(p[1]) : ''}</td><td class="rr"><i class="dot"></i> ${esc(q.right[i])}</td></tr>`).join('')}</table>`;
   if (q.seq) body += `<div class="qseq">${q.seq.map(v => v == null ? `<i class="obox big">${ans ? esc(q.answer) : ''}</i>` : `<span>${esc(v)}</span>`).join('<b>،</b>')}</div>`;
   if (q.tf) body += `<div class="qopts"><span class="${ans && q.answer === '✓' ? 'ok' : ''}">✓</span><span class="${ans && q.answer === '✗' ? 'ok' : ''}">✗</span></div>`;
   if (q.box) body += `<i class="obox big">${ans ? esc(q.answer) : ''}</i>`;
@@ -158,7 +169,7 @@ const PAPER_CSS = `.paper{font-family:Tajawal,Arial,sans-serif;direction:rtl;col
 .qemo{font-size:30px;letter-spacing:4px;margin:6px 34px 0 0}
 .obox{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1.5px solid #777;border-radius:8px;font-style:normal;vertical-align:middle;color:#2c7a28;font-weight:800}.obox.big{width:56px;height:56px;font-size:28px;margin:6px 34px 0 0}
 .qorder{display:flex;gap:16px;flex-wrap:wrap;margin:6px 34px 0 0;font-size:16px}
-.qmatch{margin:6px 34px 0 0;border-collapse:collapse}.qmatch td{padding:6px 10px;font-size:20px}.qmatch .gap{width:160px;color:#2c7a28;font-size:15px;text-align:center}.qmatch .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#333;vertical-align:middle}
+.qmatch{margin:6px 34px 0 0;border-collapse:collapse}.qmatch.pics td{font-size:30px;line-height:1.5}.qmatch.pics td.l{max-width:60%}.qmatch td{padding:6px 10px;font-size:20px}.qmatch .gap{width:160px;color:#2c7a28;font-size:15px;text-align:center}.qmatch .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#333;vertical-align:middle}
 .qseq{display:flex;gap:8px;align-items:center;margin:6px 34px 0 0;font-size:28px}
 .qlines{margin:6px 34px 0 0}.qlines div{border-bottom:1px dotted #999;height:30px}
 .qoral{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 34px 0 0;font-size:13px}.qoral span{background:#f3f0e8;border-radius:8px;padding:2px 8px}.qoral .tick{background:none}

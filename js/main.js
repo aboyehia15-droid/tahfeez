@@ -22,7 +22,11 @@ function render() {
   app._page = page + '/' + (sub || '');
   if (keep) window.scrollTo(0, scrollY);
 }
-window.addEventListener('hashchange', () => { $('#modal-root').innerHTML = ''; render(); window.scrollTo(0, 0); });
+let NAVN = 0;
+function syncBack() { document.body.classList.toggle('at-home', !location.hash || /^#\/(home)?$/.test(location.hash)); }
+function goBack() { if ($('#modal-root') && $('#modal-root').innerHTML.trim()) { $('#modal-root').innerHTML = ''; return; } if (NAVN > 0) { NAVN -= 2; history.back(); } else location.hash = '#/home'; }
+window.addEventListener('hashchange', () => { NAVN++; $('#modal-root').innerHTML = ''; syncBack(); render(); window.scrollTo(0, 0); });
+syncBack();
 
 /* ——— بيانات تجريبية من كشوفك ——— */
 function loadDemo() {
