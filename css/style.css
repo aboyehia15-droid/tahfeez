@@ -658,3 +658,14 @@ body.at-home .topbar .nav-back{display:none}
 .xp-kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;max-width:520px;margin:auto}.xp-kp button{font:inherit;font-size:28px;font-weight:800;border:2px solid #d9e2df;background:#fff;border-radius:12px;padding:6px 0;cursor:pointer}.xp-kp button:active{background:#e6f4f1}.xp-kp .del{color:var(--red)}
 .xp-show{text-align:center;font-size:44px;font-weight:800;min-height:64px;color:var(--teal)}
 .xp-hole{display:inline-block;min-width:70px;border-bottom:3px solid var(--gold);color:var(--teal)}
+/* علامات المواد المسجلة في المتابعة اليومية */
+.sj-bd{display:inline-flex;gap:3px;margin-inline-start:8px;vertical-align:middle;flex-wrap:wrap}
+.sj-bd i{font-style:normal;font-size:12.5px;line-height:1;padding:3px 5px;border-radius:999px;border:1.5px dashed #c9d3d0;opacity:.55;filter:grayscale(.7);background:#fff}
+.sj-bd i.on{opacity:1;filter:none;color:#fff;font-weight:800;border-style:solid}
+.stu-card.all-done{border-inline-start:5px solid #2c8a4b;background:linear-gradient(90deg,#fff 70%,#ecf8f0)}
+.sd-it .sj-bd{margin-inline-start:auto}
+/* شاشة اختبار الطلاب: من اختُبر */
+.xr-st.done{background:#e8f7ee;border-color:#7cc79a}.xr-st.done .nm::after{content:' ✔';color:#2c8a4b}
+.xr-st.part{background:#fff7e0;border-color:#efcf7a}
+.xr-st.abs{background:#fdecee;border-color:#f0a8b2}
+.xr-st.on{box-shadow:0 0 0 3px var(--teal) inset}
