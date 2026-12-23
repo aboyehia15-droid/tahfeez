@@ -10,7 +10,8 @@ const AR_D = '٠١٢٣٤٥٦٧٨٩';
 const toAr = n => String(n).replace(/\d/g, d => AR_D[d]);
 const fromAr = s => +String(s).replace(/[٠-٩]/g, d => AR_D.indexOf(d));
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const pick = a => a[Math.floor(Math.random() * a.length)];
+let GEN_MAP = null, GEN_LI = null; // لمعرفة الدرس/السورة الذي جاء منه السؤال (لترتيب الأسئلة)
+const pick = a => { const r = a[Math.floor(Math.random() * a.length)]; if (GEN_MAP) { if (r && typeof r === 'object' && r._li != null) GEN_LI = r._li; else if (GEN_LI == null && GEN_MAP.has(r)) GEN_LI = GEN_MAP.get(r); } return r; };
 const sample = (a, n) => shuffle(a).slice(0, n);
 const r05 = x => Math.round(x * 2) / 2;
 
@@ -69,7 +70,8 @@ function genQuestions(sub) {
   const out = []; const used = new Set();
   // لا تكرار: السؤال المكرر (ولو بترتيب خيارات مختلف) لا يُضاف، وإذا نفدت الأسئلة المختلفة يُكتفى بما وُجد
   const usedP = new Set(); const pk = pairCore;
-  const uniq = (fn, tries = 80) => { for (let i = 0; i < tries; i++) { const q = fn(); if (!q) continue; const k = qKey(q); if (used.has(k)) continue;
+  GEN_MAP = new Map(); L.forEach((l, i) => { GEN_MAP.set(l, i); if (l.s) GEN_MAP.set(l.s, i); });
+  const uniq = (fn, tries = 80) => { for (let i = 0; i < tries; i++) { GEN_LI = null; const q = fn(); if (!q) continue; q._li = GEN_LI; const k = qKey(q); if (used.has(k)) continue;
       if (q.pairs) { const ov = q.pairs.filter(p => usedP.has(pk(p))).length; if (ov * 2 > q.pairs.length) continue; q.pairs.forEach(p => usedP.add(pk(p))); } // «صِل» لا تتكرر عناصرها
       if (q.items && q.items.length > 2 && q.type !== 'order') { const ik = v => 'i|' + String(v).replace(/[\u064B-\u0652\u0670\s]/g, ''); const ov = q.items.filter(v => usedP.has(ik(v))).length; if (ov * 2 > q.items.length) continue; q.items.forEach(v => usedP.add(ik(v))); }
       used.add(k); return q; } return null; };
@@ -79,6 +81,10 @@ function genQuestions(sub) {
       if (q) out.push(Object.assign({ id: uid('q'), type, mode: qtypeInfo(b.kind, type)[2], mark: +cfg.mark || 1 }, q));
     }
   });
+  GEN_MAP = null;
+  // ترتيب الأسئلة: حسب ترتيب الدروس والسور (القرآن: الفاتحة ثم الناس فالفلق…) أو عشوائي
+  if (sub.order === 'rand') return shuffle(out);
+  if (sub.order === 'seq') return out.map((q, i) => [q, i]).sort((a, b2) => ((a[0]._li ?? 1e9) - (b2[0]._li ?? 1e9)) || a[1] - b2[1]).map(x => x[0]);
   return out;
 }
 const pairCore = p => p.map(v => String(v).replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|\s/gu, '')).join('');
@@ -110,21 +116,21 @@ function genOne(b, type, L) {
   }
   if (k === 'zad') {
     const ZL = bookLessons(bookById('zad'));
-    const qas = L.flatMap(l => zadItemQAs(l, ZL).map(x => Object.assign({ cat: l.cat }, x))); if (!qas.length) return null;
+    const qas = L.flatMap((l, li) => zadItemQAs(l, ZL).map(x => Object.assign({ cat: l.cat, _li: li }, x))); if (!qas.length) return null;
     const bank = ZL.flatMap(l => zadItemQAs(l, ZL).map(x => Object.assign({ cat: l.cat }, x))).filter(x => x.a && !x.full);
-    const withA = qas.filter(x => x.a && !x.full); const x = pick(type === 'oral' ? qas : withA.length ? withA : qas);
+    const withA = qas.filter(x => x.a && !x.full); const x = pick(type === 'oral' ? qas : withA.length ? withA : qas); if (GEN_MAP) GEN_LI = x._li;
     const dis = n => { const same = bank.filter(y => y.a !== x.a && y.cat === x.cat && y.a.length < 70); const any = bank.filter(y => y.a !== x.a && y.a.length < 70); return sample((same.length >= n ? same : any).map(y => y.a).filter((v, i, a2) => a2.indexOf(v) === i), n); };
     if (type === 'mcq' && x.a && x.a.length < 90) return { text: x.q, opts: shuffle([x.a].concat(dis(2))), answer: x.a, base: x.q };
     if (type === 'tf' && x.a) { const right = Math.random() < .5; const w = dis(1)[0]; return { text: `${x.q} ${right || !w ? x.a : w}`, answer: right || !w ? '✓' : '✗', tf: true, base: x.q }; }
     if (type === 'complete') { const c = qas.filter(y => y.full && y.full.split(/\s+/).length >= 2); const c2 = qas.filter(y => !y.full && y.a && y.a.split(/\s+/).length >= 4);
-      if (c.length) { const y = pick(c); const ww = y.full.split(/\s+/); const cut = Math.max(1, Math.ceil(ww.length / 2)); return { text: `${y.lead}: «${ww.slice(0, cut).join(' ')} …»`, answer: ww.slice(cut).join(' '), lines: 1 }; }
-      if (c2.length) { const y = pick(c2); const ww = y.a.split(/\s+/); const cut = Math.ceil(ww.length / 2); return { text: `${y.q} أكمل الإجابة: «${ww.slice(0, cut).join(' ')} …»`, answer: ww.slice(cut).join(' '), lines: 1 }; } }
+      if (c.length) { const y = pick(c); if (GEN_MAP) GEN_LI = y._li; const ww = y.full.split(/\s+/); const cut = Math.max(1, Math.ceil(ww.length / 2)); return { text: `${y.lead}: «${ww.slice(0, cut).join(' ')} …»`, answer: ww.slice(cut).join(' '), lines: 1 }; }
+      if (c2.length) { const y = pick(c2); if (GEN_MAP) GEN_LI = y._li; const ww = y.a.split(/\s+/); const cut = Math.ceil(ww.length / 2); return { text: `${y.q} أكمل الإجابة: «${ww.slice(0, cut).join(' ')} …»`, answer: ww.slice(cut).join(' '), lines: 1 }; } }
     return { text: x.q, answer: x.a || '', base: x.q };
   }
   if (k === 'letters') {
-    const infos = L.map(letterInfo).filter(Boolean); if (!infos.length) return null; const x = pick(infos);
+    const infos = L.map((l, li) => { const i = letterInfo(l); return i ? Object.assign(i, { _li: li }) : null; }).filter(Boolean); if (!infos.length) return null; const x = pick(infos);
     const all = bookLessons(b).map(letterInfo).filter(Boolean);
-    const withPics = L.map(l => { const i = letterInfo(l); return i ? Object.assign(i, { words: letterWords(l, i) }) : null; }).filter(y => y && y.words.length);
+    const withPics = L.map((l, li) => { const i = letterInfo(l); return i ? Object.assign(i, { words: letterWords(l, i), _li: li }) : null; }).filter(y => y && y.words.length);
     const allPics = bookLessons(b).map(l => { const i = letterInfo(l); return i ? Object.assign(i, { words: letterWords(l, i) }) : null; }).filter(y => y && y.words.length);
     if (type === 'pic' && withPics.length) { const set = sample(withPics.length >= 3 ? withPics : withPics.concat(sample(allPics.filter(y => !withPics.some(z => z.letter === y.letter)), 3 - withPics.length)), Math.min(4, Math.max(3, withPics.length))).map(y => Object.assign({}, y, { ww: pick(y.words) })); return { text: 'صِل الصورة بالحرف الذي تبدأ به:', pairs: set.map(y => [y.ww.pic, y.letter]), right: shuffle(set.map(y => y.letter)), answer: set.map(y => y.ww.w + ' ← ' + y.letter).join('، '), picPairs: true }; }
     if ((type === 'picfirst' || type === 'pic') && withPics.length) { const y = pick(withPics); const ww = pick(y.words); return { text: 'انظر إلى الصورة واكتب الحرف الأول من اسمها:', emo: ww.pic, answer: y.letter + ' (' + ww.w + ')', box: true }; }
@@ -135,7 +141,7 @@ function genOne(b, type, L) {
     return { text: `انطق: ${x.letter}َ  ${x.letter}ُ  ${x.letter}ِ`, answer: `${x.letter} بالفتح والضم والكسر` };
   }
   if (k === 'numbers') {
-    const infos = L.map(numberInfo).filter(Boolean); if (!infos.length) return null; const x = pick(infos); const n = x.n;
+    const infos = L.map((l, li) => { const i = numberInfo(l); return i ? Object.assign(i, { _li: li }) : null; }).filter(Boolean); if (!infos.length) return null; const x = pick(infos); const n = x.n;
     if (type === 'picnum') { const set = sample((infos.length >= 3 ? infos : infos.concat(bookLessons(b).map(numberInfo).filter(y => y && y.n <= 10 && !infos.some(z => z.n === y.n)))).filter(y => y.n >= 1 && y.n <= 10), Math.min(4, Math.max(3, infos.length))); const em = sample(EMO, set.length); return { text: 'صِل الصورة بالرقم المناسب:', pairs: set.map((y, i) => [em[i].repeat(y.n), toAr(y.n)]), right: shuffle(set.map(y => toAr(y.n))), answer: set.map((y, i) => em[i] + '×' + toAr(y.n)).join('، '), picPairs: true }; }
     if (type === 'count') { const e = pick(EMO); return { text: 'عُدّ واكتب العدد:', emo: e.repeat(n), answer: toAr(n), box: true }; }
     if (type === 'write') return { text: `اكتب الرقم: (${x.word})`, emo: n <= 10 ? pick(EMO).repeat(n) : undefined, answer: toAr(n), box: true };

@@ -65,6 +65,7 @@ function examBuilder(v, id) {
       <div class="field"><label>عنوان الاختبار</label><input class="inp" id="xt" value="${esc(ex.title)}"></div>
       <div class="field"><label>التاريخ</label><input class="inp" type="date" id="xd" value="${ex.date}"></div>
       <div class="field"><label>الفصول</label><div id="xcls"></div></div>
+      <div class="field"><label>ترتيب الأسئلة</label><select class="inp" id="xord"><option value="seq" ${(ex.qorder || 'seq') === 'seq' ? 'selected' : ''}>📑 بترتيب الدروس والسور (الفاتحة ثم الناس…)</option><option value="rand" ${ex.qorder === 'rand' ? 'selected' : ''}>🔀 عشوائي</option><option value="type" ${ex.qorder === 'type' ? 'selected' : ''}>🗂️ حسب نوع السؤال</option></select></div>
       <div class="field"><label>تعليمات تظهر في ورقة الاختبار (اختياري)</label><input class="inp" id="xn" value="${esc(ex.note || '')}" placeholder="مثال: اقرأ السؤال جيداً…"></div>
       <div class="field"><label>الحل التفاعلي</label><label class="row small" style="padding:8px 0"><input type="checkbox" id="xinter" ${ex.interactive ? 'checked' : ''}> 📱 ورقة تفاعلية يحلها الطالب على الجوال أو التاب أو اللاب</label></div>
       ${canAdmin() ? `<div class="field"><label>صلاحية المعلم</label><label class="row small" style="padding:8px 0"><input type="checkbox" id="xlock" ${ex.locked !== false ? 'checked' : ''}> 🔒 مقفل: يلتزم به المعلم ولا يستطيع تعديله</label></div>` : ''}
@@ -102,7 +103,7 @@ function examBuilder(v, id) {
       scopeUI(s, b, $('[data-ld]', card));
       $('[data-rm]', card).onclick = async () => { if (await confirmBox('حذف مادة «' + s.name + '» من الاختبار؟')) { ex.subjects.splice(si, 1); drawSubs(); updSum(); } };
       card.addEventListener('change', e => { const t = e.target; if (t.dataset.tc) { s.types[t.dataset.tc] = s.types[t.dataset.tc] || { mark: 1 }; s.types[t.dataset.tc].count = +t.value; } if (t.dataset.tm) { s.types[t.dataset.tm] = s.types[t.dataset.tm] || { count: 0 }; s.types[t.dataset.tm].mark = +t.value; } });
-      $('[data-gen]', card).onclick = () => { if (!s.lessons.length) return toast('اختر الدروس أولاً'); if (!Object.values(s.types).some(t => +t.count)) return toast('حدد عدد الأسئلة'); s.questions = genQuestions(s); const want = Object.values(s.types).reduce((a, t) => a + (+t.count || 0), 0); if (!s.questions.length) toast('لم يتمكن من توليد أسئلة لهذه الدروس — جرّب نوعاً آخر'); else if (s.questions.length < want) toast(`وُلّد ${toAr(s.questions.length)} سؤالاً مختلفاً من ${toAr(want)} — الدروس المختارة لا تكفي لأسئلة أكثر دون تكرار`); drawSubs(); updSum(); };
+      $('[data-gen]', card).onclick = () => { if (!s.lessons.length) return toast('اختر الدروس أولاً'); if (!Object.values(s.types).some(t => +t.count)) return toast('حدد عدد الأسئلة'); s.order = ($('#xord') || {}).value || 'seq'; s.questions = genQuestions(s); const want = Object.values(s.types).reduce((a, t) => a + (+t.count || 0), 0); if (!s.questions.length) toast('لم يتمكن من توليد أسئلة لهذه الدروس — جرّب نوعاً آخر'); else if (s.questions.length < want) toast(`وُلّد ${toAr(s.questions.length)} سؤالاً مختلفاً من ${toAr(want)} — الدروس المختارة لا تكفي لأسئلة أكثر دون تكرار`); drawSubs(); updSum(); };
       drawQs(s, $('[data-ql]', card), b);
       box.appendChild(card);
     });
@@ -119,13 +120,14 @@ function examBuilder(v, id) {
     host.oninput = e => { const t = e.target; const q = s.questions[+t.closest('.xq').dataset.i]; const f = t.dataset.f; if (!f) return; if (['opts', 'big', 'items'].includes(f)) q[f] = t.value.split(/[،,]/).map(x => x.trim()).filter(Boolean); else if (f === 'mark') { q.mark = +t.value || 0; updSum(); } else q[f] = t.value; };
     host.onclick = e => { const row = e.target.closest('.xq'); if (!row) return; const i = +row.dataset.i; if (e.target.closest('[data-dq]')) { s.questions.splice(i, 1); drawQs(s, host, b); updSum(); } if (e.target.closest('[data-re]')) { const old = s.questions[i]; const L = bookLessons(b).filter(l => s.lessons.includes(l.key)); const keys = new Set(s.questions.map(qKey)); let n = null; for (let t = 0; t < 80; t++) { const c = genOne(b, old.type, L); if (c && !keys.has(qKey(c))) { n = c; break; } } if (!n) toast('لا يوجد سؤال آخر مختلف من هذه الدروس'); if (n) s.questions[i] = Object.assign({ id: old.id, type: old.type, mode: qtypeInfo(b.kind, old.type)[2], mark: old.mark }, n); drawQs(s, host, b); } };
   }
+  const xo = $('#xord'); if (xo) xo.onchange = () => { const v = xo.value; ex.subjects.forEach(sb => { sb.order = v; const qs = sb.questions || []; sb.questions = v === 'rand' ? shuffle(qs) : v === 'seq' ? qs.map((q, i) => [q, i]).sort((a, c) => ((a[0]._li ?? 1e9) - (c[0]._li ?? 1e9)) || a[1] - c[1]).map(x => x[0]) : qs.map((q, i) => [q, i]).sort((a, c) => (Object.keys(sb.types || {}).indexOf(a[0].type) - Object.keys(sb.types || {}).indexOf(c[0].type)) || a[1] - c[1]).map(x => x[0]); }); drawSubs(); toast('✔️ رُتّبت الأسئلة'); };
   drawSubs(); updSum();
   const clean = () => { const o = JSON.parse(JSON.stringify(ex)); delete o._for; delete o._target; examTotals(o); return o; };
   $('#xp').onclick = () => showPaper(clean(), false);
   $('#xa').onclick = () => showPaper(clean(), true);
   $('#xs').onclick = () => {
     if (!ex.title.trim()) return toast('اكتب عنوان الاختبار'); if (!ex.classIds.length) return toast('اختر الفصول'); if (!ex.subjects.length) return toast('أضف مادة واحدة على الأقل');
-    const o = clean(); if (!o.id) o.id = uid('x'); o.year = curYear(); o.createdBy = o.createdBy || (S.me ? S.me.name : ''); o.createdRole = o.createdRole || (S.me ? S.me.role : ''); o.locked = canAdmin() ? !!($('#xlock') || {}).checked : false; o.interactive = !!($('#xinter') || {}).checked;
+    const o = clean(); if (!o.id) o.id = uid('x'); o.year = curYear(); o.createdBy = o.createdBy || (S.me ? S.me.name : ''); o.createdRole = o.createdRole || (S.me ? S.me.role : ''); o.locked = canAdmin() ? !!($('#xlock') || {}).checked : false; o.interactive = !!($('#xinter') || {}).checked; o.qorder = ($('#xord') || {}).value || 'seq'; (o.subjects || []).forEach(x => x.order = o.qorder);
     save('exams', o); EXD = null; toast('✔️ حُفظ الاختبار'); location.hash = '#/exams';
   };
   $('#xback').onclick = () => { EXD = null; };
