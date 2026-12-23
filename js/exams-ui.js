@@ -3,7 +3,7 @@ const resId = (eid, sid) => eid + '|' + sid;
 const getRes = (eid, sid) => byId('results', resId(eid, sid));
 function resTotals(ex, r) {
   if (!r) return { total: 0, pct: null, subj: {} };
-  if (r.pq && !ex._pers && typeof isPersonal === 'function' && isPersonal(ex)) { const st = byId('students', r.studentId); if (st) ex = personalExam(ex, st, r, true); }
+  if (r.pq && Object.keys(r.pq).length && !ex._pers && typeof isPersonal === 'function') { const st = byId('students', r.studentId); if (st) ex = personalExam(ex, st, r, true); }
   const subj = {}; let total = 0;
   (ex.subjects || []).forEach(s => { let v = r.subj && r.subj[s.id] != null && r.subj[s.id] !== '' ? +r.subj[s.id] : null; if (v == null && r.q) { const qs = (s.questions || []).filter(q => r.q[q.id] != null && r.q[q.id] !== ''); if (qs.length) v = qs.reduce((a, q) => a + (+r.q[q.id] || 0), 0); } subj[s.id] = v; if (v != null) total += v; });
   const any = Object.values(subj).some(v => v != null);

@@ -669,3 +669,4 @@ body.at-home .topbar .nav-back{display:none}
 .xr-st.part{background:#fff7e0;border-color:#efcf7a}
 .xr-st.abs{background:#fdecee;border-color:#f0a8b2}
 .xr-st.on{box-shadow:0 0 0 3px var(--teal) inset}
+.xr-lpo{margin-top:6px;background:#fff;border-radius:8px;padding:4px 8px}.xr-lpo summary{cursor:pointer;color:var(--teal)}
