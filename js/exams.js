@@ -2,7 +2,7 @@
 const EXAM_KINDS = { level: 'اختبار تقييم مستوى', monthly: 'اختبار شهري', term1: 'اختبار الفصل الدراسي الأول', term2: 'اختبار الفصل الدراسي الثاني' };
 const EXAM_KIND_ICON = { level: '🧭', monthly: '🗓️', term1: '📘', term2: '📗' };
 const DEFAULT_SCALE = [{ min: 90, label: 'ممتاز' }, { min: 80, label: 'جيد جداً' }, { min: 65, label: 'جيد' }, { min: 50, label: 'مقبول' }, { min: 0, label: 'يحتاج متابعة' }];
-const REPORT_SHOW = [['mark', 'الدرجة'], ['pct', 'النسبة'], ['grade', 'التقدير'], ['rank', 'الترتيب'], ['notes', 'الملاحظات'], ['qdetail', 'درجات الأسئلة'], ['quran', 'أخطاء القرآن'], ['media', 'التسجيلات وأوراق الإجابة'], ['paper', 'نموذج الاختبار']];
+const REPORT_SHOW = [['mark', 'الدرجة'], ['pct', 'النسبة'], ['grade', 'التقدير'], ['rank', 'الترتيب'], ['notes', 'الملاحظات'], ['qdetail', 'درجات الأسئلة'], ['quran', 'أخطاء القرآن'], ['media', 'التسجيلات وأوراق الإجابة'], ['paper', 'نموذج الاختبار'], ['errs', 'أخطاء الطالب']];
 const examScale = () => (S.settings.examScale && S.settings.examScale.length ? S.settings.examScale : DEFAULT_SCALE).slice().sort((a, b) => b.min - a.min);
 function examGrade(pct) { if (pct == null || isNaN(pct)) return ''; return (examScale().find(x => pct >= x.min) || {}).label || ''; }
 function gradeColor(pct) { return pct >= 90 ? '#2c8a4b' : pct >= 80 ? '#4aa35c' : pct >= 65 ? '#d9a21b' : pct >= 50 ? '#e8913a' : '#d1495b'; }
@@ -198,10 +198,10 @@ const PAPER_CSS = `.paper{font-family:Tajawal,Arial,sans-serif;direction:rtl;col
 .q{border-bottom:1px dashed #ddd;padding:8px 4px;page-break-inside:avoid}.qh{display:flex;gap:8px;align-items:flex-start}.qn{background:#e3f1ee;color:#0f5c55;border-radius:50%;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}.qt{flex:1;font-size:15px;line-height:1.9}.qt.qq{font-family:'Amiri Quran',Amiri,serif;font-size:19px}.qmark{font-size:11px;color:#8a6d0e;white-space:nowrap}
 .qopts{display:flex;gap:14px;flex-wrap:wrap;margin:6px 34px 0 0}.qopts span{border:1.5px solid #bbb;border-radius:30px;padding:3px 16px;font-size:15px}.qopts.big span{font-size:26px;font-family:'Amiri Quran',Amiri,serif;padding:0 18px}.qopts span.ok{border-color:#2c8a4b;background:#e3f4e1;color:#2c7a28;font-weight:800;box-shadow:0 0 0 3px #2c8a4b33}
 .qbig{display:flex;gap:12px;flex-wrap:wrap;margin:6px 34px 0 0}.qbig span{font-family:'Amiri Quran',Amiri,serif;font-size:28px;border:1px solid #e6e1d4;border-radius:10px;padding:0 12px;background:#fffdf5}
-.qemo{font-size:30px;letter-spacing:4px;margin:6px 34px 0 0}
+.qemo{font-size:58px;line-height:1.25;letter-spacing:6px;margin:8px 34px 4px 0;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;}
 .obox{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1.5px solid #777;border-radius:8px;font-style:normal;vertical-align:middle;color:#2c7a28;font-weight:800}.obox.big{width:56px;height:56px;font-size:28px;margin:6px 34px 0 0}
 .qorder{display:flex;gap:16px;flex-wrap:wrap;margin:6px 34px 0 0;font-size:16px}
-.qmatch{margin:6px 34px 0 0;border-collapse:collapse}.qmatch.pics td{font-size:30px;line-height:1.5}.qmatch.pics td.l{max-width:60%}.qmatch td{padding:6px 10px;font-size:20px}.qmatch .gap{width:160px;color:#2c7a28;font-size:15px;text-align:center}.qmatch .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#333;vertical-align:middle}
+.qmatch{margin:6px 34px 0 0;border-collapse:collapse}.qmatch.pics td{font-size:50px;line-height:1.35;padding:10px 14px;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;}.qmatch.pics td.r{font-size:40px;font-weight:800}.qmatch.pics td.l{max-width:60%}.qmatch td{padding:6px 10px;font-size:20px}.qmatch .gap{width:160px;color:#2c7a28;font-size:15px;text-align:center}.qmatch .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#333;vertical-align:middle}
 .qseq{display:flex;gap:8px;align-items:center;margin:6px 34px 0 0;font-size:28px}
 .qlines{margin:6px 34px 0 0}.qlines div{border-bottom:1px dotted #999;height:30px}
 .qoral{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 34px 0 0;font-size:13px}.qoral span{background:#f3f0e8;border-radius:8px;padding:2px 8px}.qoral .tick{background:none}

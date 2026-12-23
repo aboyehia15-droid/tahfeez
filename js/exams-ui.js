@@ -290,7 +290,7 @@ function quranCheckDialog(ex, st, r, after) {
 }
 
 /* ——— تقرير درجات الاختبار ——— */
-function examShowOpts() { return Object.assign({ mark: 1, pct: 1, grade: 1, rank: 1, notes: 1, qdetail: 0, quran: 1, media: 1, paper: 0 }, S.settings.examReportShow || {}); }
+function examShowOpts() { return Object.assign({ mark: 1, pct: 1, grade: 1, rank: 1, notes: 1, qdetail: 0, quran: 1, media: 1, paper: 0, errs: 1 }, S.settings.examReportShow || {}); }
 function examStudentBlock(ex, st, show) {
   const r = getRes(ex.id, st.id) || {}; const px = personalExam(ex, st, r, true); const t = resTotals(ex, r); const c = classOf(st); const rk = show.rank ? examRank(ex, st.id) : null;
   let h = repHeader('تقرير درجات ' + ex.title, `${EXAM_KINDS[ex.kind] || ''} — ${fmtDate(ex.date)} — ${hijri(ex.date)}`);
@@ -304,6 +304,7 @@ function examStudentBlock(ex, st, show) {
   if (show.notes && r.notes) h += `<div class="rep-sec">📝 ملاحظات المعلم</div><div style="background:#fffbea;border-radius:10px;padding:8px 12px">${esc(r.notes)}</div>`;
   if (show.media && ((r.media || []).length || (r.sheets || []).length)) h += `<div class="rep-sec">🎬 المرفقات</div><div class="small">${(r.sheets || []).map((x, i) => `<a href="${esc(x.url)}" target="_blank">📄 ورقة الإجابة ${toAr(i + 1)}</a>`).join(' — ')} ${(r.media || []).map(x => `<a href="${esc(x.url)}" target="_blank">${x.type === 'video' ? '🎥' : '🎙️'} ${esc(x.label || 'تسجيل')}</a>`).join(' — ')}</div>`;
   h += `<div class="rep-foot"><span>المعلم: ${esc((teacherOf(c) || {}).name || '')}</span><span>المشرف: ${esc(S.settings.supervisor || '')}</span><span>ولي الأمر: ..................</span></div>`;
+  if (show.errs && typeof examErrorsHTML === 'function') { const eh = examErrorsHTML(px, st, r, true); if (eh) h += `<div class="rep-sec">❌ أخطاء الطالب في الاختبار</div>${eh}`; }
   if (show.paper) h += `<div class="page-break"></div>${examPaperHTML(px, { student: st, res: r })}`;
   return h;
 }
