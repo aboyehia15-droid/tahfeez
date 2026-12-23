@@ -244,7 +244,7 @@ function showPaper(ex, answers) {
 }
 
 /* ——— قائمة منسدلة متعددة الاختيار ——— */
-function multiDrop(groups, selected, label, onChange) {
+function multiDrop(groups, selected, label, onChange, opts = {}) {
   const el = document.createElement('details'); el.className = 'mdrop';
   const sel = new Set(selected || []);
   const all = groups.flatMap(g => g.items.map(i => i.key));
@@ -255,6 +255,7 @@ function multiDrop(groups, selected, label, onChange) {
   const sync = () => { $$('.mit input', el).forEach(c => c.checked = sel.has(c.value)); $$('[data-gall]', el).forEach(c => { const g = groups[+c.dataset.gall]; c.checked = g.items.every(i => sel.has(i.key)); }); $('summary', el).textContent = sumTxt(); onChange([...sel]); };
   el.addEventListener('change', e => { const t = e.target; if (t.dataset.gall != null) groups[+t.dataset.gall].items.forEach(i => t.checked ? sel.add(i.key) : sel.delete(i.key)); else if (t.value && t.type === 'checkbox') t.checked ? sel.add(t.value) : sel.delete(t.value); sync(); });
   el.addEventListener('click', e => { if (e.target.closest('[data-mall]')) { all.forEach(k => sel.add(k)); sync(); } if (e.target.closest('[data-mnone]')) { sel.clear(); sync(); } if (e.target.closest('[data-mok]')) el.open = false; });
+  if (opts.onClose) el.addEventListener('toggle', () => { if (!el.open) opts.onClose([...sel]); });
   $('[data-ms]', el).oninput = e => { const q = Q.norm(e.target.value); $$('.mit', el).forEach(l => l.style.display = l.dataset.n.includes(q) ? '' : 'none'); };
   sync();
   return el;
