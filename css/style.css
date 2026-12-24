@@ -694,3 +694,7 @@ body.xr-full .xr-list{top:6px;max-height:calc(100vh - 16px)}
 .xr-nc{font-family:var(--quran),'Amiri',serif;font-size:26px;min-width:52px;padding:4px 10px;border:2px solid #dfe6e3;background:#fff;border-radius:10px;cursor:pointer;line-height:1.6}
 .xr-nc.sel{background:#e3f6ea;border-color:#2c8a4b;color:#1d6b38}
 .xr-nc.err{background:#fde8eb;border-color:var(--red);color:var(--red);text-decoration:underline wavy}
+/* وضع التحضير */
+.xr-prep .xr-g,.xr-prep #xrabs,.xr-prep label:has(#xrabs),.xr-prep [data-full],.xr-prep #xrpp,.xr-prep .toggle-row,.xr-prep [data-x="play"]{display:none!important}
+.xr-prepbar{background:#fff8e1;border:1px solid #f1d48a}
+.xr-st.prepd{background:#eaf2ff;border-color:#8fb2ee}.xr-st.prepd .nm::after{content:' 📋';}
