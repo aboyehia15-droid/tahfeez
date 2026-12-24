@@ -145,7 +145,7 @@ function examStartDialog(existing) {
   const CL = examClasses(); const canNew = canEditExams() && CL.length;
   let cids = CL.filter(c => myClasses().some(m => m.id === c.id)).map(c => c.id); if (!cids.length && CL[0]) cids = [CL[0].id];
   const m = modal({ title: '🎯 اختبار الطلاب', wide: true, body: `${canNew ? `<div class="card" style="background:#f3faf8"><h3>➕ اختبار جديد حسب ما درسه كل طالب</h3><p class="small muted">تظهر أسماء الطلاب، وعند اختيار الطالب تظهر ورقته وفيها كل ما درسه في كل مادة بنداً بنداً، وتضع الدرجة أمام كل بند.</p>
-      <div class="grid g3"><div class="field"><label>نوع الاختبار</label><select class="inp" id="qsk">${Object.entries(EXAM_KINDS).map(([k, t]) => `<option value="${k}" ${k === 'monthly' ? 'selected' : ''}>${EXAM_KIND_ICON[k]} ${t}</option>`).join('')}</select></div>
+      <div class="grid g3"><div class="field"><label>نوع الاختبار</label><select class="inp" id="qsk">${Object.entries(EXAM_KINDS).map(([k, t]) => `<option value="${k}" ${k === (EXAM_KINDS[sessionStorage.getItem('exk')] ? sessionStorage.getItem('exk') : 'monthly') ? 'selected' : ''}>${EXAM_KIND_ICON[k]} ${t}</option>`).join('')}</select></div>
       <div class="field"><label>التاريخ</label><input class="inp" type="date" id="qsd" value="${todayISO()}"></div>
       <div class="field"><label>درجة كل مادة</label><input class="inp" type="number" id="qst" value="100"></div></div>
       <div class="field"><label>الفصول</label><div class="row" id="qsc" style="flex-wrap:wrap">${CL.map(c => `<label class="chip"><input type="checkbox" value="${c.id}" ${cids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div></div>
