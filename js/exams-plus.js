@@ -225,7 +225,7 @@ function lessonPickHTML(s, P) {
 const XRUN = {};
 function examRun(v, id) {
   const ex = byId('exams', id); if (!ex) { v.innerHTML = '<div class="card empty">الاختبار غير موجود</div>'; return; }
-  examTotals(ex);
+  examTotals(ex); CUR_EX = ex;
   const classes = (ex.classIds || []).map(c => byId('classes', c)).filter(c => c && examClasses().some(m => m.id === c.id));
   const st0 = XRUN[id] || (XRUN[id] = {});
   if (!classes.some(c => c.id === st0.cls)) st0.cls = (classes[0] || {}).id || '';
@@ -240,6 +240,7 @@ function examRun(v, id) {
     <div class="daybar"><select class="inp" id="xrc" style="width:auto;font-weight:700">${classes.map(c => `<option value="${c.id}" ${c.id === st0.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <span class="chip">${EXAM_KIND_ICON[ex.kind] || ''} ${EXAM_KINDS[ex.kind] || ''}</span><span class="chip">${fmtDate(ex.date)}</span>${ex.locked ? '<span class="chip">🔒 من الإدارة</span>' : ''}<span style="flex:1"></span>
       <span class="small">اختُبر <b>${toAr(done)}</b> من ${toAr(studs.length)}</span><div class="prog" style="width:120px"><i style="width:${studs.length ? done / studs.length * 100 : 0}%"></i></div>
+      <select class="inp" id="xrgm" style="width:auto" title="طريقة وضع الدرجات لهذا الاختبار" ${canEditExam(ex) ? '' : 'disabled'}><option value="auto" ${autoGrading() ? 'selected' : ''}>🤖 الدرجات آلياً</option><option value="manual" ${autoGrading() ? '' : 'selected'}>✍️ الدرجات يدوياً</option></select>
       ${canEditExam(ex) ? `<label class="chip" title="يظهر الاختبار في صفحة الطالب ليحله بنفسه"><input type="checkbox" id="xrint" ${ex.interactive ? 'checked' : ''}> 📱 تفاعلي في صفحة الطالب</label><a class="btn sm light" href="#/exams/edit/${ex.id}">⚙️ إعداد الاختبار</a>` : ''}<button class="btn sm" id="xrrep">📊 تقرير الفصل</button>${canEditExams() ? '<button class="btn sm gold" id="xrnew">➕ اختبار جديد</button>' : ''}</div>
     <div class="xr-grid"><div class="card xr-list"><div class="small muted" style="padding:2px 4px">👦 طلاب الفصل — اضغط على الطالب لاختباره</div><div id="xrl" class="xr-names"></div></div><div id="xrp"></div></div>`;
   const drawList = () => {
@@ -253,7 +254,7 @@ function examRun(v, id) {
     const pex = personalExam(ex, st, r); if (pex._changed) persist(r);
     const idx = studs.findIndex(s => s.id === st.id);
     const PROV = {}; // درجات آلية مؤقتة لا تُحفظ حتى يتعامل المعلم مع الطالب
-    const live = () => { const hasP = Object.keys(PROV).length; let t; if (hasP) { const tq = Object.assign({}, r.q, PROV), ts = {}; pex.subjects.forEach(sb => { const qs = (sb.questions || []).filter(x => tq[x.id] != null && tq[x.id] !== ''); if (qs.length) ts[sb.id] = qs.reduce((a, x) => a + (+tq[x.id] || 0), 0); }); t = resTotals(ex, Object.assign({}, r, { q: tq, subj: ts })); } else t = resTotals(ex, r); const el = $('#xrt'); if (el) el.innerHTML = r.absent ? '<span class="chip red">غائب عن الاختبار</span>' : t.pct != null ? `<span class="chip gold" style="font-size:17px">${hasP ? '🤖 ' : ''}الدرجة: <b>${toAr(t.total)}</b> من ${toAr(pex.total)}</span><span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)};font-size:17px">${examGrade(t.pct)} ${toAr(Math.round(t.pct))}٪</span>` : `<span class="chip gray">من ${toAr(pex.total)} — لم يُصحَّح بعد</span>`; pex.subjects.forEach(s => { const e = $(`[data-xst="${s.id}"]`); if (e) e.textContent = (r.subj[s.id] != null && r.subj[s.id] !== '' ? toAr(r.subj[s.id]) : '—') + ' / ' + toAr(s.total); }); };
+    const live = () => { const hasP = Object.keys(PROV).length; let t; if (hasP) { const tq = Object.assign({}, r.q, PROV), ts = {}; pex.subjects.forEach(sb => { const qs = (sb.questions || []).filter(x => tq[x.id] != null && tq[x.id] !== ''); if (qs.length) ts[sb.id] = qs.reduce((a, x) => a + (+tq[x.id] || 0), 0); }); t = resTotals(ex, Object.assign({}, r, { q: tq, subj: ts })); } else t = resTotals(ex, r); const el = $('#xrt'); if (el) el.innerHTML = r.absent ? '<span class="chip red">غائب عن الاختبار</span>' : t.pct != null ? `<span class="chip gold" style="font-size:17px">${hasP ? '🤖 ' : ''}الدرجة: <b>${toAr(t.total)}</b> من ${toAr(pex.total)}</span><span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)};font-size:17px">${examGrade(t.pct)} ${toAr(Math.round(t.pct * 10) / 10)}٪</span>` : `<span class="chip gray">من ${toAr(pex.total)} — لم يُصحَّح بعد</span>`; pex.subjects.forEach(s => { const e = $(`[data-xst="${s.id}"]`); if (e) e.textContent = (r.subj[s.id] != null && r.subj[s.id] !== '' ? toAr(r.subj[s.id]) : '—') + ' / ' + toAr(s.total); }); };
     let n = 0;
     box.innerHTML = `<div class="card">
       <div class="row" style="justify-content:flex-end;gap:6px;margin-bottom:6px"><button class="btn sm light" data-x="back">↩️ رجوع لقائمة الطلاب</button><a class="btn sm ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>
@@ -337,6 +338,7 @@ function examRun(v, id) {
   setFull(sessionStorage.getItem('xrfull') === '1');
   $('#xrc').onchange = e => { st0.cls = e.target.value; st0.sid = ''; render(); };
   $('#xrl').onclick = e => { const b = e.target.closest('[data-sid]'); if (!b) return; st0.sid = b.dataset.sid; st0.list = false; drawList(); drawPanel(); if (innerWidth < 860) $('#xrp').scrollIntoView({ behavior: 'smooth' }); };
+  $('#xrgm').onchange = e => { ex.grading = e.target.value; save('exams', ex); toast(ex.grading === 'auto' ? '🤖 الدرجات آلياً: كاملة ويُخصم لكل كلمة خطأ' : '✍️ الدرجات يدوياً'); render(); };
   const xi = $('#xrint'); if (xi) xi.onchange = e => { ex.interactive = e.target.checked; save('exams', ex); pregen(); toast(ex.interactive ? '✔️ يظهر الاختبار في صفحة كل طالب ليحله على جهازه' : 'أُوقف الحل التفاعلي'); };
   const xn = $('#xrnew'); if (xn) xn.onclick = () => examStartDialog(T('exams').filter(e => canAdmin() || (e.classIds || []).some(c => examClasses().some(m => m.id === c))).sort((a, b) => a.date < b.date ? 1 : -1));
   $('#xrrep').onclick = () => { REP.type = 'examclass'; REP.exam = ex.id; REP.cls = st0.cls; REP.exSub = ''; location.hash = '#/reports'; };
@@ -376,7 +378,8 @@ function drawPad(cv, init, onChange) {
   fit(); return { clear: () => { S2 = []; paint(); onChange(''); }, undo: () => { S2.pop(); paint(); onChange(enc()); } };
 }
 /* الدرجات الآلية للقرآن: درجة السؤال ÷ عدد كلمات السورة/الآيات، ويُخصم لكل كلمة خطأ */
-const autoGrading = () => S.settings.examGrading === 'auto';
+let CUR_EX = null;
+const autoGrading = () => ((CUR_EX && CUR_EX.grading) || S.settings.examGrading || 'auto') === 'auto'; // الافتراضي: آلي
 function qRange(q) { if (q.key && /^s\d+$/.test(q.key)) { const s = +q.key.slice(1); return { s, a1: 1, a2: Q.count(s) }; } if (q.s) return { s: +q.s, a1: +q.a1 || 1, a2: +q.a2 || Q.count(+q.s) }; return null; }
 function wordsIn(rg) { const t = ayahTextAvailable(rg.s); if (!t) return 0; let n = 0; for (let a = rg.a1; a <= rg.a2; a++) n += String(t[a - 1] || '').trim().split(/\s+/).filter(Boolean).length; return n; }
 function autoQuranMark(q, errs) { const rg = qRange(q); if (!rg) return null; const W = wordsIn(rg); if (!W) return null; const n = (errs || []).filter(e => +e.s === rg.s && +e.a >= rg.a1 && +e.a <= rg.a2).length; return { W, n, per: q.mark / W, g: Math.max(0, Math.round((q.mark - n * q.mark / W) * 4) / 4) }; }
