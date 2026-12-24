@@ -25,7 +25,7 @@ function render() {
 let NAVN = 0;
 function syncBack() { document.body.classList.toggle('at-home', !location.hash || /^#\/(home)?$/.test(location.hash)); }
 function goBack() { if ($('#modal-root') && $('#modal-root').innerHTML.trim()) { $('#modal-root').innerHTML = ''; return; } if (NAVN > 0) { NAVN -= 2; history.back(); } else location.hash = '#/home'; }
-window.addEventListener('hashchange', () => { NAVN++; $('#modal-root').innerHTML = ''; syncBack(); render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { if (!/^#\/exams\/run\//.test(location.hash)) { document.body.classList.remove('xr-full'); const f = document.getElementById('xrfab'); if (f) f.remove(); } NAVN++; $('#modal-root').innerHTML = ''; syncBack(); render(); window.scrollTo(0, 0); });
 syncBack();
 
 /* ——— بيانات تجريبية من كشوفك ——— */

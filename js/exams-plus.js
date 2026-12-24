@@ -236,7 +236,7 @@ function examRun(v, id) {
   const pregen = () => { if (!ex.interactive || !isPersonal(ex)) return; studs.forEach(st => { const r = getR(st.id); const p = personalExam(ex, st, r); if (p._changed) { r.classId = st.classId; r.date = ex.date; save('results', r); } }); };
   pregen(); // الورقة التفاعلية: تُجهَّز ورقة كل طالب ليحلها من صفحته
   const done = studs.filter(s => { const r = getRes(ex.id, s.id); return r && (r.absent || resTotals(ex, r).pct != null); }).length;
-  v.innerHTML = `<div class="page-head"><h2>🎯 اختبار الطلاب: ${esc(ex.title)}</h2><span class="sp"></span><a class="btn light" href="#/exams/grade/${ex.id}">📋 جدول الدرجات</a><a class="btn ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>
+  v.innerHTML = `<div class="page-head"><h2>🎯 اختبار الطلاب: ${esc(ex.title)}</h2><span class="sp"></span><button class="btn gold" id="xrfull" title="إخفاء الأشرطة العلوية وعرض الطلاب على كامل الشاشة">⛶ ملء الشاشة</button><a class="btn light" href="#/exams/grade/${ex.id}">📋 جدول الدرجات</a><a class="btn ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>
     <div class="daybar"><select class="inp" id="xrc" style="width:auto;font-weight:700">${classes.map(c => `<option value="${c.id}" ${c.id === st0.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <span class="chip">${EXAM_KIND_ICON[ex.kind] || ''} ${EXAM_KINDS[ex.kind] || ''}</span><span class="chip">${fmtDate(ex.date)}</span>${ex.locked ? '<span class="chip">🔒 من الإدارة</span>' : ''}<span style="flex:1"></span>
       <span class="small">اختُبر <b>${toAr(done)}</b> من ${toAr(studs.length)}</span><div class="prog" style="width:120px"><i style="width:${studs.length ? done / studs.length * 100 : 0}%"></i></div>
@@ -321,6 +321,10 @@ function examRun(v, id) {
     $('#xrnext').onclick = () => { persist(r); toast('✔️ حُفظ ' + st.name.split(' ')[0]); if (idx < studs.length - 1) { st0.sid = studs[idx + 1].id; drawList(); drawPanel(); window.scrollTo(0, 0); } else drawList(); };
     live();
   };
+  /* ملء الشاشة: إخفاء الأشرطة العلوية والجانبية، وزر عائم لإظهارها عند الحاجة */
+  const setFull = on => { document.body.classList.toggle('xr-full', on); sessionStorage.setItem('xrfull', on ? '1' : ''); let fb = $('#xrfab'); if (on && !fb) { fb = document.createElement('button'); fb.id = 'xrfab'; fb.className = 'btn light no-print'; fb.innerHTML = '⬇️ إظهار الشريط'; fb.onclick = () => setFull(false); document.body.appendChild(fb); } if (!on && fb) fb.remove(); };
+  $('#xrfull').onclick = () => setFull(true);
+  setFull(sessionStorage.getItem('xrfull') === '1');
   $('#xrc').onchange = e => { st0.cls = e.target.value; st0.sid = ''; render(); };
   $('#xrl').onclick = e => { const b = e.target.closest('[data-sid]'); if (!b) return; st0.sid = b.dataset.sid; st0.list = false; drawList(); drawPanel(); if (innerWidth < 860) $('#xrp').scrollIntoView({ behavior: 'smooth' }); };
   const xi = $('#xrint'); if (xi) xi.onchange = e => { ex.interactive = e.target.checked; save('exams', ex); pregen(); toast(ex.interactive ? '✔️ يظهر الاختبار في صفحة كل طالب ليحله على جهازه' : 'أُوقف الحل التفاعلي'); };
