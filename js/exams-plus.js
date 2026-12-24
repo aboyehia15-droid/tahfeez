@@ -303,7 +303,7 @@ function examRun(v, id) {
     const autoAll = sn => { pex.subjects.forEach(sb => sb.book === 'quran' && (sb.questions || []).forEach(x => { const rg = qRange(x); if (!rg || (sn && rg.s !== +sn)) return; const am = autoQuranMark(x, (r.quran || {}).newErrs); if (r.qman && r.qman[x.id]) return; const row = $(`.xr-q[data-q="${x.id}"]`, q); if (am && row) setQ(row, am.g, true); })); autoLbl(); };
     /* الطريقة الآلية: كل سؤال بلا خطأ مسجل يأخذ درجته كاملة مباشرة، وسؤال التسميع يُخصم منه لكل كلمة خطأ */
     const autoFill = () => { if (!autoGrading() || r.absent) return; pex.subjects.forEach(sb => (sb.questions || []).forEach(x => { if (r.q[x.id] != null && r.q[x.id] !== '') return; const am = sb.book === 'quran' ? autoQuranMark(x, (r.quran || {}).newErrs) : null; const row = $(`.xr-q[data-q="${x.id}"]`, q); if (row) { PROV[x.id] = am ? am.g : x.mark; showProv(row, PROV[x.id], x.mark); } })); if (Object.keys(PROV).length) { commitProv(); persist(r); drawList(); } live(); };
-    setTimeout(() => { autoFill(); autoLbl(); }, 0);
+    setTimeout(() => { autoFill(); if (autoGrading() && !r.absent && ((r.quran || {}).newErrs || []).length) autoAll(); autoLbl(); }, 0); // الأخطاء المعلّمة سابقاً تُحسب فوراً
     q.addEventListener('click', e => {
       const sv = e.target.closest('[data-sv]'); if (sv) { e.stopPropagation(); return openSV(sv); }
       if (e.target.closest('[data-svhide]')) { e.stopPropagation(); return closeSV(); }
