@@ -25,7 +25,7 @@ function viewExams(v, sub, arg) {
   const isTrial = e => !T('results').some(r => r.examId === e.id && (r.absent || resTotals(e, r).pct != null)); // لم يُرصد فيه أي طالب
   const canDel = e => canAdmin() || (S.me && e.createdBy && e.createdBy === S.me.name && !e.locked);
   const list = mine.filter(e => !fk || (fk === 'trial' ? isTrial(e) : e.kind === fk)).sort((a, b) => a.date < b.date ? 1 : -1);
-  v.innerHTML = `<div class="page-head"><h2>📝 الاختبارات</h2><span class="sp"></span><button class="btn gold" id="xrunpick">🎯 اختبار الطلاب</button>${canEditExams() ? '<a class="btn" href="#/exams/edit/new">➕ اختبار جديد</a>' : ''}</div>
+  v.innerHTML = `<div class="page-head"><h2>📝 الاختبارات</h2><span class="sp"></span><button class="btn gold" id="xrunpick" title="إنشاء اختبار سريع حسب ما درسه كل طالب، أو متابعة اختبار موجود، ثم اختبار الطلاب واحداً واحداً">🎯 اختبار الطلاب</button>${canEditExams() ? '<a class="btn" href="#/exams/edit/new" title="صفحة الإعداد المفصّل: المواد وأنواع الأسئلة ودرجاتها وطباعة الورقة">⚙️ إعداد اختبار جديد</a>' : ''}</div>
     <div class="tabs"><button data-k="" class="${!fk ? 'on' : ''}">الكل (${mine.length})</button>${Object.entries(EXAM_KINDS).map(([k, t]) => `<button data-k="${k}" class="${fk === k ? 'on' : ''}">${EXAM_KIND_ICON[k]} ${t.replace('اختبار ', '')}</button>`).join('')}<button data-k="trial" class="${fk === 'trial' ? 'on' : ''}" title="اختبارات لم يُرصد فيها أي طالب (تجريبية)">🧪 بلا درجات (${mine.filter(isTrial).length})</button></div>
     ${list.some(canDel) ? `<div class="row small" style="margin:6px 0"><label class="chip"><input type="checkbox" id="xdall"> تحديد الكل</label><button class="btn sm red" id="xdsel" disabled>🗑️ حذف المحدد</button><span class="muted">حدّد الاختبارات التجريبية أو غير المرغوبة ثم احذفها</span></div>` : ''}
     ${list.length ? `<div class="grid g2">${list.map(e => { examTotals(e); const studs = examStudents(e); const done = studs.filter(s => resTotals(e, getRes(e.id, s.id)).pct != null).length; const avg = studs.map(s => resTotals(e, getRes(e.id, s.id)).pct).filter(x => x != null); const av = avg.length ? avg.reduce((a, b) => a + b, 0) / avg.length : null; return `<div class="card exam-card">
@@ -66,7 +66,7 @@ function examBuilder(v, id) {
   const autoTitle = () => (EXAM_KINDS[ex.kind] || 'اختبار') + (ex.kind === 'monthly' ? ' — ' + hijri(ex.date).replace(/^\S+\s/, '') : ' — ' + curYear() + 'هـ');
   if (!ex.title) ex.title = autoTitle();
   examTotals(ex);
-  v.innerHTML = `<div class="page-head"><h2>${ex.id ? '✏️ تعديل اختبار' : '➕ اختبار جديد'}</h2><span class="sp"></span><a class="btn ghost" href="#/exams" id="xback">🏠 صفحة الاختبارات الرئيسية</a></div>
+  v.innerHTML = `<div class="page-head"><h2>${ex.id ? '✏️ تعديل اختبار' : '➕ اختبار جديد'}</h2><span class="sp"></span>${sessionStorage.getItem('xret') && sessionStorage.getItem('xret') === ex.id ? `<a class="btn" href="#/exams/run/${ex.id}" id="xback">↩️ العودة لاختبار الطلاب</a>` : '<a class="btn ghost" href="#/exams" id="xback">🏠 صفحة الاختبارات الرئيسية</a>'}</div>
     <div class="card"><h3>📋 بيانات الاختبار</h3><div class="grid g3">
       <div class="field"><label>نوع الاختبار</label><select class="inp" id="xk">${Object.entries(EXAM_KINDS).map(([k, t]) => `<option value="${k}" ${ex.kind === k ? 'selected' : ''}>${EXAM_KIND_ICON[k]} ${t}</option>`).join('')}</select></div>
       <div class="field"><label>عنوان الاختبار</label><input class="inp" id="xt" value="${esc(ex.title)}"></div>
@@ -136,7 +136,12 @@ function examBuilder(v, id) {
   $('#xs').onclick = () => {
     if (!ex.title.trim()) return toast('اكتب عنوان الاختبار'); if (!ex.classIds.length) return toast('اختر الفصول'); if (!ex.subjects.length) return toast('أضف مادة واحدة على الأقل');
     const o = clean(); if (!o.id) o.id = uid('x'); o.year = curYear(); o.createdBy = o.createdBy || (S.me ? S.me.name : ''); o.createdRole = o.createdRole || (S.me ? S.me.role : ''); o.locked = canAdmin() ? !!($('#xlock') || {}).checked : false; o.interactive = !!($('#xinter') || {}).checked; o.qorder = ($('#xord') || {}).value || 'seq'; (o.subjects || []).forEach(x => x.order = o.qorder);
-    save('exams', o); EXD = null; toast('✔️ حُفظ الاختبار'); location.hash = '#/exams';
+    const old = byId('exams', o.id);
+    if (old) { // أوراق الطلاب التي لم تُرصد بعد تُبنى على الإعداد الجديد، والمرصودة تبقى بدرجاتها
+      const chg = o.subjects.filter(sb => { const os = (old.subjects || []).find(x => x.id === sb.id); return !os || JSON.stringify([os.types, os.lessons, os.scope, os.itemsMode, os.itemsTotal, os.genTotal]) !== JSON.stringify([sb.types, sb.lessons, sb.scope, sb.itemsMode, sb.itemsTotal, sb.genTotal]); }).map(sb => sb.id);
+      if (chg.length) T('results').filter(r => r.examId === o.id && r.pq).forEach(r => { let ch = false; chg.forEach(sid => { const P = r.pq[sid]; if (P && !(P.questions || []).some(q => r.q && r.q[q.id] != null)) { delete r.pq[sid]; ch = true; } }); if (ch) save('results', r); });
+    }
+    save('exams', o); EXD = null; toast('✔️ حُفظ الاختبار'); const back = sessionStorage.getItem('xret') === o.id; sessionStorage.removeItem('xret'); location.hash = back ? '#/exams/run/' + o.id : '#/exams';
   };
   $('#xback').onclick = () => { EXD = null; };
 }
