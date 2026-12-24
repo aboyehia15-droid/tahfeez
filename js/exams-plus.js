@@ -230,12 +230,12 @@ function examRun(v, id) {
   const st0 = XRUN[id] || (XRUN[id] = {});
   if (!classes.some(c => c.id === st0.cls)) st0.cls = (classes[0] || {}).id || '';
   const studs = examStudents(ex, st0.cls);
-  if (!st0.list && !studs.some(s => s.id === st0.sid)) st0.sid = (studs.find(s => resTotals(ex, getRes(ex.id, s.id)).pct == null && !(getRes(ex.id, s.id) || {}).absent) || studs[0] || {}).id || '';
+  if (!studs.some(s => s.id === st0.sid)) st0.sid = ''; // لا يُفتح طالب تلقائياً: المعلم يختار من يختبره
   const getR = sid => { const st = byId('students', sid); return getRes(ex.id, sid) || { id: resId(ex.id, sid), examId: ex.id, studentId: sid, classId: st.classId, date: ex.date, subj: {}, q: {} }; };
   const persist = r => { if (S.me && S.me.name) { r.examiner = S.me.name; r.examinerRole = S.me.role; } r.classId = (byId('students', r.studentId) || {}).classId || r.classId; r.date = ex.date; const t = resTotals(ex, r); r.total = t.total; r.pct = t.pct; r.grade = t.pct != null ? examGrade(t.pct) : ''; save('results', r); };
   const pregen = () => { if (!ex.interactive || !isPersonal(ex)) return; studs.forEach(st => { const r = getR(st.id); const p = personalExam(ex, st, r); if (p._changed) { r.classId = st.classId; r.date = ex.date; save('results', r); } }); };
   pregen(); // الورقة التفاعلية: تُجهَّز ورقة كل طالب ليحلها من صفحته
-  const done = studs.filter(s => { const r = getRes(ex.id, s.id); return r && (r.absent || resTotals(ex, r).pct != null); }).length;
+  const done = studs.filter(s => { const r = getRes(ex.id, s.id); return r && (r.absent || r.opened || resTotals(ex, r).pct != null); }).length;
   v.innerHTML = `<div class="page-head"><h2>🎯 اختبار الطلاب: ${esc(ex.title)}</h2><span class="sp"></span><button class="btn gold" id="xrfull" title="إخفاء الأشرطة العلوية وعرض الطلاب على كامل الشاشة">⛶ ملء الشاشة</button><a class="btn light" href="#/exams/grade/${ex.id}">📋 جدول الدرجات</a><a class="btn ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>
     <div class="daybar"><select class="inp" id="xrc" style="width:auto;font-weight:700">${classes.map(c => `<option value="${c.id}" ${c.id === st0.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <span class="chip">${EXAM_KIND_ICON[ex.kind] || ''} ${EXAM_KINDS[ex.kind] || ''}</span><span class="chip">${fmtDate(ex.date)}</span>${ex.locked ? '<span class="chip">🔒 من الإدارة</span>' : ''}<span style="flex:1"></span>
@@ -243,12 +243,13 @@ function examRun(v, id) {
       ${canEditExam(ex) ? `<label class="chip" title="يظهر الاختبار في صفحة الطالب ليحله بنفسه"><input type="checkbox" id="xrint" ${ex.interactive ? 'checked' : ''}> 📱 تفاعلي في صفحة الطالب</label><a class="btn sm light" href="#/exams/edit/${ex.id}">⚙️ إعداد الاختبار</a>` : ''}<button class="btn sm" id="xrrep">📊 تقرير الفصل</button>${canEditExams() ? '<button class="btn sm gold" id="xrnew">➕ اختبار جديد</button>' : ''}</div>
     <div class="xr-grid"><div class="card xr-list"><div class="small muted" style="padding:2px 4px">👦 طلاب الفصل — اضغط على الطالب لاختباره</div><div id="xrl" class="xr-names"></div></div><div id="xrp"></div></div>`;
   const drawList = () => {
-    $('#xrl').innerHTML = studs.map((s, i) => { const r = getRes(ex.id, s.id) || {}; const t = resTotals(ex, r); return `<button type="button" class="xr-st ${s.id === st0.sid ? 'on' : ''} ${r.absent ? 'abs' : t.pct != null ? 'done' : (r.q && Object.keys(r.q).length) || r.selfDone ? 'part' : ''}" data-sid="${s.id}"><span class="n">${toAr(i + 1)}</span><span class="nm">${esc(s.name)}</span>${r.absent ? '<span class="chip red">غائب</span>' : t.pct != null ? `<span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)}">${toAr(t.total)}</span>` : '<span class="chip gray">—</span>'}${r.paperParent ? '<span title="تظهر لولي الأمر">👪</span>' : ''}</button>`; }).join('') || '<div class="small muted">لا يوجد طلاب</div>';
+    $('#xrl').innerHTML = studs.map((s, i) => { const r = getRes(ex.id, s.id) || {}; const t = resTotals(ex, r); return `<button type="button" class="xr-st ${s.id === st0.sid ? 'on' : ''} ${r.absent ? 'abs' : t.pct != null || r.opened ? 'done' : (r.q && Object.keys(r.q).length) || r.selfDone ? 'part' : ''}" data-sid="${s.id}"><span class="n">${toAr(i + 1)}</span><span class="nm">${esc(s.name)}</span>${r.absent ? '<span class="chip red">غائب</span>' : t.pct != null ? `<span class="chip" style="background:${gradeColor(t.pct)}22;color:${gradeColor(t.pct)}">${toAr(t.total)}</span>` : '<span class="chip gray">—</span>'}${r.paperParent ? '<span title="تظهر لولي الأمر">👪</span>' : ''}</button>`; }).join('') || '<div class="small muted">لا يوجد طلاب</div>';
   };
   const goList = () => { st0.sid = ''; st0.list = true; drawList(); drawPanel(); const l = $('.xr-list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const drawPanel = () => {
     const box = $('#xrp'); const st = byId('students', st0.sid); if (!st) { box.innerHTML = '<div class="card empty"><span class="e">👦</span>اختر الطالب من القائمة لاختباره<br><br><a class="btn ghost" href="#/exams">🏠 صفحة الاختبارات الرئيسية</a></div>'; return; }
     const r = getR(st.id); r.q = r.q || {}; r.subj = r.subj || {};
+    if (!r.opened) { r.opened = 1; persist(r); setTimeout(drawList, 0); } // اختيار الطالب = اختُبر، فيتلوّن بالأخضر
     const pex = personalExam(ex, st, r); if (pex._changed) persist(r);
     const idx = studs.findIndex(s => s.id === st.id);
     const PROV = {}; // درجات آلية مؤقتة لا تُحفظ حتى يتعامل المعلم مع الطالب
@@ -300,7 +301,7 @@ function examRun(v, id) {
     const autoLbl = () => { if (!autoGrading()) return; pex.subjects.forEach(sb => sb.book === 'quran' && (sb.questions || []).forEach(x => { const el = $(`[data-auto="${x.id}"]`, q); if (!el) return; const am = autoQuranMark(x, (r.quran || {}).newErrs); el.innerHTML = am ? `🤖 آلي: ${toAr(am.W)} كلمة — لكل كلمة ${toAr(Math.round(am.per * 100) / 100)} درجة${am.n ? ` — <b style="color:var(--red)">${toAr(am.n)} خطأ</b> = <b>${toAr(am.g)}</b> من ${toAr(x.mark)}` : ''}` : ''; })); };
     const autoAll = sn => { pex.subjects.forEach(sb => sb.book === 'quran' && (sb.questions || []).forEach(x => { const rg = qRange(x); if (!rg || (sn && rg.s !== +sn)) return; const am = autoQuranMark(x, (r.quran || {}).newErrs); if (r.qman && r.qman[x.id]) return; const row = $(`.xr-q[data-q="${x.id}"]`, q); if (am && row) setQ(row, am.g, true); })); autoLbl(); };
     /* الطريقة الآلية: كل سؤال بلا خطأ مسجل يأخذ درجته كاملة مباشرة، وسؤال التسميع يُخصم منه لكل كلمة خطأ */
-    const autoFill = () => { if (!autoGrading() || r.absent) return; pex.subjects.forEach(sb => (sb.questions || []).forEach(x => { if (r.q[x.id] != null && r.q[x.id] !== '') return; const am = sb.book === 'quran' ? autoQuranMark(x, (r.quran || {}).newErrs) : null; const row = $(`.xr-q[data-q="${x.id}"]`, q); if (row) { PROV[x.id] = am ? am.g : x.mark; showProv(row, PROV[x.id], x.mark); } })); live(); };
+    const autoFill = () => { if (!autoGrading() || r.absent) return; pex.subjects.forEach(sb => (sb.questions || []).forEach(x => { if (r.q[x.id] != null && r.q[x.id] !== '') return; const am = sb.book === 'quran' ? autoQuranMark(x, (r.quran || {}).newErrs) : null; const row = $(`.xr-q[data-q="${x.id}"]`, q); if (row) { PROV[x.id] = am ? am.g : x.mark; showProv(row, PROV[x.id], x.mark); } })); if (Object.keys(PROV).length) { commitProv(); persist(r); drawList(); } live(); };
     setTimeout(() => { autoFill(); autoLbl(); }, 0);
     q.addEventListener('click', e => {
       const sv = e.target.closest('[data-sv]'); if (sv) { e.stopPropagation(); return openSV(sv); }
