@@ -70,6 +70,32 @@ function genSubQs(s, b, keys) {
   return qs;
 }
 
+/* تعديل أسئلة مادة دون البدء من جديد: تبقى الأسئلة ودرجاتها، يُحذف سؤال الدرس المحذوف فقط، ويُضاف للدروس الجديدة،
+   ثم تُوزَّع درجة المادة على الأسئلة وتُعدَّل الدرجات المرصودة بالنسبة نفسها */
+function qLessonKey(q, b, oldLessons) { if (q.key) return q.key; if (b.kind === 'quran' && q.s) return 's' + q.s; if (q._nl) return 'n' + q._nl; if (q._li != null && oldLessons && oldLessons[q._li]) return oldLessons[q._li]; return null; }
+function mergeSubQs(sb, b, oldQs, oldLessons, newLessons, total, grades) {
+  const ord = bookLessons(b).map(l => l.key); newLessons = ord.filter(k => newLessons.includes(k));
+  const added = newLessons.filter(k => !(oldLessons || []).includes(k));
+  let keep = (oldQs || []).filter(q => { const k = qLessonKey(q, b, oldLessons); return !k || newLessons.includes(k); }).map(q => Object.assign({}, q, { _om: q.mark }));
+  let add = [];
+  if (added.length) {
+    if (sb.itemsMode) add = added.map(k => ({ id: uid('q'), type: 'item', mode: 'oral', text: lessonTitle(b, k), key: k, mark: 1 }));
+    else { const n = Math.max(1, newLessons.length); const types = {}; Object.entries(sb.types || {}).forEach(([t, c]) => { if (!+c.count) return; types[t] = { count: t === 'full' && b.kind === 'quran' ? added.length : Math.max(1, Math.ceil(+c.count * added.length / n)), mark: +c.mark || 1 }; });
+      const have = new Set(keep.map(qKey)); add = genQuestions(Object.assign({}, sb, { types, lessons: added, order: 'seq' })).filter(q => !have.has(qKey(q))).map(q => Object.assign(q, { _li: null })); }
+  }
+  const all = keep.concat(add); if (!all.length) return [];
+  // ترتيب حسب الدروس
+  if ((sb.order || 'seq') === 'seq') all.sort((a, c) => ord.indexOf(qLessonKey(a, b, oldLessons) || added[0] || '') - ord.indexOf(qLessonKey(c, b, oldLessons) || added[0] || ''));
+  // توزيع درجة المادة: الأسئلة القائمة تحتفظ بأوزانها، والجديدة بمتوسطها
+  const avg = keep.length ? keep.reduce((a, q) => a + (+q._om || 1), 0) / keep.length : 1; add.forEach(q => q._om = avg);
+  const sum = all.reduce((a, q) => a + (+q._om || 1), 0); const T = +total || sum;
+  all.forEach(q => { q.mark = Math.max(.25, Math.round((+q._om || 1) * T / sum * 4) / 4); });
+  const diff = Math.round((T - all.reduce((a, q) => a + q.mark, 0)) * 4) / 4; if (diff) all[all.length - 1].mark = Math.max(.25, all[all.length - 1].mark + diff);
+  if (grades) all.forEach(q => { if (grades[q.id] != null && grades[q.id] !== '' && q._om) grades[q.id] = Math.min(q.mark, Math.round(+grades[q.id] * q.mark / q._om * 4) / 4); });
+  all.forEach(q => { q._li = newLessons.indexOf(qLessonKey(q, b, oldLessons)); if (q._li < 0) delete q._li; delete q._om; });
+  return all;
+}
+
 /* واجهة اختيار نطاق المادة في منشئ الاختبار */
 function scopeUI(s, b, host) {
   s.scope = s.scope || { mode: 'pick' };
@@ -293,10 +319,11 @@ function examRun(v, id) {
     /* تعديل سور/دروس طالب واحد وتوليد أسئلته من جديد */
     const regenSub = (sid, keys) => { if (!keys.length) return toast('يجب أن تبقى سورة أو درس واحد على الأقل');
       const bs = ex.subjects.find(x => x.id === sid); const b = bookById(bs.book); r.pq = r.pq || {}; const P = r.pq[sid] || (r.pq[sid] = { lessons: curKeys(sid), all: (bs.lessons || []).slice(), questions: ((pex.subjects.find(x => x.id === sid) || bs).questions || []).slice(), _new: 1 });
-      const had = (P.questions || []).some(x => r.q[x.id] != null);
-      const go = () => { (P.questions || []).forEach(x => delete r.q[x.id]); delete r.subj[sid]; delete P._new; P.all = P.all || P.lessons.slice(); const ord = bookLessons(b).map(l => l.key); P.lessons = ord.filter(k => keys.includes(k)); P.custom = P.lessons.some(k => !P.all.includes(k)) || P.lessons.length !== P.all.length;
-        const bs2 = b.kind === 'quran' && bs.types && bs.types.full ? Object.assign({}, bs, { types: Object.assign({}, bs.types, { full: Object.assign({}, bs.types.full, { count: P.lessons.length }) }) }) : bs; P.questions = genSubQs(bs2, b, P.lessons); persist(r); drawPanel(); drawList(); toast('✔️ عُدّلت ' + (b.kind === 'quran' ? 'سور' : 'دروس') + ' الطالب وأسئلته'); };
-      if (had) confirmBox('ستُمسح درجات أسئلة هذه المادة لهذا الطالب ويُولَّد اختباره من جديد. متابعة؟').then(ok => ok && go()); else go(); };
+      delete P._new; P.all = P.all || P.lessons.slice(); const oldL = P.lessons.slice(); const ord = bookLessons(b).map(l => l.key); const nl = ord.filter(k => keys.includes(k));
+      const oldQs = P.questions || []; const tot = (pex.subjects.find(x => x.id === sid) || bs).total || bs.total;
+      P.questions = mergeSubQs(bs, b, oldQs, oldL, nl, tot, r.q); P.lessons = nl; P.custom = P.lessons.some(k => !P.all.includes(k)) || P.lessons.length !== P.all.length;
+      const ids = new Set(P.questions.map(x => x.id)); oldQs.forEach(x => { if (!ids.has(x.id)) { delete r.q[x.id]; if (r.noorSel) delete r.noorSel[x.id]; if (r.noorErr) delete r.noorErr[x.id]; } });
+      sumSub(Object.assign({}, bs, { questions: P.questions })); persist(r); drawPanel(); drawList(); toast('✔️ عُدّلت ' + (b.kind === 'quran' ? 'السور' : 'الدروس') + ' مع بقاء الدرجات'); };
     pex.subjects.forEach(s => { const h = $(`[data-mdh="${s.id}"]`, q); const b = bookById(s.book); if (!h || !b) return; const cur = (s.lessons || []).slice();
       h.appendChild(multiDrop(b.groups.map(g => ({ name: g.name, items: g.lessons.map(l => ({ key: l.key, t: l.t })) })), cur, b.kind === 'quran' ? 'السور' : 'الدروس', () => {}, { onClose: keys => { const ord = bookLessons(b).map(l => l.key); const nk = ord.filter(k => keys.includes(k)); if (nk.join() !== ord.filter(k => cur.includes(k)).join()) regenSub(s.id, nk); } })); });
     q.addEventListener('change', e => { const ad = e.target.closest('[data-ladd]'); if (ad && ad.value) { const sid = ad.dataset.ladd; regenSub(sid, curKeys(sid).concat([ad.value])); } });
