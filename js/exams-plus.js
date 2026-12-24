@@ -296,7 +296,9 @@ function examRun(v, id) {
     q.addEventListener('change', e => { const ad = e.target.closest('[data-ladd]'); if (ad && ad.value) { const sid = ad.dataset.ladd; regenSub(sid, curKeys(sid).concat([ad.value])); } });
     const autoLbl = () => { if (!autoGrading()) return; pex.subjects.forEach(sb => sb.book === 'quran' && (sb.questions || []).forEach(x => { const el = $(`[data-auto="${x.id}"]`, q); if (!el) return; const am = autoQuranMark(x, (r.quran || {}).newErrs); el.innerHTML = am ? `🤖 آلي: ${toAr(am.W)} كلمة — لكل كلمة ${toAr(Math.round(am.per * 100) / 100)} درجة${am.n ? ` — <b style="color:var(--red)">${toAr(am.n)} خطأ</b> = <b>${toAr(am.g)}</b> من ${toAr(x.mark)}` : ''}` : ''; })); };
     const autoAll = sn => { pex.subjects.forEach(sb => sb.book === 'quran' && (sb.questions || []).forEach(x => { const rg = qRange(x); if (!rg || (sn && rg.s !== +sn)) return; const am = autoQuranMark(x, (r.quran || {}).newErrs); const row = $(`.xr-q[data-q="${x.id}"]`, q); if (am && row) setQ(row, am.g); })); autoLbl(); };
-    setTimeout(autoLbl, 0);
+    /* الطريقة الآلية: كل سؤال بلا خطأ مسجل يأخذ درجته كاملة مباشرة، وسؤال التسميع يُخصم منه لكل كلمة خطأ */
+    const autoFill = () => { if (!autoGrading() || r.absent) return; let ch = false; pex.subjects.forEach(sb => (sb.questions || []).forEach(x => { if (r.q[x.id] != null && r.q[x.id] !== '') return; const am = sb.book === 'quran' ? autoQuranMark(x, (r.quran || {}).newErrs) : null; const row = $(`.xr-q[data-q="${x.id}"]`, q); if (row) { setQ(row, am ? am.g : x.mark); ch = true; } })); if (ch) toast('🤖 وُضعت الدرجات كاملة آلياً — علّم الأخطاء ليُخصم منها'); };
+    setTimeout(() => { autoFill(); autoLbl(); }, 0);
     q.addEventListener('click', e => {
       const sv = e.target.closest('[data-sv]'); if (sv) { e.stopPropagation(); return openSV(sv); }
       if (e.target.closest('[data-svhide]')) { e.stopPropagation(); return closeSV(); }
