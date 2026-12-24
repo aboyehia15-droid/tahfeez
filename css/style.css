@@ -687,3 +687,10 @@ body.xr-full .xr-list{top:6px;max-height:calc(100vh - 16px)}
 #xrfab{position:fixed;top:8px;left:8px;z-index:60;box-shadow:0 3px 12px #0003;padding:6px 12px;font-size:14px}
 @media (max-width:860px){body.xr-full .xr-list{max-height:40vh}}
 .xr-g input.prov{color:#2c8a4b;font-style:italic;background:#f2fbf5}
+/* النورانية في الاختبار */
+.xr-nview{background:#fffdf5;border:1px solid #f0dca8;border-radius:12px;padding:10px;margin:4px 0 10px}
+.xr-ngrid{display:flex;flex-direction:column;gap:6px}
+.xr-nline{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.xr-nline .ln{min-width:26px;height:26px;border-radius:50%;background:#eef3f1;color:var(--muted);display:grid;place-items:center;font-size:12px}
+.xr-nc{font-family:var(--quran),'Amiri',serif;font-size:26px;min-width:52px;padding:4px 10px;border:2px solid #dfe6e3;background:#fff;border-radius:10px;cursor:pointer;line-height:1.6}
+.xr-nc.sel{background:#e3f6ea;border-color:#2c8a4b;color:#1d6b38}
+.xr-nc.err{background:#fde8eb;border-color:var(--red);color:var(--red);text-decoration:underline wavy}
