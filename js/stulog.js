@@ -29,7 +29,7 @@ function studentLog(s, o = {}) {
     const att = r.att === 'a' ? '<span class="chip red">غائب</span>' : r.att === 'e' ? '<span class="chip blue">مستأذن</span>' : r.att === 'l' ? '<span class="chip gold">متأخر</span>' : '<span class="chip green">حاضر</span>';
     return `<div class="slog-day" data-rid="${r.id}">
       <div class="slog-h"><div><b>${fmtDate(r.date)}</b> <span class="small muted">${hijri(r.date)}</span> ${att}${r.by ? ` <span class="small muted">· ${esc(r.by)}</span>` : ''}</div>
-        ${ro ? '' : `<button type="button" class="btn sm ghost no-exp" data-edit="${r.date}">✏️ ${lock ? 'رجوع للتسجيل' : 'تعديل'}</button>`}</div>
+        <span>${cmtBtn('rec:' + r.id, { classId: r.classId || s.classId, to: ((teacherOf(classOf(s)) || {}).id) || '', label: s.name + ' — ' + fmtDate(r.date, false) })}</span>${ro ? '' : `<button type="button" class="btn sm ghost no-exp" data-edit="${r.date}">✏️ ${lock ? 'رجوع للتسجيل' : 'تعديل'}</button>`}</div>
       ${lines.length ? `<ul class="slog-lines">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : r.att === 'a' ? '' : '<div class="small muted">لا تفاصيل مسجلة</div>'}
       ${errs.length ? `<div class="slog-errs"><div class="small"><b style="color:#b4232f">✏️ الأخطاء والتصويب</b> <span class="muted">(${errs.filter(e => e.fixed).length} صُوِّب من ${errs.length})</span></div>
         ${errs.map((e, i) => `<div class="slog-e ${e.fixed ? 'fixed' : ''}"><span style="flex:1">${errLine(e, true)}</span>${ro || lock ? '' : `<button type="button" class="btn sm ${e.fixed ? 'ghost' : 'light'} no-exp" data-fix="${i}" data-frid="${esc(r.id)}">${e.fixed ? '↩️ إلغاء التصويب' : '✅ صُوِّب'}</button>`}</div>`).join('')}

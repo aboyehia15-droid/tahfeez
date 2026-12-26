@@ -25,7 +25,8 @@ var TABLES = {
   settings: ['id', 'updatedAt', 'json'],
   outbox:   ['id', 'by', 'studentId', 'status', 'createdAt', 'updatedAt', 'json'], // رسائل المعلمين المحوّلة للإدارة لترسلها من واتسابها
   receipts: ['id', 'studentId', 'status', 'amount', 'ref', 'createdAt', 'updatedAt', 'json'], // إيصالات السداد التي يرفعها أولياء الأمور
-  internal: ['id', 'sid', 'studentId', 'classId', 'date', 'fid', 'updatedAt', 'json'] // المتابعة الداخلية: لا تُرسل لولي الأمر أبداً
+  internal: ['id', 'sid', 'studentId', 'classId', 'date', 'fid', 'updatedAt', 'json'], // المتابعة الداخلية: لا تُرسل لولي الأمر أبداً
+  comments: ['id', 'target', 'classId', 'by', 'to', 'at', 'updatedAt', 'json'] // تعليقات وملاحظات وتعليمات الإدارة على المتابعات
 };
 var SECRET_FIELDS = ['passHash', 'loginKey'];
 
@@ -317,6 +318,7 @@ function route_(r) {
       data.results = data.results.filter(function (x) { return myX.indexOf(x.classId) >= 0; });
       data.exams = data.exams.filter(function (e) { return (e.classIds || []).some(function (c) { return myX.indexOf(c) >= 0; }); });
       data.outbox = data.outbox.filter(function (x) { return x.by === me.id; });
+      data.comments = (data.comments || []).filter(function (c) { return c.to === me.id || c.by === me.id || my.indexOf(c.classId) >= 0 || (folT && /^int:/.test(c.target || '') && (c.fid === me.id)); });
       data.receipts = [];
       data.payments = []; data.invites = [];
       data.users = data.users.map(function (u) { return { id: u.id, name: u.name, role: u.role }; });
@@ -334,8 +336,15 @@ function route_(r) {
 
   if (a === 'save') {
     if (!TABLES[r.table]) return { ok: false, error: 'جدول غير معروف' };
-    if (me.role === 'teacher' && ['records', 'students', 'results', 'exams', 'outbox', 'classes', 'internal'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
+    if (me.role === 'teacher' && ['records', 'students', 'results', 'exams', 'outbox', 'classes', 'internal', 'comments'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
     var rows = r.rows || [];
+    if (r.table === 'comments') { // الكاتب يُثبت من الخادم، وتعليق غيرك لا يتغيّر منه إلا علامة «اطّلع»
+      var curC = readAll_('comments'), nowC = Date.now();
+      rows = rows.map(function (x) { var o = curC.filter(function (c) { return c.id === x.id; })[0];
+        if (o && o.by !== me.id && me.role !== 'admin') { var k = JSON.parse(JSON.stringify(o)); delete k._row; k.seen = k.seen || {}; k.seen[me.id] = (x.seen || {})[me.id] || nowC; return k; }
+        if (!o) { x.by = me.id; x.byName = me.name; x.byRole = me.role; } return x; });
+      r.rows = rows;
+    }
     if (r.table === 'internal') { if (!perm_(me, 'follower')) return { ok: false, error: 'ليست لديك صلاحية المتابعة الداخلية' }; rows.forEach(function (x) { x.enteredBy = me.id; }); }
     if (r.table === 'exams' && !perm_(me, 'examsCreate')) return { ok: false, error: 'ليست لديك صلاحية إنشاء الاختبارات' };
     if (r.table === 'exams' && me.role === 'teacher') { // اختبارات الإدارة المقفلة لا يعدّلها المعلم، ولا ينشئ إلا إن سمح المدير
@@ -375,7 +384,8 @@ function route_(r) {
   }
 
   if (a === 'del') {
-    if (me.role === 'teacher' && ['records', 'results', 'exams', 'outbox', 'internal'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
+    if (me.role === 'teacher' && ['records', 'results', 'exams', 'outbox', 'internal', 'comments'].indexOf(r.table) < 0) return { ok: false, error: 'لا تملك الصلاحية' };
+    if (r.table === 'comments' && me.role !== 'admin' && readAll_('comments').some(function (c) { return (r.ids || []).indexOf(c.id) >= 0 && c.by !== me.id; })) return { ok: false, error: 'لا يُحذف إلا تعليقك' };
     if (r.table === 'exams' && me.role === 'teacher' && readAll_('exams').some(function (e) { return e.locked && (r.ids || []).indexOf(e.id) >= 0; })) return { ok: false, error: 'هذا الاختبار وضعته الإدارة ولا يمكن حذفه' };
     var sh = sheet_(r.table);
     var last = sh.getLastRow();

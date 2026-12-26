@@ -19,6 +19,7 @@ function render() {
   bindShell();
   fn($('#view'), sub, arg);
   if (page === 'home' || page === 'daily' || !(page in ROUTES)) { intNoticeInject($('#view')); intAssignNotice($('#view')); }
+  if ((page === 'home' || page === 'daily' || page === 'internal' || page === 'monitor' || !(page in ROUTES)) && typeof cmtNoticeHTML === 'function') { const h = cmtNoticeHTML(); if (h) $('#view').insertAdjacentHTML('afterbegin', h); }
   app._page = page + '/' + (sub || '');
   if (keep) window.scrollTo(0, scrollY);
 }
