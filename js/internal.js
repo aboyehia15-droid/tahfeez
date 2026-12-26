@@ -42,7 +42,7 @@ function viewInternal(v, sub) {
       return `<div class="card int-card" style="margin-bottom:10px;padding:12px"><div class="row" style="gap:8px;flex-wrap:wrap">
         <b style="font-size:18px">📅 ${fmtDate(s.date)}</b><span class="chip">👤 ${esc(s.fname || '')}${s.frole ? ' (' + (ROLE_AR[s.frole] || '') + ')' : ''}</span>
         ${s.subs.map(k => `<span class="chip gold">${esc(intSubName(k))}${s.topics[k] ? ' — ' + esc(s.topics[k]) : ''}</span>`).join('')}
-        <span class="chip gray">🏫 ${s.classes.map(id => esc((byId('classes', id) || {}).name || '—')).join('، ')}</span><span class="chip blue">👦 ${s.rows.length} طالب</span>${a ? `<span class="chip">المتوسط: ${gradeLabel(Math.round(a))}</span>` : ''}${notes ? `<span class="chip">📝 ${notes} ملاحظة</span>` : ''}
+        <span class="chip gray">🏫 ${s.classes.map(id => esc((byId('classes', id) || {}).name || '—')).join('، ')}</span><span class="chip blue">👦 ${s.rows.length} طالب</span>${a ? `<span class="chip">المتوسط: ${gradeLabel(Math.round(a))}</span>` : ''}${notes ? `<span class="chip">📝 ${notes} ملاحظة</span>` : ''}${(() => { const n = s.rows.reduce((t, x) => t + ((x.rec && x.rec.errors) || []).length, 0); return n ? `<span class="chip red" style="cursor:pointer" data-iv="${s.sid}" title="عرض الأخطاء">✏️ ${toAr(n)} ${n > 2 && n < 11 ? 'أخطاء' : 'خطأ'} — اضغط للعرض</span>` : ''; })()}
         <span class="sp"></span>${cmtBtn('int:' + s.sid, { classId: s.classes[0], to: s.fid, label: 'متابعة داخلية ' + fmtDate(s.date, false) + ' — ' + (s.fname || '') })}<button class="btn sm light" data-iv="${s.sid}">👁️ عرض</button>${intCanEdit(s) ? `<button class="btn sm light" data-ie="${s.sid}">✏️ تعديل</button><button class="btn sm ghost" data-id="${s.sid}" style="color:var(--red)">🗑️</button>` : ''}</div></div>`; }).join('') || `<div class="card empty">لا توجد متابعات داخلية${INT.cls || INT.fid || INT.sub || INT.from ? ' بهذا التصفية' : ' بعد — اضغط «➕ متابعة داخلية جديدة»'}</div>`;
     $('#intcount', v).textContent = ss.length + ' متابعة · ' + rows.length + ' تقييم طالب';
   };
@@ -60,7 +60,7 @@ function viewInternal(v, sub) {
   if ($('#intasg', v)) $('#intasg', v).onclick = () => followerAssignDialog();
   $('#intrep', v).onclick = () => { REP.type = 'internal'; REP.cls = INT.cls || '*'; };
   $('#intlist', v).onclick = async e => {
-    const b = e.target.closest('button'); if (!b) return; const ss = intSessions(intVisible());
+    const b = e.target.closest('button,[data-iv]'); if (!b) return; const ss = intSessions(intVisible());
     const s = ss.find(x => x.sid === (b.dataset.iv || b.dataset.ie || b.dataset.id)); if (!s) return;
     if (b.dataset.iv) intShow(s);
     if (b.dataset.ie) internalForm(s, draw);
@@ -71,7 +71,13 @@ function viewInternal(v, sub) {
 function intSessionHTML(s) {
   return `<div class="rep-meta"><span>التاريخ: <b>${fmtDate(s.date)}</b></span><span>المتابِع: <b>${esc(s.fname || '')}</b></span><span>المواد: <b>${s.subs.map(intSubName).join('، ')}</b></span></div>
   <table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th>${s.subs.map(k => `<th>${esc(intSubName(k))}${s.topics[k] ? `<div class="small" style="font-weight:400">${esc(s.topics[k])}</div>` : ''}</th>`).join('')}<th>ملاحظات المتابِع</th>${s.rows.some(x => x.rec) ? '<th>تفاصيل المتابعة</th>' : ''}${S.me && S.me.role === 'teacher' ? '' : '<th class="no-print">اطلاع المعلم</th>'}</tr>
-  ${s.rows.map(x => ({ x, st: byId('students', x.studentId) })).filter(o => o.st).sort((a, b) => a.st.name.localeCompare(b.st.name, 'ar')).map((o, i) => `<tr><td>${i + 1}</td><td class="r"><b>${esc(o.st.name)}</b></td><td>${esc((byId('classes', o.x.classId) || {}).name || '')}</td>${s.subs.map(k => { const g = ((o.x.subjects || {})[k] || {}).g; return `<td>${g ? `<span class="chip g${g}">${gradeLabel(g)}</span>` : '—'}</td>`; }).join('')}<td class="r small">${esc(o.x.note || '')}</td>${s.rows.some(x => x.rec) ? `<td class="r small" style="white-space:pre-line">${o.x.rec ? esc(dailySummaryText(o.x.rec)) : ''}</td>` : ''}${S.me && S.me.role === 'teacher' ? '' : `<td class="small no-print">${intAckText(o.x)}</td>`}</tr>`).join('')}</table>`;
+  ${s.rows.map(x => ({ x, st: byId('students', x.studentId) })).filter(o => o.st).sort((a, b) => a.st.name.localeCompare(b.st.name, 'ar')).map((o, i) => `<tr><td>${i + 1}</td><td class="r"><b>${esc(o.st.name)}</b></td><td>${esc((byId('classes', o.x.classId) || {}).name || '')}</td>${s.subs.map(k => { const g = ((o.x.subjects || {})[k] || {}).g; return `<td>${g ? `<span class="chip g${g}">${gradeLabel(g)}</span>` : '—'}</td>`; }).join('')}<td class="r small">${esc(o.x.note || '')}</td>${s.rows.some(x => x.rec) ? `<td class="r small">${o.x.rec ? intRecDetails(o.x.rec) : ''}</td>` : ''}${S.me && S.me.role === 'teacher' ? '' : `<td class="small no-print">${intAckText(o.x)}</td>`}</tr>`).join('')}</table>`;
+}
+/* تفاصيل المتابعة مع الأخطاء نفسها (لا عددها فقط) */
+function intRecDetails(rec) {
+  const lines = dailySummaryText(rec).split('\n').filter(x => x && !/^✏️ أخطاء تحتاج مراجعة/.test(x));
+  const errs = rec.errors || [];
+  return `${lines.map(l => `<div>${esc(l)}</div>`).join('')}${errs.length ? `<div class="int-errs"><b style="color:#b4232f">✏️ الأخطاء (${toAr(errs.length)}${errs.some(e => e.fixed) ? ' — صُوِّب ' + toAr(errs.filter(e => e.fixed).length) : ''}):</b>${errs.map(e => `<div class="slog-e ${e.fixed ? 'fixed' : ''}">${errLine(e, true)}</div>`).join('')}</div>` : ''}`;
 }
 function intShow(s) {
   if (S.me && S.me.role === 'teacher') intAck(s.rows);
@@ -170,7 +176,7 @@ function internalReport(cid, from, to, lbl) {
   const ord = new Map(st.map((s, i) => [s.id, i]));
   h += `<div class="rep-sec">📝 تفاصيل المتابعات وملاحظات المتابِعين</div><table class="tbl"><tr><th>التاريخ</th><th>الطالب</th>${xTh(cid)}<th>المادة والتقدير</th><th>الملاحظة</th><th>المتابِع</th></tr>
   ${rows.slice().sort((a, b) => (ord.get(a.studentId) - ord.get(b.studentId)) || (a.date < b.date ? -1 : 1)).map(x => { const s = byId('students', x.studentId);
-    return `<tr><td>${fmtDate(x.date, false)}</td><td class="r">${esc(s.name)}</td>${xTd(cid, s)}<td class="r small">${Object.entries(x.subjects || {}).map(([k, v]) => `${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: <b>${gradeLabel(v.g)}</b>`).join('<br>') || '—'}${x.rec ? `<div class="muted" style="white-space:pre-line;margin-top:3px">${esc(dailySummaryText(x.rec))}</div>` : ''}</td><td class="r small">${esc(x.note || '')}</td><td class="small">${esc(x.fname || '')}</td></tr>`; }).join('')}</table>`;
+    return `<tr><td>${fmtDate(x.date, false)}</td><td class="r">${esc(s.name)}</td>${xTd(cid, s)}<td class="r small">${Object.entries(x.subjects || {}).map(([k, v]) => `${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: <b>${gradeLabel(v.g)}</b>`).join('<br>') || '—'}${x.rec ? `<div style="margin-top:3px">${intRecDetails(x.rec)}</div>` : ''}</td><td class="r small">${esc(x.note || '')}</td><td class="small">${esc(x.fname || '')}</td></tr>`; }).join('')}</table>`;
   return h + '<div class="rep-foot"><span>المشرف: ..................</span><span>مدير المجمع: ..................</span></div>';
 }
 
@@ -203,7 +209,7 @@ function intNotesDialog(list) {
     return `<div class="card" style="margin:8px 0;padding:10px"><div class="row" style="gap:6px;flex-wrap:wrap"><b style="font-size:17px">👦 ${esc(st.name)}</b><span class="chip">📅 ${fmtDate(x.date, false)}</span><span class="chip gold">👤 المتابِع: ${esc(x.fname || '')}</span></div>
       ${Object.keys(x.subjects || {}).length ? `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">${Object.entries(x.subjects).map(([k, v]) => `<span class="chip g${v.g}">${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: ${gradeLabel(v.g)}</span>`).join('')}</div>` : ''}
       ${x.note ? `<div style="margin-top:6px;background:#fdf8ea;border-radius:8px;padding:8px">📝 ${esc(x.note)}</div>` : ''}
-      ${x.rec ? `<div class="small muted" style="white-space:pre-line;margin-top:6px">${esc(dailySummaryText(x.rec))}</div>` : ''}</div>`; }).join('') : '<div class="empty">لا توجد ملاحظات جديدة</div>',
+      ${x.rec ? `<div class="small" style="margin-top:6px">${intRecDetails(x.rec)}</div>` : ''}</div>`; }).join('') : '<div class="empty">لا توجد ملاحظات جديدة</div>',
     foot: L.length ? '<button class="btn" data-ack>✔️ اطلعت على الملاحظات</button>' : false });
   const b = $('[data-ack]', m.el); if (b) b.onclick = async () => { await intAck(L); m.close(); toast('✔️ تم تسجيل اطلاعك — شكراً لك'); render(); };
 }
@@ -235,7 +241,7 @@ function viewIntNotes(v) {
     ${L.map(x => { const st = byId('students', x.studentId) || { name: '—' }; const isNew = nw.includes(x);
       return `<div class="card" style="margin:8px 0;padding:10px;${isNew ? 'border:2px solid #d4a017' : ''}"><div class="row" style="gap:6px;flex-wrap:wrap"><b style="font-size:17px">👦 ${esc(st.name)}</b><span class="chip">📅 ${fmtDate(x.date, false)}</span><span class="chip gold">👤 ${esc(x.fname || '')}</span>${isNew ? '<span class="badge">جديدة</span>' : '<span class="small" style="color:#2e7d32">✓ اطلعت</span>'}</div>
       ${Object.keys(x.subjects || {}).length ? `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">${Object.entries(x.subjects).map(([k, g]) => `<span class="chip g${g.g}">${esc(intSubName(k))}${(x.topics || {})[k] ? ' (' + esc(x.topics[k]) + ')' : ''}: ${gradeLabel(g.g)}</span>`).join('')}</div>` : ''}
-      ${x.note ? `<div style="margin-top:6px;background:#fdf8ea;border-radius:8px;padding:8px">📝 ${esc(x.note)}</div>` : ''}${x.rec ? `<div class="small muted" style="white-space:pre-line;margin-top:6px">${esc(dailySummaryText(x.rec))}</div>` : ''}</div>`; }).join('') || '<div class="card empty">لا توجد ملاحظات متابعة على طلابك</div>'}`;
+      ${x.note ? `<div style="margin-top:6px;background:#fdf8ea;border-radius:8px;padding:8px">📝 ${esc(x.note)}</div>` : ''}${x.rec ? `<div class="small" style="margin-top:6px">${intRecDetails(x.rec)}</div>` : ''}</div>`; }).join('') || '<div class="card empty">لا توجد ملاحظات متابعة على طلابك</div>'}`;
   const b = $('#in-ackall', v); if (b) b.onclick = async () => { await intAck(nw); toast('✔️ تم تسجيل اطلاعك'); render(); };
 }
 

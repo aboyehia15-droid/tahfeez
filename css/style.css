@@ -706,3 +706,4 @@ body.xr-full .xr-list{top:6px;max-height:calc(100vh - 16px)}
 .cmt-new{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
 .cmt-notice{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,#fff8e1,#fff);border:1.5px solid #f1d48a}
 .cmt-btn b{font-size:11px;color:#b45309}
+.int-errs{margin-top:4px;background:#fff5f5;border-radius:8px;padding:4px 6px;text-align:right}.int-errs .slog-e{font-size:13.5px}
