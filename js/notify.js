@@ -46,7 +46,7 @@ function rcaBar() {
 async function rcaPoll(first) {
   if (!rcaOn() || document.hidden && !first) return rcaBar();
   let n = rcaPending().length, lastTs = Math.max(0, ...rcaPending().map(x => x.createdAt || 0)), names = [];
-  try { const r = await api('pendingReceipts', {}); if (r && r.ok) { names = r.names || []; RCA.newest = r.newest || null; if (r.count !== n || (r.last || 0) > lastTs) { await pull(true); if (!$('.modal-bg')) render(); } n = r.count; lastTs = r.last || lastTs; } } catch (e) {}
+  try { const r = await api('pendingReceipts', {}); if (r && r.ok) { names = r.names || []; RCA.newest = r.newest || null; if (r.count !== n || (r.last || 0) > lastTs) { await pull(true); if (!$('.modal-bg')) bgRender(); } n = r.count; lastTs = r.last || lastTs; } } catch (e) {}
   const seen = +(localStorage.getItem('tz_rca_seen') || 0);
   // إيصال جديد اعتُمد تلقائياً (لا ينتظر): رنّة وإشعار مرة واحدة
   if (RCA.newest && RCA.newest.status !== 'pending' && RCA.newest.ts > seen && RCA.newest.ts > Date.now() - 6 * 3600e3 && RCA.newest.ts > lastTs) { const w = RCA.newest; rcaRing(); rcaSysNotify(0, [w.name + (w.amount ? ' — ' + w.amount : '') + ' · رفعه: ' + w.by], '✅ إيصال سداد جديد (اعتُمد تلقائياً)'); localStorage.setItem('tz_rca_seen', String(w.ts)); toast('✅ إيصال جديد: ' + w.name + (w.amount ? ' — ' + w.amount : '') + ' (اعتُمد تلقائياً)', 6000); }

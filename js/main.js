@@ -2,6 +2,8 @@
 const ROUTES = { home: viewHome, daily: viewDaily, students: viewStudents, register: viewRegister, classes: viewClasses, reports: viewReports, exams: viewExams, leaders: viewLeaders, fees: viewFees, settings: viewSettings, outbox: viewOutbox, internal: viewInternal, intnotes: viewIntNotes, monitor: viewMonitor, certs: viewCerts };
 const URLQ = new URLSearchParams(location.search);
 
+/* تحديث بعد المزامنة في الخلفية: لا يعيد بناء شاشة اختبار الطلاب حتى لا يُغلق عرض السورة أو الدرس المفتوح */
+function bgRender() { if (/^#\/exams\/run\//.test(location.hash) && typeof window.XR_SOFT === 'function' && document.getElementById('xrl')) { try { window.XR_SOFT(); } catch (e) {} return; } render(); }
 function render() {
   const app = $('#app');
   if (URLQ.get('p')) return viewParent(app, URLQ.get('p'));
@@ -99,9 +101,9 @@ function loadDemo() {
   }
   render();
   if (sessionStorage.getItem('tz_hello')) { toast('👋 أهلاً أستاذ ' + sessionStorage.getItem('tz_hello') + ' — تم الدخول', 3500); sessionStorage.removeItem('tz_hello'); }
-  if (!URLQ.get('p') && !URLQ.get('reg') && S.token) pull(true).then(ok => { if (ok) { render(); autoEnableCurricula(); } });
+  if (!URLQ.get('p') && !URLQ.get('reg') && S.token) pull(true).then(ok => { if (ok) { bgRender(); autoEnableCurricula(); } });
   else if (!URLQ.get('p') && !URLQ.get('reg') && isLocal()) autoEnableCurricula();
-  setInterval(() => { if (S.token && !document.hidden && !$('.modal-bg')) pull(true).then(ok => ok && !$('.modal-bg') && !location.hash.startsWith('#/tv') && render()); }, 120000);
+  setInterval(() => { if (S.token && !document.hidden && !$('.modal-bg')) pull(true).then(ok => ok && !$('.modal-bg') && !location.hash.startsWith('#/tv') && bgRender()); }, 120000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   /* تحديث تلقائي: إذا نُشرت نسخة أحدث يُحدَّث التطبيق وحده دون أن يضغط المستخدم شيئاً */
   const myV = ((document.querySelector('script[src*="main.js?v="]') || {}).src || '').split('v=')[1];
