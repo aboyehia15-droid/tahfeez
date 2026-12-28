@@ -510,13 +510,19 @@ function examPlayer(pex, st, r, onSubmit) {
   const QS = pex.subjects.flatMap(s => (s.questions || []).map(q => Object.assign({ _s: s }, q)));
   if (!QS.length) return toast('لا توجد أسئلة في هذه الورقة');
   const A = JSON.parse(JSON.stringify(r.ans || {})); let i = 0; let selL = null;
+  /* حفظ تقدّم الطالب على الجهاز أولاً بأول حتى لا يبدأ من جديد إذا أُغلقت الشاشة */
+  const DK = 'tz_xpl_' + pex.id + '_' + st.id; let done = false;
+  try { const d = JSON.parse(localStorage.getItem(DK) || 'null'); if (d && d.A && !r.selfDone) { Object.assign(A, d.A); i = Math.min(+d.i || 0, QS.length - 1); if (Object.keys(d.A).length) setTimeout(() => toast('↩️ أكمل من حيث توقفت — حُفظت إجاباتك السابقة'), 300); } } catch (e) {}
+  const saveDraft = () => { if (done) return; try { localStorage.setItem(DK, JSON.stringify({ A, i, t: Date.now() })); } catch (e) {} };
   const COL = ['#2a9d8f', '#e76f51', '#7b5ea7', '#e9a23b', '#3a86ff', '#d1495b'];
   const m = modal({ title: '📱 ' + esc(pex.title) + ' — ' + esc(st.name), wide: true, body: '<div id="xpl"></div>', foot: false });
-  m.el.classList.add('xplay');
+  m.el.classList.add('xplay'); m.el.dataset.lock = '1';
+  /* لا يُغلق بلمس خارج الشاشة ولا بزر الرجوع؛ زر ✕ يسأل أولاً ويحفظ ما حُلّ */
+  const xb = $('[data-close]', m.el); xb.onclick = async () => { if (done) return m.close(); saveDraft(); if (await confirmBox('هل تريد الخروج من الاختبار التفاعلي؟ إجابات الطالب محفوظة، ويكمل من حيث توقف عند فتحه مرة أخرى.', 'خروج', false)) m.close(); };
   const PLM = {};
   const hasAns = x => (A[x.id] != null && A[x.id] !== '' && !(Array.isArray(A[x.id]) && !A[x.id].length)) || !!A[x.id + '@w'];
   const draw = () => {
-    const q = QS[i]; const a = A[q.id]; const answered = QS.filter(x => isAutoQ(x) && hasAns(x)).length;
+    saveDraft(); const q = QS[i]; const a = A[q.id]; const answered = QS.filter(x => isAutoQ(x) && hasAns(x)).length;
     let w = '';
     if (!isAutoQ(q)) w = `<div class="xp-oral">🎤 هذا سؤال شفهي — يُجيب عنه الطالب أمام المعلم</div>`;
     else if (q.pairs) { const R = q.right; w = `<div class="small muted" style="text-align:center;margin-bottom:6px">اضغط على عنصر من اليمين ثم على ما يناسبه من اليسار</div><div class="xp-match"><div>${q.pairs.map((p, k) => { const c = a && a[k] != null ? COL[k % COL.length] : ''; return `<button type="button" class="xp-opt ${selL === k ? 'sel' : ''}" data-ml="${k}" style="${c ? `border-color:${c};background:${c}22` : ''}">${esc(p[0])}</button>`; }).join('')}</div><div>${R.map(v => { const k = a ? Object.keys(a).find(x => a[x] === v) : null; const c = k != null ? COL[k % COL.length] : ''; return `<button type="button" class="xp-opt" data-mr="${esc(v)}" style="${c ? `border-color:${c};background:${c}22` : ''}">${esc(v)}</button>`; }).join('')}</div></div>`; }
@@ -557,6 +563,7 @@ function examPlayer(pex, st, r, onSubmit) {
       r.selfDone = true; r.selfAt = new Date().toISOString();
       const got = QS.reduce((a2, x) => a2 + (+r.q[x.id] || 0), 0), of = QS.filter(isAutoQ).reduce((a2, x) => a2 + x.mark, 0);
       const okk = await onSubmit(r); if (okk === false) return;
+      done = true; delete m.el.dataset.lock; try { localStorage.removeItem(DK); } catch (e) {}
       $('#xpl', m.el).innerHTML = `<div style="text-align:center;padding:30px 10px"><div style="font-size:72px">${of && got / of >= .8 ? '🌟' : '👏'}</div><h2>${of && got / of >= .5 ? 'أحسنت يا ' + esc(st.name.split(' ')[0]) + '!' : 'تم تسليم الاختبار يا ' + esc(st.name.split(' ')[0])}</h2><p style="font-size:20px">درجتك في الأسئلة المصححة تلقائياً: <b>${toAr(r05(got))}</b> من ${toAr(of)}</p>${review ? `<p class="small muted">${toAr(review)} من الأسئلة يصححها المعلم (شفهية أو كتابية).</p>` : ''}<div class="row" style="justify-content:center;gap:8px"><button class="btn light" data-errs-pl>❌ عرض أخطائي</button><button class="btn" data-close-pl>تم ✔️</button></div></div>`;
       $('[data-errs-pl]', m.el).onclick = () => showExamErrors(pex, st, r);
       $('[data-close-pl]', m.el).onclick = () => m.close();

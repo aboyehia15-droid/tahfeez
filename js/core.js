@@ -230,7 +230,7 @@ function modal({ title, body, foot, wide, onClose }) {
   if (typeof body === 'string') m.body.innerHTML = body; else if (body) m.body.appendChild(body);
   if (foot && m.foot) { if (typeof foot === 'string') m.foot.innerHTML = foot; else m.foot.appendChild(foot); }
   $('[data-close]', bg).onclick = () => m.close();
-  bg.addEventListener('mousedown', e => { if (e.target === bg) m.close(); });
+  bg.addEventListener('mousedown', e => { if (e.target === bg && !bg.dataset.lock) m.close(); });
   return m;
 }
 function confirmBox(msg, okText = 'تأكيد', danger = true) {
