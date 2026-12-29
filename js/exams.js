@@ -71,10 +71,19 @@ function genQuestions(sub) {
   // لا تكرار: السؤال المكرر (ولو بترتيب خيارات مختلف) لا يُضاف، وإذا نفدت الأسئلة المختلفة يُكتفى بما وُجد
   const usedP = new Set(); const pk = pairCore;
   GEN_MAP = new Map(); L.forEach((l, i) => { GEN_MAP.set(l, i); if (l.s) GEN_MAP.set(l.s, i); });
-  const uniq = (fn, tries = 80) => { for (let i = 0; i < tries; i++) { GEN_LI = null; const q = fn(); if (!q) continue; q._li = GEN_LI; const k = qKey(q); if (used.has(k)) continue;
+  /* التنوع: لا يتكرر نفس الحرف أو الرقم أو الكلمة في أكثر من سؤال، وتتوزع الأسئلة على الدروس المختارة بالتساوي قدر الإمكان */
+  const LC = new Array(L.length).fill(0), focus = new Set(), focusP = new Set();
+  const fN = v => String(v == null ? '' : v).replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|[\u064B-\u0652\u0670\u0640\s،,.:؟?!«»()×x*]/gu, '');
+  const fToks = q => { const t = []; const add = v => { const x = fN(v); if (x && x.length <= 4) t.push(x); }; if (q.answer != null && !q.tf) { add(q.answer); add(String(q.answer).trim().split(/[\s(—←]+/)[0]); } if (q.bigText) add(q.bigText); const m = String(q.text || '').match(/[:：]\s*([\u0660-\u06690-9]{1,3})\s*$/); if (m) add(m[1]); return [...new Set(t)]; };
+  const pToks = q => { const t = []; (q.pairs || []).forEach(p => p.forEach(v => { const x = fN(v); if (x && x.length <= 4) t.push(x); })); return t; };
+  const uniq = (fn, tries = 160) => { for (let i = 0; i < tries; i++) { GEN_LI = null; const q = fn(); if (!q) continue; q._li = GEN_LI; const k = qKey(q); if (used.has(k)) continue;
+      const strict = i < tries * 0.7, ft = fToks(q), pt = pToks(q);
+      if (strict && L.length > 1 && q._li != null && LC[q._li] > Math.min(...LC)) continue; // من الدرس الأقل أسئلة أولاً
+      if (strict && ft.some(x => focus.has(x))) continue; // لا سؤالين على نفس الحرف أو الرقم
+      if (i < tries * 0.35 && (ft.some(x => focusP.has(x)) || pt.some(x => focus.has(x)))) continue; // وتجنّب ما جاء في أسئلة «صِل» أيضاً قدر الإمكان
       if (q.pairs) { const ov = q.pairs.filter(p => usedP.has(pk(p))).length; if (ov * 2 > q.pairs.length) continue; q.pairs.forEach(p => usedP.add(pk(p))); } // «صِل» لا تتكرر عناصرها
       if (q.items && q.items.length > 2 && q.type !== 'order') { const ik = v => 'i|' + String(v).replace(/[\u064B-\u0652\u0670\s]/g, ''); const ov = q.items.filter(v => usedP.has(ik(v))).length; if (ov * 2 > q.items.length) continue; q.items.forEach(v => usedP.add(ik(v))); }
-      used.add(k); return q; } return null; };
+      if (q._li != null) LC[q._li]++; ft.forEach(x => focus.add(x)); pt.forEach(x => focusP.add(x)); used.add(k); return q; } return null; };
   Object.entries(sub.types || {}).forEach(([type, cfg]) => {
     for (let i = 0; i < (+cfg.count || 0); i++) {
       const q = uniq(() => genOne(b, type, L));

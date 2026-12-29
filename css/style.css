@@ -708,3 +708,7 @@ body.xr-full .xr-list{top:6px;max-height:calc(100vh - 16px)}
 .cmt-btn b{font-size:11px;color:#b45309}
 .int-errs{margin-top:4px;background:#fff5f5;border-radius:8px;padding:4px 6px;text-align:right}.int-errs .slog-e{font-size:13.5px}
 .btn.red-l{background:#f3f3f3;color:#666;border:1px solid #ddd}.btn.red-l.has{background:#fde8ea;color:#b4232f;border-color:#f3b9bf;animation:none}
+body.xplay-on,body.xplay-on html{overscroll-behavior:none;overflow:hidden}
+.xplay{overscroll-behavior:none;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.xplay canvas{touch-action:none}
+.xplay .modal{margin:18px auto;max-height:calc(100dvh - 36px)}

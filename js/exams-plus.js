@@ -517,6 +517,16 @@ function examPlayer(pex, st, r, onSubmit) {
   const COL = ['#2a9d8f', '#e76f51', '#7b5ea7', '#e9a23b', '#3a86ff', '#d1495b'];
   const m = modal({ title: '📱 ' + esc(pex.title) + ' — ' + esc(st.name), wide: true, body: '<div id="xpl"></div>', foot: false });
   m.el.classList.add('xplay'); m.el.dataset.lock = '1';
+  /* حماية التابلت: ملء الشاشة (فتحتاج حركة الحافة سحبتين للخروج)، ومنع السحب والتكبير والسحب للتحديث داخل الاختبار */
+  const fsOn = () => { try { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock(screen.orientation.type).catch(() => {}); } catch (e) {} }).catch(() => {}); } catch (e) {} };
+  fsOn(); document.body.classList.add('xplay-on');
+  const tBlock = e => { if (e.touches && e.touches.length > 1) e.preventDefault(); };
+  m.el.addEventListener('touchstart', tBlock, { passive: false }); m.el.addEventListener('touchmove', e => { if (e.touches.length > 1 || e.target.closest('canvas,.xpl-pad')) e.preventDefault(); }, { passive: false });
+  m.el.addEventListener('gesturestart', e => e.preventDefault()); m.el.addEventListener('contextmenu', e => e.preventDefault());
+  const onVis = () => { if (!document.hidden && document.body.contains(m.el) && !done) { saveDraft(); toast('↩️ رجعت للاختبار — إجاباتك محفوظة'); setTimeout(fsOn, 50); } };
+  document.addEventListener('visibilitychange', onVis);
+  m.el.addEventListener('pointerdown', () => { if (!done && !document.fullscreenElement) fsOn(); });
+  const mClose0 = m.close; m.close = () => { document.removeEventListener('visibilitychange', onVis); document.body.classList.remove('xplay-on'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} mClose0(); };
   /* لا يُغلق بلمس خارج الشاشة ولا بزر الرجوع؛ زر ✕ يسأل أولاً ويحفظ ما حُلّ */
   const xb = $('[data-close]', m.el); xb.onclick = async () => { if (done) return m.close(); saveDraft(); if (await confirmBox('هل تريد الخروج من الاختبار التفاعلي؟ إجابات الطالب محفوظة، ويكمل من حيث توقف عند فتحه مرة أخرى.', 'خروج', false)) m.close(); };
   const PLM = {};
