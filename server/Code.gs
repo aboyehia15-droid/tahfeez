@@ -143,7 +143,9 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(25000);
-    return json_(route_(req));
+    var out = route_(req);
+    try { examRemindDaily_(); } catch (e3) {} // تذكير يومي بالاختبارات غير المكتملة (مرة واحدة في اليوم بعد الظهر)
+    return json_(out);
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   } finally {
@@ -169,6 +171,7 @@ function route_(r) {
 
   // ——— عام (بدون دخول) ———
   if (a === 'ping') return { ok: true, hasUsers: readAll_('users').length > 0 };
+  if (a === 'examRemindNow') { var me0 = session_(r.token); if (!me0 || (me0.role !== 'admin' && me0.role !== 'supervisor')) return { ok: false, error: 'للإدارة فقط' }; return examRemindDaily_(true); }
 
   if (a === 'bootstrap') { // إنشاء أول مدير ونقل البيانات المحلية
     if (readAll_('users').length > 0) return { ok: false, error: 'يوجد مستخدمون مسبقاً، سجّل الدخول' };
@@ -702,6 +705,54 @@ function notifyAdminReceipt_(st, rc) {
     (rc.warnings && rc.warnings.length ? '\n⚠️ ' + rc.warnings.join(' — ') : '') +
     '\n\nافتح التطبيق ← الرسوم ← الإيصالات الواردة';
   to.forEach(function (n) { try { UrlFetchApp.fetch('https://api.ultramsg.com/' + inst + '/messages/chat', { method: 'post', muteHttpExceptions: true, payload: { token: tk, to: n, body: body } }); } catch (e) {} });
+}
+/* ——— ⏰ تذكير المعلم والإدارة بمادة لم يُختبر فيها الطلاب ——— */
+function examMissing_() {
+  var tz = 'Asia/Riyadh', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var from = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), tz, 'yyyy-MM-dd');
+  var exams = readAll_('exams').filter(function (e) { return e.date && e.date <= today && e.date >= from && e.status !== 'prep' && !e.noRemind; });
+  if (!exams.length) return [];
+  var res = {}; readAll_('results').forEach(function (r) { res[r.examId + '|' + r.studentId] = r; });
+  var studs = readAll_('students').filter(function (x) { return x.status === 'active'; });
+  var classes = {}; readAll_('classes').forEach(function (c) { classes[c.id] = c; });
+  var has = function (v) { return v != null && v !== ''; };
+  var graded = function (r, sb) { if (!r) return false; if (r.absent) return true; if (r.subj && has(r.subj[sb.id])) return true;
+    var pq = (r.pq || {})[sb.id]; if (pq && !(pq.questions || []).length) return true;
+    var ids = (sb.questions || []).map(function (q) { return q.id; }).concat(pq ? pq.questions.map(function (q) { return q.id; }) : []);
+    return !!r.q && ids.some(function (id) { return has(r.q[id]); }); };
+  var out = [];
+  exams.forEach(function (ex) {
+    var started = Object.keys(res).some(function (k) { return k.indexOf(ex.id + '|') === 0; });
+    if (!started && !((ex.kind === 'term1' || ex.kind === 'term2') && ex.date < today)) return; // اختبار تجريبي لم يبدأ: لا تذكير
+    (ex.classIds || []).forEach(function (cid) {
+      var cls = classes[cid]; if (!cls) return; var st = studs.filter(function (x) { return x.classId === cid; }); if (!st.length) return;
+      (ex.subjects || []).forEach(function (sb) {
+        var miss = st.filter(function (x) { return !graded(res[ex.id + '|' + x.id], sb); });
+        if (miss.length) out.push({ exId: ex.id, title: ex.title || 'اختبار', date: ex.date, classId: cid, className: cls.name || '', teacherId: cls.teacherId || '', sub: sb.name || '', icon: sb.icon || '', missing: miss.length, total: st.length, names: miss.slice(0, 6).map(function (x) { return String(x.name || '').split(' ').slice(0, 2).join(' '); }) });
+      });
+    });
+  });
+  return out;
+}
+function waNum_(x) { x = digits_(x); if (/^05/.test(x)) x = '966' + x.slice(1); else if (/^5\d{8}$/.test(x)) x = '966' + x; return x.length >= 9 ? x : ''; }
+function examRemindDaily_(force) {
+  var tz = 'Asia/Riyadh', now = new Date(), today = Utilities.formatDate(now, tz, 'yyyy-MM-dd'), hr = +Utilities.formatDate(now, tz, 'H');
+  var P = PropertiesService.getScriptProperties();
+  if (!force && (hr < 13 || P.getProperty('EXREM_DATE') === today)) return { ok: true, skipped: true };
+  P.setProperty('EXREM_DATE', today);
+  var st = settings_() || {}; if (st.examRemind === false) return { ok: true, off: true };
+  var inst = P.getProperty('WA_INSTANCE') || st.waInstance, tk = P.getProperty('WA_TOKEN') || st.waToken;
+  var M = examMissing_(); if (!M.length || !inst || !tk) return { ok: true, items: M.length, wa: !!(inst && tk) };
+  var users = readAll_('users').filter(function (u) { return u.active !== false; });
+  var line = function (m) { return '• «' + m.title + '» — ' + (m.icon ? m.icon + ' ' : '') + m.sub + ' — ' + m.className + ': لم يُختبر ' + m.missing + ' من ' + m.total + ' طالباً'; };
+  var send = function (to, body) { try { UrlFetchApp.fetch('https://api.ultramsg.com/' + inst + '/messages/chat', { method: 'post', muteHttpExceptions: true, payload: { token: tk, to: to, body: body } }); } catch (e) {} };
+  var sent = 0, byT = {};
+  M.forEach(function (m) { (byT[m.teacherId] = byT[m.teacherId] || []).push(m); });
+  Object.keys(byT).forEach(function (tid) { var u = users.filter(function (x) { return x.id === tid; })[0]; var n = u && waNum_(u.phone); if (!n || u.examRemind === false) return;
+    send(n, '⏰ تذكير: اختبار لم يكتمل\nالأستاذ الفاضل/ ' + (u.name || '') + '\n\n' + byT[tid].map(line).join('\n') + '\n\nنرجو إكمال اختبار الطلاب ورصد درجاتهم.\nمنصة متابعة الحلقات'); sent++; });
+  var seen = {}; users.filter(function (u) { return (u.role === 'admin' || u.role === 'supervisor') && u.examRemind !== false; }).forEach(function (u) { var n = waNum_(u.phone); if (!n || seen[n]) return; seen[n] = 1;
+    send(n, '⏰ تقرير الاختبارات غير المكتملة\n\n' + M.map(function (m) { var t = users.filter(function (x) { return x.id === m.teacherId; })[0]; return line(m) + (t ? ' (المعلم: ' + t.name + ')' : ''); }).join('\n') + '\n\nمنصة متابعة الحلقات'); sent++; });
+  return { ok: true, items: M.length, sent: sent };
 }
 /*CORE-END*/
 

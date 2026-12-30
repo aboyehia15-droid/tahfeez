@@ -22,6 +22,7 @@ function render() {
   fn($('#view'), sub, arg);
   if (page === 'home' || page === 'daily' || !(page in ROUTES)) { intNoticeInject($('#view')); intAssignNotice($('#view')); }
   if ((page === 'home' || page === 'daily' || page === 'internal' || page === 'monitor' || !(page in ROUTES)) && typeof cmtNoticeHTML === 'function') { const h = cmtNoticeHTML(); if (h) $('#view').insertAdjacentHTML('afterbegin', h); }
+  if ((page === 'home' || page === 'daily' || page === 'exams' || !(page in ROUTES)) && typeof examRemindHTML === 'function' && !/^#\/exams\/(run|edit|grade)/.test(location.hash)) { const h2 = examRemindHTML(); if (h2) $('#view').insertAdjacentHTML('afterbegin', h2); }
   app._page = page + '/' + (sub || '');
   if (keep) window.scrollTo(0, scrollY);
 }
