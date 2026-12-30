@@ -153,7 +153,7 @@ function certHTML(s) {
     </div></div>`;
 }
 /* نموذج مرفوع: خلفية + نصوص في مواضعها */
-const CERT_STAMPS = [['stamp', '🔵 الختم الأزرق'], ['stamp2', '🟢 الختم الملوّن']];
+const CERT_STAMPS = [['stamp', '🔵 الختم الأزرق'], ['stamp2', '🟢 الختم الملوّن'], ['stamp3', '🟢 الملوّن بشعار تعلّم']];
 const stampKey = () => { const k = CERT.stampSel || S.settings.certStamp || 'stamp'; return CERT_STAMPS.some(x => x[0] === k) ? k : 'stamp'; };
 const stampUrl = () => new URL('assets/certs/' + stampKey() + '.png', location.href).href;
 const CUSTOM_FIELDS = [['stamp', 'الختم'], ['stats', 'ملخص الإنجاز'], ['title', 'العنوان'], ['intro', 'المقدمة'], ['name', 'الاسم'], ['body', 'نص الشهادة'], ['date', 'التاريخ'], ['sig1', 'توقيع المعلم'], ['sig2', 'توقيع المدير'], ['free', 'النص الحر'], ['logos', 'الشعارات']];
