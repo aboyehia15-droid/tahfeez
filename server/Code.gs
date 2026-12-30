@@ -710,7 +710,8 @@ function notifyAdminReceipt_(st, rc) {
 function examMissing_() {
   var tz = 'Asia/Riyadh', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var from = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), tz, 'yyyy-MM-dd');
-  var exams = readAll_('exams').filter(function (e) { return e.date && e.date <= today && e.date >= from && e.status !== 'prep' && !e.noRemind; });
+  var allEx = readAll_('exams').filter(function (e) { return e.date && e.date >= from; });
+  var exams = allEx.filter(function (e) { return e.date <= today && e.status !== 'prep' && !e.noRemind; });
   if (!exams.length) return [];
   var res = {}; readAll_('results').forEach(function (r) { res[r.examId + '|' + r.studentId] = r; });
   var studs = readAll_('students').filter(function (x) { return x.status === 'active'; });
@@ -723,13 +724,24 @@ function examMissing_() {
   var out = [];
   exams.forEach(function (ex) {
     var started = Object.keys(res).some(function (k) { return k.indexOf(ex.id + '|') === 0; });
-    if (!started && !((ex.kind === 'term1' || ex.kind === 'term2') && ex.date < today)) return; // اختبار تجريبي لم يبدأ: لا تذكير
+    if (!started && !(ex.kind === 'term1' || ex.kind === 'term2')) return; // اختبار تجريبي لم يبدأ: لا تذكير
     (ex.classIds || []).forEach(function (cid) {
       var cls = classes[cid]; if (!cls) return; var st = studs.filter(function (x) { return x.classId === cid; }); if (!st.length) return;
       (ex.subjects || []).forEach(function (sb) {
         var miss = st.filter(function (x) { return !graded(res[ex.id + '|' + x.id], sb); });
         if (miss.length) out.push({ exId: ex.id, title: ex.title || 'اختبار', date: ex.date, classId: cid, className: cls.name || '', teacherId: cls.teacherId || '', sub: sb.name || '', icon: sb.icon || '', missing: miss.length, total: st.length, names: miss.slice(0, 6).map(function (x) { return String(x.name || '').split(' ').slice(0, 2).join(' '); }) });
       });
+    });
+  });
+  /* مادة من مواد الفصل لم يُنشأ لها اختبار في اختبار الفصل الدراسي */
+  var st0 = settings_() || {}, names = st0.subjNames || {}, feat = st0.features || {};
+  var KN = { term1: 'اختبار الفصل الدراسي الأول', term2: 'اختبار الفصل الدراسي الثاني' };
+  ['term1', 'term2'].forEach(function (kind) {
+    var L = allEx.filter(function (e) { return e.kind === kind; }); if (!L.some(function (e) { return e.date <= today && e.status !== 'prep'; })) return;
+    Object.keys(classes).forEach(function (cid) { var cls = classes[cid]; var st = studs.filter(function (x) { return x.classId === cid; }); if (!st.length) return;
+      var cov = {}; L.forEach(function (e) { if ((e.classIds || []).indexOf(cid) >= 0) (e.subjects || []).forEach(function (sb) { cov[sb.book] = 1; }); });
+      (cls.subjects || ['quran', 'noor', 'zad']).forEach(function (sj) { if (cov[sj] || feat[sj] === false) return; var nm = names[sj] || ({ quran: '📖 القرآن الكريم', noor: '🔤 القاعدة النورانية', zad: '🌸 زاد الطفل المسلم' })[sj]; if (!nm) return;
+        out.push({ none: true, title: KN[kind], classId: cid, className: cls.name || '', teacherId: cls.teacherId || '', sub: nm, icon: '', missing: st.length, total: st.length }); });
     });
   });
   return out;
@@ -744,7 +756,7 @@ function examRemindDaily_(force) {
   var inst = P.getProperty('WA_INSTANCE') || st.waInstance, tk = P.getProperty('WA_TOKEN') || st.waToken;
   var M = examMissing_(); if (!M.length || !inst || !tk) return { ok: true, items: M.length, wa: !!(inst && tk) };
   var users = readAll_('users').filter(function (u) { return u.active !== false; });
-  var line = function (m) { return '• «' + m.title + '» — ' + (m.icon ? m.icon + ' ' : '') + m.sub + ' — ' + m.className + ': لم يُختبر ' + m.missing + ' من ' + m.total + ' طالباً'; };
+  var line = function (m) { if (m.none) return '• لم يُنشأ اختبار مادة ' + m.sub + ' في «' + m.title + '» — ' + m.className; return '• «' + m.title + '» — ' + (m.icon ? m.icon + ' ' : '') + m.sub + ' — ' + m.className + ': لم يُختبر ' + m.missing + ' من ' + m.total + ' طالباً'; };
   var send = function (to, body) { try { UrlFetchApp.fetch('https://api.ultramsg.com/' + inst + '/messages/chat', { method: 'post', muteHttpExceptions: true, payload: { token: tk, to: to, body: body } }); } catch (e) {} };
   var sent = 0, byT = {};
   M.forEach(function (m) { (byT[m.teacherId] = byT[m.teacherId] || []).push(m); });
