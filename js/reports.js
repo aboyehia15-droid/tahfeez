@@ -259,13 +259,44 @@ function feesReport(cid, o = {}) {
 
 /* ——— تقارير الاختبارات ——— */
 function examsForReport() { const my = myClasses().map(c => c.id); return T('exams').filter(e => canAdmin() || (e.classIds || []).some(c => my.includes(c))).sort((a, b) => a.date < b.date ? 1 : -1); }
+/* ——— تجميع اختبارات النوع الواحد (مثل: كل اختبارات الفصل الدراسي الأول لكل الفصول والمواد) في كشف واحد ——— */
+const examGroupKey = e => e.kind + (e.kind === 'monthly' ? '|' + String(e.date || '').slice(0, 7) : '');
+function examGroups() { const G = {}; examsForReport().forEach(e => { const k = examGroupKey(e); (G[k] = G[k] || []).push(e); }); return G; }
+function examGroupLabel(k, list) { const kind = k.split('|')[0]; const m = k.split('|')[1]; return `📚 جميع ${(EXAM_KINDS[kind] || 'اختبارات').replace(/^اختبار /, 'اختبارات ')}${m ? ' — ' + new Date(m + '-15').toLocaleDateString('ar-SA-u-ca-gregory-nu-arab', { month: 'long', year: 'numeric' }) : ''} مجمّعة (${toAr(list.length)} ${list.length > 2 && list.length < 11 ? 'اختبارات' : 'اختبار'} — كل المواد والفصول)`; }
+function mergedExam(k) {
+  const list = (examGroups()[k] || []).slice().sort((a, b) => a.date < b.date ? -1 : 1); if (!list.length) return null;
+  list.forEach(examTotals);
+  const subKey = sb => sb.book || sb.name; const subs = []; const seen = {};
+  list.forEach(e => (e.subjects || []).forEach(sb => { const sk = subKey(sb); if (!seen[sk]) { seen[sk] = { id: 'v_' + sk, name: sb.name, icon: sb.icon, total: 0 }; subs.push(seen[sk]); } seen[sk].total = Math.max(seen[sk].total, +sb.total || 0); }));
+  const kind = k.split('|')[0];
+  const ex = { id: 'grp:' + k, _merged: true, kind, title: (EXAM_KINDS[kind] || 'الاختبارات') + ' — جميع المواد', date: list[list.length - 1].date, classIds: [...new Set(list.flatMap(e => e.classIds || []))], subjects: subs, _list: list };
+  ex.total = r05(subs.reduce((a, s) => a + s.total, 0));
+  /* درجة الطالب في كل مادة من اختبار فصله (إن تكرر فالأحدث المرصود) */
+  ex._res = st => { const r = { absent: false }, subj = {}; let total = 0, max = 0, any = false, absAll = true, inAny = false;
+    subs.forEach(vs => { let got = null, tot = null;
+      list.filter(e => (e.classIds || []).includes(st.classId)).forEach(e => { const sb = (e.subjects || []).find(x => 'v_' + subKey(x) === vs.id); if (!sb) return; inAny = true; const rr = getRes(e.id, st.id); if (!rr) { absAll = false; if (tot == null) tot = +sb.total || 0; return; } if (!rr.absent) absAll = false; const t = resTotals(e, rr); const sid2 = Object.keys(t.subj).find(id => id === sb.id); const v = sid2 ? t.subj[sid2] : null; tot = +sb.total || 0; if (v != null) { got = v; } });
+      subj[vs.id] = got; if (tot != null) { max += tot; } if (got != null) { total += got; any = true; } });
+    r.absent = inAny && absAll && !any && list.some(e => (e.classIds || []).includes(st.classId) && (getRes(e.id, st.id) || {}).absent);
+    return { r, t: { subj, total: r05(total), max, pct: any && max ? total / max * 100 : null } }; };
+  return ex;
+}
 function examReportControls() {
-  const exs = examsForReport(); if (!exs.some(e => e.id === REP.exam)) REP.exam = (exs[0] || {}).id || '';
+  const exs = examsForReport(); const G = examGroups(); if (!exs.some(e => e.id === REP.exam) && !(String(REP.exam).startsWith('grp:') && G[REP.exam.slice(4)])) REP.exam = (exs[0] || {}).id || '';
   REP.show = REP.show || examShowOpts();
-  return `<div class="grid g3" style="margin-top:6px"><div class="field"><label>الاختبار</label><select class="inp" id="rexam">${exs.map(e => `<option value="${e.id}" ${REP.exam === e.id ? 'selected' : ''}>${EXAM_KIND_ICON[e.kind] || ''} ${esc(e.title)} (${fmtDate(e.date, false)})</option>`).join('') || '<option value="">لا توجد اختبارات</option>'}</select></div>${(() => { const ex = byId('exams', REP.exam); if (!ex) return ''; if (!(ex.subjects || []).some(s => s.id === REP.exSub)) REP.exSub = ''; return `<div class="field"><label>المادة</label><select class="inp" id="rexsub"><option value="">📚 جميع المواد في كشف واحد</option>${(ex.subjects || []).map(s => `<option value="${s.id}" ${REP.exSub === s.id ? 'selected' : ''}>${s.icon} ${esc(s.name)} فقط</option>`).join('')}</select></div>`; })()}</div>
+  return `<div class="grid g3" style="margin-top:6px"><div class="field"><label>الاختبار</label><select class="inp" id="rexam">${Object.entries(G).filter(([, l]) => l.length > 1 || l.some(e => (e.classIds || []).length > 1)).map(([k, l]) => `<option value="grp:${esc(k)}" ${REP.exam === 'grp:' + k ? 'selected' : ''}>${examGroupLabel(k, l)}</option>`).join('')}${exs.map(e => `<option value="${e.id}" ${REP.exam === e.id ? 'selected' : ''}>${EXAM_KIND_ICON[e.kind] || ''} ${esc(e.title)} (${fmtDate(e.date, false)})</option>`).join('') || '<option value="">لا توجد اختبارات</option>'}</select></div>${(() => { const ex = String(REP.exam).startsWith('grp:') ? mergedExam(REP.exam.slice(4)) : byId('exams', REP.exam); if (!ex) return ''; if (!(ex.subjects || []).some(s => s.id === REP.exSub)) REP.exSub = ''; return `<div class="field"><label>المادة</label><select class="inp" id="rexsub"><option value="">📚 جميع المواد في كشف واحد</option>${(ex.subjects || []).map(s => `<option value="${s.id}" ${REP.exSub === s.id ? 'selected' : ''}>${s.icon} ${esc(s.name)} فقط</option>`).join('')}</select></div>`; })()}</div>
     <div class="row small" style="margin-top:6px"><b>يُعرض في التقرير:</b>${REPORT_SHOW.filter(([k]) => REP.type === 'exam' || ['mark', 'pct', 'grade', 'rank', 'notes'].includes(k)).map(([k, t]) => `<label class="chip"><input type="checkbox" class="rshow" value="${k}" ${REP.show[k] ? 'checked' : ''}> ${t}</label>`).join('')}${REP.type === 'exam' ? `<label class="chip gold"><input type="checkbox" id="rall" ${REP.allStu ? 'checked' : ''}> جميع طلاب الفصل</label>` : ''}</div>`;
 }
+function mergedReportOut(studs, perStudent) {
+  let ex = mergedExam(REP.exam.slice(4)); if (!ex) return '<div class="card empty">لا توجد اختبارات</div>';
+  const show = REP.show || examShowOpts();
+  if (REP.exSub && ex.subjects.some(s => s.id === REP.exSub)) { const keep = REP.exSub; const res0 = ex._res; ex.subjects = ex.subjects.filter(s => s.id === keep); ex._subName = ex.subjects[0].icon + ' ' + ex.subjects[0].name; ex.total = ex.subjects[0].total;
+    ex._res = st => { const o = res0(st); const v = o.t.subj[keep]; const tot = ex.total; return { r: o.r, t: { subj: { [keep]: v }, total: v || 0, pct: v != null && tot ? v / tot * 100 : null } }; }; }
+  if (!perStudent) { if (REP.cls !== '*' && !ex.classIds.includes(REP.cls)) return '<div class="card empty">الفصل المختار ليس ضمن هذه الاختبارات</div>'; return `<div class="report">${examClassSheet(ex, REP.cls, show)}</div>`; }
+  const list = REP.allStu ? studs : studs.filter(s => s.id === REP.stu);
+  return list.map((s, i) => { const exs = ex._list.filter(e => (e.classIds || []).includes(s.classId)); return exs.map((e, j) => `<div class="report ${i < list.length - 1 || j < exs.length - 1 ? 'page-break' : ''}" style="margin-bottom:14px">${examStudentBlock(e, s, show)}</div>`).join(''); }).join('') || '<div class="card empty">لا يوجد طلاب</div>';
+}
 function examReportOut(studs, perStudent) {
+  if (String(REP.exam).startsWith('grp:')) return mergedReportOut(studs, perStudent);
   let ex = byId('exams', REP.exam); if (!ex) return '<div class="card empty"><span class="e">📝</span>لا توجد اختبارات — أنشئ اختباراً من شاشة الاختبارات</div>';
   examTotals(ex); const show = REP.show || examShowOpts();
   if (REP.exSub && (ex.subjects || []).some(s => s.id === REP.exSub)) { ex = JSON.parse(JSON.stringify(ex)); ex.subjects = ex.subjects.filter(s => s.id === REP.exSub); ex._subName = ex.subjects[0].icon + ' ' + ex.subjects[0].name; examTotals(ex); }
