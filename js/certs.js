@@ -153,7 +153,9 @@ function certHTML(s) {
     </div></div>`;
 }
 /* نموذج مرفوع: خلفية + نصوص في مواضعها */
-const stampUrl = () => new URL('assets/certs/stamp.png', location.href).href;
+const CERT_STAMPS = [['stamp', '🔵 الختم الأزرق'], ['stamp2', '🟢 الختم الملوّن']];
+const stampKey = () => { const k = CERT.stampSel || S.settings.certStamp || 'stamp'; return CERT_STAMPS.some(x => x[0] === k) ? k : 'stamp'; };
+const stampUrl = () => new URL('assets/certs/' + stampKey() + '.png', location.href).href;
 const CUSTOM_FIELDS = [['stamp', 'الختم'], ['stats', 'ملخص الإنجاز'], ['title', 'العنوان'], ['intro', 'المقدمة'], ['name', 'الاسم'], ['body', 'نص الشهادة'], ['date', 'التاريخ'], ['sig1', 'توقيع المعلم'], ['sig2', 'توقيع المدير'], ['free', 'النص الحر'], ['logos', 'الشعارات']];
 function splitBody(b) { const L = String(b || '').split('\n'); const i = L.findIndex(l => /\{الاسم\}/.test(l)); return i < 0 ? ['', b] : [L.slice(0, i).join('\n'), L.slice(i + 1).join('\n')]; }
 /* ——— 🖼️ خلفيات جاهزة تُطبَّق على أي شهادة من النماذج الجاهزة (بنفس نصها) ——— */
@@ -194,6 +196,7 @@ function viewCerts(v) {
         ${can('certsDesign') ? `<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm light" id="ct-ren">✏️ تعديل اسم الشهادة</button><a class="btn sm light" href="#/settings/certs">🔤 الخطوط والأحجام</a></div>` : ''}
         ${String(CERT.type).startsWith('u_') && can('certsDesign') ? `<div class="row" style="gap:6px;margin-top:6px"><button class="btn sm light" id="cu-edit">🎯 ضبط مواضع النصوص</button><button class="btn sm ghost" id="cu-del" style="color:var(--red)">🗑️ حذف النموذج</button></div>` : ''}</div>
       ${String(CERT.type).startsWith('u_') ? '' : `<div class="field"><label>🖼️ تصميم الشهادة</label><div class="cbg-pick">${[{ id: '', name: '🎨 التصميم الأصلي' }].concat(CERT_BGS).map(b => { const on = ((certBgOf(CERT.type) || {}).id || '') === b.id; return `<button type="button" class="cbg ${on ? 'on' : ''}" data-cbg="${b.id}" title="${esc(b.name)}">${b.id ? `<img src="assets/certs/${b.id}-t.jpg" alt="">` : `<span class="cbg-o">${(certDef(CERT.type) || {}).icon || '⭐'}</span>`}<small>${esc(b.name)}</small></button>`; }).join('')}</div>${can('certsDesign') ? `<div class="small muted" style="margin-top:3px">التصميم المختار يُحفظ لهذا النوع من الشهادات.${certBgOf(CERT.type) ? ' <a href="javascript:void 0" id="cbg-adj">🎯 ضبط مواضع النصوص</a>' : ''}</div>` : ''}</div>`}
+      <div class="field"><label>🔏 شكل الختم <span class="small muted">(إظهاره أو إخفاؤه من «العناصر الظاهرة»)</span></label><div class="cbg-pick">${CERT_STAMPS.map(([k, n]) => `<button type="button" class="cbg st ${stampKey() === k ? 'on' : ''}" data-cst="${k}"><img src="assets/certs/${k}.png" alt=""><small>${n}</small></button>`).join('')}</div></div>
       <div class="field"><label>لمن الشهادة؟</label><div class="tabs" style="margin:0">${[['stu', '👦 طالب'], ['cls', '🏫 فصل / الجميع'], ['names', '✍️ أسماء يدوية']].map(([k, t]) => `<button data-mode="${k}" class="${CERT.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       ${CERT.mode !== 'names' ? `<div class="field"><label>الفصل</label><select class="inp" id="ct-cls">${CERT.mode === 'cls' ? `<option value="*" ${CERT.cls === '*' ? 'selected' : ''}>🏫 جميع الطلاب</option>` : ''}${cls.map(c => `<option value="${c.id}" ${CERT.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
       ${CERT.mode === 'stu' ? `<div class="field"><label>الطالب</label><select class="inp" id="ct-stu">${studentsOfClass(CERT.cls === '*' ? '' : CERT.cls).map(s => `<option value="${s.id}" ${CERT.stu === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
@@ -251,6 +254,7 @@ function viewCerts(v) {
   on('#ct-resettxt', () => { const all = Object.assign({}, S.settings.certTexts || {}); delete all[CERT.type]; saveSettings({ certTexts: all }); delete CERT_EDIT[CERT.type]; re(); }, 'click');
   on('#ct-print', () => certOutput('print'), 'click'); on('#ct-pdf', () => certOutput('pdf'), 'click'); on('#ct-png', () => certOutput('png'), 'click'); on('#ct-word', () => certOutput('word'), 'click');
   on('#cu-new', () => certUploadDialog(), 'click');
+  $$('[data-cst]', v).forEach(b => b.onclick = () => { CERT.stampSel = b.dataset.cst; if (can('certsDesign')) saveSettings({ certStamp: b.dataset.cst }); re(); });
   $$('[data-cbg]', v).forEach(b => b.onclick = () => { const k = b.dataset.cbg; CERT.bgSel = Object.assign({}, CERT.bgSel, { [CERT.type]: k }); if (can('certsDesign')) saveSettings({ certBg: Object.assign({}, S.settings.certBg || {}, { [CERT.type]: k }) }); re(); });
   on('#cbg-adj', () => { const b = certBgOf(CERT.type); const tp = certBgTp(CERT.type); tp._bgKey = b.id; certLayoutEditor(tp); }, 'click');
   on('#cu-edit', () => certLayoutEditor(certDef(CERT.type)), 'click');
