@@ -65,7 +65,7 @@ function statsOf(sid, from, to) {
     recErrs(r).forEach(e => { o.errors++; if (e.fixed) o.fixed++; });
   });
   o.reviewAll = o.review + o.far;
-  const exr = T('results').filter(r => r.studentId === sid && (!from || r.date >= from) && (!to || r.date <= to)).map(r => { const ex = byId('exams', r.examId); return ex ? resTotals(ex, r).pct : null; }).filter(x => x != null);
+  const exr = examSubjRows(sid, from, to).map(x => x.pct).filter(x => x != null);
   o.exams = exr.length; o.examPct = exr.length ? Math.round(exr.reduce((a, b) => a + b, 0) / exr.length) : 0;
   o.total = o.hifz + o.review + o.far;
   o.gavg = o.gcnt ? o.gsum / o.gcnt : 0;

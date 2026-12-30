@@ -60,7 +60,7 @@ function waBuild(kind, s, ctx, o) {
     if (o.rank) { const c = classOf(s); const rk = c ? rankClass(c.id, ctx.from, ctx.to).find(y => y.s.id === s.id) : null; if (rk) L.push(`🏆 الترتيب: ${rk.rank} من ${studentsOfClass(c.id).length}`); }
     if (o.level) L.push('🎖️ المستوى: ' + levelOf(x).replace(/^\S+\s/, ''));
     if (o.cur) classSubjects(classOf(s)).filter(isCur).forEach(cid => { const c = curById(cid); const p = curProgress(s.id, cid); if (p.last) L.push(`${c.icon} ${c.name}: ${c.lessons[p.last.lesson - 1].t} (${Math.round(p.pct * 100)}%)`); });
-    if (o.exams) studentExamRows(s.id, ctx.from, ctx.to).forEach(({ r, ex }) => { const t = resTotals(ex, r); L.push(`📝 ${ex.title}: ${r.absent ? 'غائب' : t.pct != null ? t.total + ' من ' + ex.total + ' — ' + examGrade(t.pct) : '—'}`); });
+    if (o.exams) examSubjRows(s.id, ctx.from, ctx.to).forEach(({ r, ex, sb, v, pct }) => L.push(`📝 ${sb.icon || ''} ${sb.name} (${ex.title}): ${r.absent ? 'غائب' : v != null ? v + ' من ' + sb.total + ' — ' + examGrade(pct) : '—'}`));
     if (o.fees && features().fees) { const rem = Math.max(0, feeOf(s) - paidOf(s)); if (rem) L.push(`💰 المتبقي من الرسوم: ${num(rem)} ${st.currency}`); }
   }
   if (kind === 'exam') {
@@ -69,10 +69,11 @@ function waBuild(kind, s, ctx, o) {
     if (r.absent) L.push('❌ غائب عن الاختبار');
     else {
       if (o.subjects) ex.subjects.forEach(sb => { const v = t.subj[sb.id]; const p = v != null && sb.total ? v / sb.total * 100 : null; L.push(`${sb.icon} ${sb.name}: ${v != null ? v : '—'} من ${sb.total}${o.grade && p != null ? ' (' + examGrade(p) + ')' : ''}`); });
-      if (o.total && t.pct != null) L.push(`✳️ المجموع: ${t.total} من ${ex.total}`);
-      if (o.pct && t.pct != null) L.push(`📈 النسبة: ${Math.round(t.pct)}%`);
-      if (o.grade && t.pct != null) L.push('🎖️ التقدير العام: ' + examGrade(t.pct));
-      if (o.rank) { const rk = examRank(ex, s.id); if (rk) L.push(`🏆 الترتيب: ${rk.rank} من ${rk.of}`); }
+      const one = !examMulti(ex);
+      if (one && o.total && t.pct != null) L.push(`✳️ المجموع: ${t.total} من ${ex.total}`);
+      if (one && o.pct && t.pct != null) L.push(`📈 النسبة: ${Math.round(t.pct)}%`);
+      if (one && o.grade && t.pct != null) L.push('🎖️ التقدير العام: ' + examGrade(t.pct));
+      if (one && o.rank) { const rk = examRank(ex, s.id); if (rk) L.push(`🏆 الترتيب: ${rk.rank} من ${rk.of}`); }
       if (o.quran && r.quran) { const ok = Object.values(r.quran.checks || {}).filter(v => v === 'ok').length, ag = Object.values(r.quran.checks || {}).filter(v => v === 'again').length + (r.quran.newErrs || []).length; L.push(`📖 أتقن من أخطائه السابقة: ${ok} — يحتاج مراجعة: ${ag}`); }
     }
     if (o.notes && r.notes) L.push('📝 ملاحظة المعلم: ' + r.notes);
