@@ -57,7 +57,12 @@ const HW = (() => {
     let ch = letterOf(R[0].k, di); if (!ch) { const alt = R.slice(0, 5).find(x => letterOf(x.k, di)); ch = alt ? letterOf(alt.k, di) : R[0].k; } // الشكل الذي تناسبه النقاط
     // تسامح يسير مع خط الصغار: الشكل المتوقع ضمن أقرب ثلاثة أشكال والنقاط مطابقة تماماً
     if (E && ch !== exp && R.slice(0, 3).some(x => x.k === E[0]) && E[1] === di.n && (!E[1] || E[2] === di.pos)) ch = exp;
-    return { ch, ok: !!exp && ch === exp, dots: di };
+    // قبول الكتابة القريبة من شكل الحرف: الشكل المتوقع قريب من أفضل شكل، والنقاط قريبة (نقطة زائدة أو ناقصة، أو في غير موضعها)
+    let near = false;
+    if (E && ch !== exp) { const i = R.findIndex(x => x.k === E[0]); const dE = i >= 0 ? R[i].d : Infinity, d0 = R[0].d; const shapeNear = i >= 0 && dE <= d0 * 1.18; const dotNear = Math.abs(E[1] - di.n) <= 1;
+      const sameRasmOther = Object.entries(L).some(([k, v]) => k !== exp && v[0] === E[0] && v[1] === di.n && (!v[1] || v[2] === di.pos)); // لا نقبل إن كانت النقاط تجعلها حرفاً آخر واضحاً (ب ← ت)
+      if (shapeNear && dotNear && !sameRasmOther) near = true; }
+    return { ch: near ? exp : ch, ok: !!exp && (ch === exp || near), near, dots: di };
   }
   // عدد الرؤوس العليا (٢ له رأسان، و٣ له ثلاثة)
   function tops(strokes, b) { const h = b.y1 - b.y0 || 1, c = []; strokes.forEach(s => s.forEach((p, i) => { const a = s[i - 1], z = s[i + 1]; if ((!a || p[1] <= a[1]) && (!z || p[1] <= z[1]) && p[1] < b.y0 + .5 * h) c.push(p); }));
@@ -68,9 +73,13 @@ const HW = (() => {
     const items = st.map(s => ({ s, b: bbox(s) })).sort((a, b) => a.b.x0 - b.b.x0); const groups = [];
     items.forEach(it => { const g = groups[groups.length - 1]; if (g && it.b.x0 <= g.b.x1 + 2) { g.s.push(it.s); g.b = { x0: Math.min(g.b.x0, it.b.x0), x1: Math.max(g.b.x1, it.b.x1), y0: Math.min(g.b.y0, it.b.y0), y1: Math.max(g.b.y1, it.b.y1) }; } else groups.push({ s: [it.s], b: Object.assign({}, it.b) }); });
     const H = Math.max(...groups.map(g => g.b.y1 - g.b.y0), 1);
-    const digits = groups.map(g => { const gw = g.b.x1 - g.b.x0, gh = g.b.y1 - g.b.y0; if (Math.max(gw, gh) < .3 * H || Math.max(gw, gh) < 5) return '٠'; if (gw < .25 * gh && g.s.length === 1) return '١'; const c = norm(resample(g.s, N)); const r = T.dig.map(t => ({ k: t.k, d: cloudDist(c, t.c) })).sort((a, b) => a.d - b.d); let k = r.length ? toAr(r[0].k) : '؟'; if (k === '٢' || k === '٣') k = tops(g.s, g.b) >= 3 ? '٣' : '٢'; return k; });
+    const cand = [];
+    const digits = groups.map(g => { const gw = g.b.x1 - g.b.x0, gh = g.b.y1 - g.b.y0; if (Math.max(gw, gh) < .3 * H || Math.max(gw, gh) < 5) { cand.push([{ k: '٠', d: 0 }]); return '٠'; } if (gw < .25 * gh && g.s.length === 1) { cand.push([{ k: '١', d: 0 }]); return '١'; } const c = norm(resample(g.s, N)); const r = T.dig.map(t => ({ k: toAr(t.k), d: cloudDist(c, t.c) })).sort((a, b) => a.d - b.d).filter((x, i, a) => a.findIndex(y => y.k === x.k) === i); cand.push(r); let k = r.length ? r[0].k : '؟'; if (k === '٢' || k === '٣') k = tops(g.s, g.b) >= 3 ? '٣' : '٢'; return k; });
     const val = digits.join(''); const exp = String(expected || '').replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/[^٠-٩]/g, '');
-    return { ch: val, ok: !!exp && val === exp };
+    // قبول الرقم القريب من الشكل الصحيح: الرقم المتوقع بين أقرب ثلاثة أشكال أو قريب جداً من أفضلها
+    let near = false;
+    if (exp && val !== exp && exp.length === digits.length) near = [...exp].every((e, i) => { if (digits[i] === e) return true; const r = cand[i] || []; const j = r.findIndex(x => x.k === e); if (j < 0) return e === '١' && groups[i] && (groups[i].b.x1 - groups[i].b.x0) < .5 * (groups[i].b.y1 - groups[i].b.y0); return r[j].d <= r[0].d * 1.18; });
+    return { ch: near ? exp : val, ok: !!exp && (val === exp || near), near };
   }
   return { readLetter, readNumber, templates };
 })();
