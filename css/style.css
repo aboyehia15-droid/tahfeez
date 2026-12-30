@@ -715,3 +715,4 @@ body.xplay-on,body.xplay-on html{overscroll-behavior:none;overflow:hidden}
 .cbg-pick{display:flex;gap:6px;flex-wrap:wrap}.cbg{border:2px solid #e3e3e3;background:#fff;border-radius:10px;padding:3px;width:92px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .cbg img{width:84px;height:59px;object-fit:cover;border-radius:6px}.cbg-o{width:84px;height:59px;display:grid;place-items:center;font-size:28px;background:#f4f8f6;border-radius:6px}
 .cbg small{font-size:10.5px;line-height:1.2;text-align:center}.cbg.on{border-color:var(--green,#2e7d32);box-shadow:0 0 0 2px #c8e6c9}
+.cert-stamp.img{border:0;width:120px;height:120px}.cert-stamp.img img,.cf-stampimg{width:100%;height:auto;display:block;transform:rotate(-8deg);opacity:.9;mix-blend-mode:multiply}
