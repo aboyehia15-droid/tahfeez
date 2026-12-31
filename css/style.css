@@ -717,3 +717,6 @@ body.xplay-on,body.xplay-on html{overscroll-behavior:none;overflow:hidden}
 .cbg small{font-size:10.5px;line-height:1.2;text-align:center}.cbg.on{border-color:var(--green,#2e7d32);box-shadow:0 0 0 2px #c8e6c9}
 .cert-stamp.img{border:0;width:120px;height:120px}.cert-stamp.img img,.cf-stampimg{width:100%;height:auto;display:block;transform:rotate(-8deg);opacity:.9;mix-blend-mode:multiply}
 .cbg.st img{object-fit:contain;background:#fffdf5}
+.cert[style*="--title-c"] .cert-title{color:var(--title-c)!important}.cert[style*="--name-c"] .cert-body .cn{color:var(--name-c)!important}
+.cert[style*="--body-c"] .cert-body,.cert[style*="--body-c"] .cert-intro{color:var(--body-c)!important}.cert[style*="--free-c"] .cert-free{color:var(--free-c)!important}.cert[style*="--org-c"] .cert-org,.cert[style*="--org-c"] .cert-org b{color:var(--org-c)!important}
+.csw{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #ccc;cursor:pointer;padding:0}.csw.on{box-shadow:0 0 0 2px #333}
