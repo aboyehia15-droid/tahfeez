@@ -59,9 +59,9 @@ const HW = (() => {
     if (E && ch !== exp && R.slice(0, 3).some(x => x.k === E[0]) && E[1] === di.n && (!E[1] || E[2] === di.pos)) ch = exp;
     // قبول الكتابة القريبة من شكل الحرف: الشكل المتوقع قريب من أفضل شكل، والنقاط قريبة (نقطة زائدة أو ناقصة، أو في غير موضعها)
     let near = false;
-    if (E && ch !== exp) { const i = R.findIndex(x => x.k === E[0]); const dE = i >= 0 ? R[i].d : Infinity, d0 = R[0].d; const shapeNear = i >= 0 && dE <= d0 * 1.18; const dotNear = Math.abs(E[1] - di.n) <= 1;
-      const sameRasmOther = Object.entries(L).some(([k, v]) => k !== exp && v[0] === E[0] && v[1] === di.n && (!v[1] || v[2] === di.pos)); // لا نقبل إن كانت النقاط تجعلها حرفاً آخر واضحاً (ب ← ت)
-      if (shapeNear && dotNear && !sameRasmOther) near = true; }
+    if (E && ch !== exp) { const i = R.findIndex(x => x.k === E[0]); const dE = i >= 0 ? R[i].d : Infinity, d0 = R[0].d; // ما كان قريباً من شكل الحرف الأساسي بأي صورة يُقبل (لا يُحاسَب الطفل على النقاط ولا على إتقان الشكل)
+      const shapeNear = i >= 0 && (i <= 4 || dE <= d0 * 1.5);
+      if (shapeNear) near = true; }
     return { ch: near ? exp : ch, ok: !!exp && (ch === exp || near), near, dots: di };
   }
   // عدد الرؤوس العليا (٢ له رأسان، و٣ له ثلاثة)
@@ -78,7 +78,11 @@ const HW = (() => {
     const val = digits.join(''); const exp = String(expected || '').replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/[^٠-٩]/g, '');
     // قبول الرقم القريب من الشكل الصحيح: الرقم المتوقع بين أقرب ثلاثة أشكال أو قريب جداً من أفضلها
     let near = false;
-    if (exp && val !== exp && exp.length === digits.length) near = [...exp].every((e, i) => { if (digits[i] === e) return true; const r = cand[i] || []; const j = r.findIndex(x => x.k === e); if (j < 0) return e === '١' && groups[i] && (groups[i].b.x1 - groups[i].b.x0) < .5 * (groups[i].b.y1 - groups[i].b.y0); return r[j].d <= r[0].d * 1.18; });
+    const CLOSE = { '٢': '٣', '٣': '٢', '٠': '٥', '٥': '٠' }; // أشكال متقاربة في خط الصغار
+    const okDigit = (e, got, r, g) => { if (got === e || CLOSE[e] === got) return true; const j = (r || []).findIndex(x => x.k === e); if (j < 0) return e === '١' && g && (g.b.x1 - g.b.x0) < .6 * (g.b.y1 - g.b.y0); return j <= 1 || r[j].d <= r[0].d * 1.35; };
+    if (exp && val !== exp && exp.length === digits.length) near = [...exp].every((e, i) => okDigit(e, digits[i], cand[i], groups[i]));
+    // رقم واحد كتبه الطفل بخطوط متفرقة: يُقرأ كله شكلاً واحداً
+    if (exp && !near && val !== exp && exp.length === 1 && digits.length > 1) { const all = st; const b = bbox([].concat(...all)); const c = norm(resample(all, N)); const r = T.dig.map(t => ({ k: toAr(t.k), d: cloudDist(c, t.c) })).sort((a, x) => a.d - x.d).filter((x, i, a) => a.findIndex(y => y.k === x.k) === i); near = okDigit(exp, r[0] && r[0].k, r, { b, s: all }); }
     return { ch: near ? exp : val, ok: !!exp && (val === exp || near), near };
   }
   return { readLetter, readNumber, templates };
