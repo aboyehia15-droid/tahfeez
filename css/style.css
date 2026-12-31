@@ -720,3 +720,6 @@ body.xplay-on,body.xplay-on html{overscroll-behavior:none;overflow:hidden}
 .cert[style*="--title-c"] .cert-title{color:var(--title-c)!important}.cert[style*="--name-c"] .cert-body .cn{color:var(--name-c)!important}
 .cert[style*="--body-c"] .cert-body,.cert[style*="--body-c"] .cert-intro{color:var(--body-c)!important}.cert[style*="--free-c"] .cert-free{color:var(--free-c)!important}.cert[style*="--org-c"] .cert-org,.cert[style*="--org-c"] .cert-org b{color:var(--org-c)!important}
 .csw{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #ccc;cursor:pointer;padding:0}.csw.on{box-shadow:0 0 0 2px #333}
+.ccol-t{width:100%;border-collapse:separate;border-spacing:3px}.ccol-t td{padding:0}.ccol-t td:first-child{white-space:nowrap;font-size:13px;width:1%}.ccol-t select{padding:4px 6px;font-size:13px;min-width:0;width:100%}
+.ccol-t td:nth-child(2){width:44%}.ccol-t td:nth-child(3){width:68px;min-width:68px}.ccol-t td:nth-child(3) select{padding:4px 2px;text-align:center}.ccol-t td:nth-child(4){width:34%}
+.ccol-t,.ccol-t tbody{display:block}.ccol-t tr{display:grid;grid-template-columns:1.5fr 64px 1.2fr;gap:4px;margin-bottom:6px}.ccol-t td{width:auto!important;min-width:0!important}.ccol-t td:first-child{grid-column:1/-1;font-size:12.5px}
