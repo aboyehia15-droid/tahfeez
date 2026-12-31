@@ -171,6 +171,7 @@ function route_(r) {
 
   // ——— عام (بدون دخول) ———
   if (a === 'ping') return { ok: true, hasUsers: readAll_('users').length > 0 };
+  if (a === 'trashList' || a === 'trashRestore' || a === 'restoreFromCopy') { var meT = session_(r.token); if (!meT || (meT.role !== 'admin' && meT.role !== 'supervisor')) return { ok: false, error: 'للإدارة فقط' }; return restoreApi_(a, r); }
   if (a === 'examRemindNow') { var me0 = session_(r.token); if (!me0 || (me0.role !== 'admin' && me0.role !== 'supervisor')) return { ok: false, error: 'للإدارة فقط' }; return examRemindDaily_(true); }
 
   if (a === 'bootstrap') { // إنشاء أول مدير ونقل البيانات المحلية
@@ -394,7 +395,12 @@ function route_(r) {
     var last = sh.getLastRow();
     if (last >= 2) {
       var ids = sh.getRange(2, 1, last - 1, 1).getValues().map(function (x) { return String(x[0]); });
-      for (var i = ids.length - 1; i >= 0; i--) if ((r.ids || []).indexOf(ids[i]) >= 0) sh.deleteRow(i + 2);
+      var ji = TABLES[r.table].indexOf('json'), trash = [];
+      for (var i = ids.length - 1; i >= 0; i--) if ((r.ids || []).indexOf(ids[i]) >= 0) {
+        if (['exams', 'results', 'records', 'internal', 'students'].indexOf(r.table) >= 0 && ji >= 0) { try { trash.push([new Date(), r.table, ids[i], me.name || me.id, String(sh.getRange(i + 2, ji + 1).getValue())]); } catch (eT) {} }
+        sh.deleteRow(i + 2);
+      }
+      if (trash.length) { try { trash_().getRange(trash_().getLastRow() + 1, 1, trash.length, 5).setValues(trash); } catch (eT2) {} }
     }
     return { ok: true };
   }
@@ -765,6 +771,34 @@ function examRemindDaily_(force) {
   var seen = {}; users.filter(function (u) { return (u.role === 'admin' || u.role === 'supervisor') && u.examRemind !== false; }).forEach(function (u) { var n = waNum_(u.phone); if (!n || seen[n]) return; seen[n] = 1;
     send(n, '⏰ تقرير الاختبارات غير المكتملة\n\n' + M.map(function (m) { var t = users.filter(function (x) { return x.id === m.teacherId; })[0]; return line(m) + (t ? ' (المعلم: ' + t.name + ')' : ''); }).join('\n') + '\n\nمنصة متابعة الحلقات'); sent++; });
   return { ok: true, items: M.length, sent: sent };
+}
+/* ——— 🗑️ سلة المحذوفات واستعادة الاختبارات ——— */
+function trash_() { var ss = SpreadsheetApp.getActiveSpreadsheet(); var sh = ss.getSheetByName('_trash'); if (!sh) { sh = ss.insertSheet('_trash'); sh.getRange(1, 1, 1, 5).setValues([['at', 'table', 'id', 'by', 'json']]).setFontWeight('bold'); sh.setFrozenRows(1); sh.setRightToLeft(true); } return sh; }
+function rowsOf_(ss, name) { var sh = ss.getSheetByName(name); if (!sh || sh.getLastRow() < 2) return []; var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String); var ji = head.indexOf('json'); if (ji < 0) return []; return sh.getRange(2, ji + 1, sh.getLastRow() - 1, 1).getValues().map(function (v) { try { return v[0] ? JSON.parse(v[0]) : null; } catch (e) { return null; } }).filter(function (o) { return o && o.id; }); }
+function restoreApi_(a, r) {
+  var curEx = {}; readAll_('exams').forEach(function (e) { curEx[e.id] = 1; });
+  var curRes = {}; readAll_('results').forEach(function (x) { curRes[x.id] = 1; });
+  var classes = {}; readAll_('classes').forEach(function (c) { classes[c.id] = c.name; });
+  var meta = function (e, res) { return { id: e.id, title: e.title || 'اختبار', date: e.date || '', kind: e.kind || '', subjects: (e.subjects || []).map(function (s) { return (s.icon || '') + ' ' + (s.name || ''); }), classes: (e.classIds || []).map(function (c) { return classes[c] || ''; }), results: res.filter(function (x) { return x.examId === e.id; }).length }; };
+  var finish = function (exs, res) { var now = Date.now(); exs.forEach(function (e) { e.updatedAt = now; }); res.forEach(function (x) { x.updatedAt = now; }); if (exs.length) upsert_('exams', exs); for (var i = 0; i < res.length; i += 200) upsert_('results', res.slice(i, i + 200)); return { ok: true, exams: exs.length, results: res.length }; };
+  if (a === 'trashList' || a === 'trashRestore') {
+    var sh = trash_(), last = sh.getLastRow(); if (last < 2) return { ok: true, list: [] };
+    var vals = sh.getRange(2, 1, last - 1, 5).getValues(); var ex = {}, res = [];
+    vals.forEach(function (v, i) { var o; try { o = JSON.parse(v[4]); } catch (e) { return; } if (!o) return; o._trow = i + 2; o._at = v[0]; o._by = v[3]; if (v[1] === 'exams') ex[o.id] = o; else if (v[1] === 'results') res.push(o); });
+    if (a === 'trashList') return { ok: true, list: Object.keys(ex).filter(function (id) { return !curEx[id]; }).map(function (id) { var m = meta(ex[id], res); m.at = ex[id]._at; m.by = ex[id]._by; return m; }).sort(function (x, y) { return x.at < y.at ? 1 : -1; }) };
+    var want = r.examIds || [], E = [], R = [], rows = [];
+    want.forEach(function (id) { if (ex[id] && !curEx[id]) { rows.push(ex[id]._trow); E.push(ex[id]); } });
+    res.forEach(function (x) { if (want.indexOf(x.examId) >= 0 && !curRes[x.id]) { rows.push(x._trow); R.push(x); } });
+    [E, R].forEach(function (L) { L.forEach(function (o) { delete o._trow; delete o._at; delete o._by; }); });
+    var out = finish(E, R); rows.sort(function (x, y) { return y - x; }).forEach(function (n) { sh.deleteRow(n); }); return out;
+  }
+  // من نسخة سابقة لملف البيانات (سجل الإصدارات ← إنشاء نسخة)
+  var m = String(r.url || '').match(/[-\w]{25,}/); if (!m) return { ok: false, error: 'الصق رابط النسخة كاملاً' };
+  var ss; try { ss = SpreadsheetApp.openById(m[0]); } catch (e) { return { ok: false, error: 'تعذر فتح النسخة — تأكد أنها في نفس حساب جوجل' }; }
+  var cex = rowsOf_(ss, 'exams'), cres = rowsOf_(ss, 'results');
+  if (!r.examIds) return { ok: true, list: cex.filter(function (e) { return !curEx[e.id]; }).map(function (e) { return meta(e, cres); }).sort(function (x, y) { return x.date < y.date ? 1 : -1; }) };
+  var want2 = r.examIds;
+  return finish(cex.filter(function (e) { return want2.indexOf(e.id) >= 0 && !curEx[e.id]; }), cres.filter(function (x) { return want2.indexOf(x.examId) >= 0 && !curRes[x.id]; }));
 }
 /*CORE-END*/
 
