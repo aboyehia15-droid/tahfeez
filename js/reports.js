@@ -2,10 +2,25 @@
 const REPORTS = [
   ['student', '👦 تقرير طالب شامل'], ['exam', '📝 تقرير درجات اختبار (لكل طالب)'], ['examclass', '📋 كشف درجات الاختبار (مادة أو جميع المواد)'], ['week', '🗓️ جدول الأسبوع (كشف المتابعة)'], ['class', '🏫 التقرير الإجمالي للفصل والترتيب'],
   ['all', '🧭 لوحة المشرف (كل الفصول والمعلمين)'], ['att', '📅 تقرير الحضور والغياب'], ['noor', '🔤 تقرير النورانية'], ['zad', '🌸 تقرير زاد الطفل'],
-  ['cur', '📚 تقرير المناهج (الحروف والأرقام…)'], ['errors', '✏️ تقرير الأخطاء والتصويب'], ['fees', '💰 تقرير الرسوم'], ['students', '👥 كشف بيانات الطلاب'], ['internal', '🔍 تقرير المتابعة الداخلية']
+  ['cur', '📚 تقرير المناهج (الحروف والأرقام…)'], ['errors', '✏️ تقرير الأخطاء والتصويب'], ['examerr', '❌ أخطاء الطلاب في الاختبارات'], ['fees', '💰 تقرير الرسوم'], ['students', '👥 كشف بيانات الطلاب'], ['internal', '🔍 تقرير المتابعة الداخلية']
 ];
 let REP = { one: false, sort: 'cls', sf: ['name', 'idNumber', 'nationality', 'birthDate', 'age', 'guardianName', 'guardianPhone'], type: 'student', period: 'month', ref: '', from: '', to: '', cls: '', stu: '', blank: false, allStu: false, subs: { quran: 1, noor: 1, zad: 1, att: 1, notes: 1, fees: 1 } };
 
+/* ——— ❌ تقرير أخطاء الطلاب في الاختبارات (حسب نوع الاختبار والطالب) ——— */
+function examErrReport(list, from, to, periodLbl) {
+  const kind = REP.exKind || ''; const all = REP.period === 'all';
+  const blocks = [], sum = [];
+  list.forEach(st => {
+    const rows = T('results').filter(r => r.studentId === st.id && !r.absent).map(r => ({ r, ex: byId('exams', r.examId) })).filter(x => x.ex && (!kind || x.ex.kind === kind) && (all || ((!from || x.ex.date >= from) && (!to || x.ex.date <= to)))).sort((a, b) => a.ex.date < b.ex.date ? 1 : -1);
+    let n = 0; const parts = rows.map(({ r, ex }) => { const px = personalExam(ex, st, r, true); const h = examErrorsHTML(px, st, r, true); if (!h) return ''; const wrong = px.subjects.reduce((a, s) => a + (s.questions || []).filter(q => r.q && r.q[q.id] != null && r.q[q.id] !== '' && +r.q[q.id] < q.mark).length, 0) + ((r.quran && r.quran.newErrs) || []).length + Object.values(r.noorErr || {}).reduce((a, e) => a + (e || []).length, 0); n += wrong;
+      return `<div class="rep-sec">${EXAM_KIND_ICON[ex.kind] || '📝'} ${esc(ex.title)} — ${fmtDate(ex.date, false)} <span class="chip red" style="margin-inline-start:6px">${toAr(wrong)} ${wrong > 2 && wrong < 11 ? "أخطاء" : "خطأ"}</span>${(ex.subjects || []).length ? ' <span class="small muted">' + ex.subjects.map(s => s.icon + ' ' + esc(s.name)).join(' · ') + '</span>' : ''}</div>${h}`; }).filter(Boolean);
+    sum.push({ st, n, ex: parts.length });
+    if (parts.length) blocks.push(`<div class="report page-break" style="margin-bottom:14px">${repHeader('أخطاء الطالب في الاختبارات', (kind ? EXAM_KINDS[kind] : 'كل الاختبارات') + ' — ' + periodLbl)}<div class="rep-meta"><span>الطالب: <b>${esc(st.name)}</b></span><span>الفصل: <b>${esc((classOf(st) || {}).name || '')}</b></span><span>عدد الأخطاء: <b style="color:var(--red)">${toAr(n)}</b></span></div>${parts.join('')}<div class="rep-foot"><span>المعلم: ${esc((teacherOf(classOf(st)) || {}).name || '')}</span><span>ولي الأمر: ..................</span></div></div>`);
+  });
+  if (!blocks.length) return `<div class="card empty"><span class="e">🌟</span>لا توجد أخطاء مسجّلة في ${kind ? esc(EXAM_KINDS[kind]) : 'الاختبارات'} خلال هذه الفترة${all ? '' : ' — جرّب «منذ البداية»'}</div>`;
+  const head = list.length > 1 ? `<div class="report" style="margin-bottom:14px">${repHeader('ملخص أخطاء الطلاب في الاختبارات', (kind ? EXAM_KINDS[kind] : 'كل الاختبارات') + ' — ' + periodLbl)}<table class="tbl"><tr><th>م</th><th>الطالب</th><th>الفصل</th><th>اختبارات فيها أخطاء</th><th>عدد الأخطاء</th></tr>${sum.filter(x => x.n || x.ex).sort((a, b) => b.n - a.n).map((x, i) => `<tr><td>${toAr(i + 1)}</td><td class="r"><b>${esc(x.st.name)}</b></td><td class="small">${esc((classOf(x.st) || {}).name || '')}</td><td>${toAr(x.ex)}</td><td style="color:var(--red);font-weight:800">${toAr(x.n)}</td></tr>`).join('')}</table></div>` : '';
+  return head + blocks.join('');
+}
 function viewReports(v, sub, arg) {
   if (sub && REPORTS.some(r => r[0] === sub)) { REP.type = sub; if (arg) { if (sub === 'student') { REP.stu = arg; const s = byId('students', arg); if (s) REP.cls = s.classId; } else REP.cls = arg; } history.replaceState(null, '', '#/reports'); }
   const classes = myClasses();
@@ -19,14 +34,16 @@ function viewReports(v, sub, arg) {
   const types = REPORTS.filter(r => (r[0] !== 'internal' || canIntPage()) && (r[0] !== 'fees' || (canAdmin() && features().fees)) && (r[0] !== 'all' || canAdmin()) && (r[0] !== 'noor' || features().noor) && (r[0] !== 'zad' || features().zad));
   REP._cids = classes.map(c => c.id);
   const studs = ALLC ? sortStuds(classes.flatMap(c => studentsOfClass(c.id))) : repStuds(REP.cls);
-  if ((REP.type === 'student' || REP.type === 'exam') && !studs.some(s => s.id === REP.stu)) REP.stu = (studs[0] || {}).id || '';
+  if ((REP.type === 'student' || REP.type === 'exam' || REP.type === 'examerr') && !studs.some(s => s.id === REP.stu)) REP.stu = (studs[0] || {}).id || '';
   const needCls = !['all', 'fees'].includes(REP.type) || REP.type === 'fees';
   v.innerHTML = `<div class="page-head"><h2>📊 التقارير</h2><span class="sp"></span><button class="btn" id="rprint">🖨️ طباعة / PDF</button><button class="btn light" id="rxls">📤 تصدير (Excel · Word · PDF)</button>${!['fees', 'exam', 'examclass', 'all', 'internal', 'students'].includes(REP.type) ? '<button class="btn light" id="rrecs" title="حذف أيام أو بنود من السجلات">🗂️ إدارة السجلات</button>' : ''}${((REP.type === 'student' && REP.stu) || ((REP.type === 'exam' || REP.type === 'examclass') && REP.exam)) ? `<button class="btn wa" id="rwa">💬 ${REP.allStu || REP.type === 'examclass' ? 'إرسال لأولياء الأمور' : 'إرسال لولي الأمر'}</button>` : ''}</div>
     <div class="card rep-controls no-print" style="padding:12px">
       <div class="grid g3">
         <div class="field"><label>نوع التقرير</label><select class="inp" id="rt">${types.filter(t => t[0] !== 'cur').map(([k, t]) => `<option value="${k}" ${REP.type === k ? 'selected' : ''}>${t}</option>`).join('')}<optgroup label="📚 المناهج">${curricula().filter(c => subjectsOf(REP.cls ? [REP.cls] : null).includes(c.id)).map(c => `<option value="cur:${c.id}" ${REP.type === 'cur' && REP.cur === c.id ? 'selected' : ''}>${c.icon} تقرير ${esc(c.name)}</option>`).join('')}</optgroup></select></div>
         ${needCls ? `<div class="field"><label>الفصل</label><select class="inp" id="rc">${REP.type === 'fees' ? '<option value="">كل الفصول</option>' : !['all', 'exam', 'examclass'].includes(REP.type) ? `<option value="*" ${ALLC ? 'selected' : ''}>🏫 كل الفصول — جميع الطلاب (${classes.length})</option>` : REP.type === 'examclass' && canAdmin() ? `<option value="*" ${REP.cls === '*' ? 'selected' : ''}>🏫 جميع الطلاب — كل فصول الاختبار</option>` : ''}${classes.map(c => `<option value="${c.id}" ${REP.cls === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
-        ${REP.type === 'student' || REP.type === 'exam' ? `<div class="field"><label>الطالب</label><select class="inp" id="rs" ${REP.allStu || ALLC ? 'disabled' : ''}>${studs.map(s => `<option value="${s.id}" ${REP.stu === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
+        ${REP.type === 'examerr' ? `<div class="field"><label>نوع الاختبار</label><select class="inp" id="rxk"><option value="">كل الاختبارات</option>${Object.entries(EXAM_KINDS).map(([k, t]) => `<option value="${k}" ${REP.exKind === k ? 'selected' : ''}>${EXAM_KIND_ICON[k] || ''} ${t}</option>`).join('')}</select></div>` : ''}
+        ${REP.type === 'examerr' ? `<div class="field"><label>&nbsp;</label><label class="chip gold" style="padding:8px 10px"><input type="checkbox" id="rall2" ${REP.allStu || ALLC ? 'checked' : ''} ${ALLC ? 'disabled' : ''}> 👥 جميع طلاب الفصل</label></div>` : ''}
+        ${REP.type === 'student' || REP.type === 'exam' || REP.type === 'examerr' ? `<div class="field"><label>الطالب</label><select class="inp" id="rs" ${REP.allStu || ALLC ? 'disabled' : ''}>${studs.map(s => `<option value="${s.id}" ${REP.stu === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>` : ''}
       </div>
       ${REP.type === 'exam' || REP.type === 'examclass' ? examReportControls() : ''}
       ${!['fees', 'exam', 'examclass', 'students'].includes(REP.type) ? `<div class="row" style="margin-top:4px"><div class="tabs" style="margin:0">${(REP.type === 'week' ? [['week', 'أسبوع']] : [['day', 'يومي'], ['week', 'أسبوعي'], ['month', 'شهري'], ['custom', 'من تاريخ إلى تاريخ'], ['all', 'منذ البداية']]).map(([k, t]) => `<button data-p="${k}" class="${REP.period === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -46,6 +63,8 @@ function viewReports(v, sub, arg) {
   $$('.rshow', v).forEach(c => c.onchange = () => { REP.show[c.value] = c.checked ? 1 : 0; re(); });
   const rcu = $('#rcur'); if (rcu) rcu.onchange = e => { REP.cur = e.target.value; re(); };
   const rs = $('#rs'); if (rs) rs.onchange = e => { REP.stu = e.target.value; re(); };
+  const rxk = $('#rxk'); if (rxk) rxk.onchange = e => { REP.exKind = e.target.value; re(); };
+  const ra2 = $('#rall2'); if (ra2) ra2.onchange = e => { REP.allStu = e.target.checked; re(); };
   $$('[data-p]', v).forEach(b => b.onclick = () => { REP.period = b.dataset.p; re(); });
   const rr = $('#rref'); if (rr) rr.onchange = e => { REP.ref = e.target.value || todayISO(); re(); };
   const rf = $('#rf'); if (rf) { rf.onchange = e => { REP.from = e.target.value; re(); }; $('#rto').onchange = e => { REP.to = e.target.value; re(); }; }
@@ -64,6 +83,7 @@ function viewReports(v, sub, arg) {
   const R = {
     exam: () => examReportOut(studs, true),
     examclass: () => examReportOut(studs, false),
+    examerr: () => examErrReport(REP.allStu || ALLC ? studs : studs.filter(s => s.id === REP.stu), from, to, periodLbl),
     student: () => REP.allStu ? studs.map((s, i) => `<div class="report ${i < studs.length - 1 ? 'page-break' : ''}" style="margin-bottom:14px">${studentReport(s, from, to, periodLbl, REP.subs)}</div>`).join('') : REP.stu ? `<div class="report">${studentReport(byId('students', REP.stu), from, to, periodLbl, REP.subs)}</div>` : '<div class="card empty">لا يوجد طلاب</div>',
     week: () => per(c => weekReport(c, from, REP.blank)),
     class: () => per(c => classReport(c, from, to, periodLbl)),

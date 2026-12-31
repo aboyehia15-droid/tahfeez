@@ -476,8 +476,11 @@ function examErrorsHTML(pex, st, r, compact) {
     rows += `<tr><td>${toAr(n)}</td><td class="r">${s.icon} ${esc(q.text)}${q.emo ? `<div style="font-size:34px">${q.emo}</div>` : ''}</td><td class="r" style="color:#c0392b">${a != null && a !== '' ? esc(ansText(q, a)) : ''}${w ? strokesSVG(w, 54) : ''}${(a == null || a === '') && !w ? '<span class="muted">—</span>' : ''}</td><td class="r" style="color:#2c7a28">${esc(q.answer || '—')}</td><td><b style="color:${+g > 0 ? '#d9a21b' : '#c0392b'}">${toAr(g)}</b> / ${toAr(q.mark)}</td></tr>`; }));
   const QE = (r.quran && r.quran.newErrs) || []; const by = {}; QE.forEach(e => { (by[e.s] = by[e.s] || []).push(e); });
   const qh = Object.keys(by).length ? `<div class="xr-qerr">${Object.entries(by).map(([sn, es]) => `<div><b>📖 سورة ${Q.names[sn - 1]}:</b> ${es.map(e => `<span class="chip red">«${esc(e.word || '')}» آية ${toAr(e.a)}</span>`).join(' ')}</div>`).join('')}</div>` : '';
-  if (!rows && !qh) return compact ? '' : '<div class="card empty"><span class="e">🌟</span>لا أخطاء — أحسن الطالب في جميع الأسئلة المصححة</div>';
-  return `${rows ? `<table class="tbl"><tr><th>م</th><th>السؤال</th><th>إجابة الطالب</th><th>الإجابة الصحيحة</th><th>الدرجة</th></tr>${rows}</table>` : ''}${qh ? `<div class="small" style="margin:8px 0 4px;font-weight:700">أخطاء التسميع:</div>${qh}` : ''}`;
+  /* كلمات النورانية وزاد الطفل التي أخطأ فيها */
+  let nh = ''; try { pex.subjects.forEach(s => (s.questions || []).forEach(q => { const e = (r.noorErr || {})[q.id] || []; if (!e.length || typeof noorCells !== 'function') return; const c = noorCells(q); if (!c) return; nh += `<div><b>${s.icon} ${esc(c.title || q.text || s.name)}:</b> ${e.map(i => `<span class="chip red">«${esc(c.items[i] || '')}»</span>`).join(' ')}</div>`; })); } catch (x) {}
+  const qh2 = qh + (nh ? `<div class="xr-qerr">${nh}</div>` : '');
+  if (!rows && !qh2) return compact ? '' : '<div class="card empty"><span class="e">🌟</span>لا أخطاء — أحسن الطالب في جميع الأسئلة المصححة</div>';
+  return `${rows ? `<table class="tbl"><tr><th>م</th><th>السؤال</th><th>إجابة الطالب</th><th>الإجابة الصحيحة</th><th>الدرجة</th></tr>${rows}</table>` : ''}${qh ? `<div class="small" style="margin:8px 0 4px;font-weight:700">أخطاء التسميع:</div>${qh}` : ''}${nh ? `<div class="small" style="margin:8px 0 4px;font-weight:700">أخطاء القراءة (النورانية وزاد الطفل):</div><div class="xr-qerr">${nh}</div>` : ''}`;
 }
 /* كل اختبارات الطالب محفوظة: درجته في كل اختبار وأخطاؤه وورقته */
 function studentExamsHistory(st) {
